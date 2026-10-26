@@ -1,11 +1,50 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/article_repository.dart';
+import '../data/auth/auth_repository.dart';
 import '../data/database/database.dart';
 import '../data/inventory_repository.dart';
 import '../data/product_lookup/product_lookup_service.dart';
+import '../data/sync/cloud_sync.dart';
 import '../domain/order_suggestion.dart';
 import '../domain/supplier.dart';
+
+/// Tests leave this false so the widget tree never talks to Firebase.
+final authRequiredProvider = Provider<bool>((ref) => false);
+
+final syncNoticeProvider = Provider<ValueNotifier<String?>>((ref) {
+  final notice = ValueNotifier<String?>(null);
+  ref.onDispose(notice.dispose);
+  return notice;
+});
+
+final authRepositoryProvider = Provider<AuthRepository>((ref) {
+  return FirebaseAuthRepository();
+});
+
+final authUserProvider = StreamProvider<AppUser?>((ref) {
+  if (!ref.watch(authRequiredProvider)) {
+    return Stream<AppUser?>.value(null);
+  }
+  return ref.watch(authRepositoryProvider).watchUser();
+});
+
+final cloudSyncProvider = Provider<CloudSync?>((ref) {
+  if (!ref.watch(authRequiredProvider)) return null;
+  final user = ref.watch(authUserProvider).asData?.value;
+  if (user == null) return null;
+  return CloudSync(
+    uid: user.uid,
+    firestore: FirebaseFirestore.instanceFor(
+      app: Firebase.app(),
+      databaseId: firestoreDatabaseId,
+    ),
+    notice: ref.watch(syncNoticeProvider),
+  );
+});
 
 final databaseProvider = Provider<AppDatabase>((ref) {
   final db = AppDatabase();
@@ -14,7 +53,10 @@ final databaseProvider = Provider<AppDatabase>((ref) {
 });
 
 final articleRepositoryProvider = Provider<ArticleRepository>((ref) {
-  return ArticleRepository(ref.watch(databaseProvider));
+  return ArticleRepository(
+    ref.watch(databaseProvider),
+    cloud: ref.watch(cloudSyncProvider),
+  );
 });
 
 final productLookupServiceProvider = Provider<ProductLookupService>((ref) {
@@ -24,11 +66,23 @@ final productLookupServiceProvider = Provider<ProductLookupService>((ref) {
 });
 
 final inventoryRepositoryProvider = Provider<InventoryRepository>((ref) {
-  return InventoryRepository(ref.watch(databaseProvider));
+  return InventoryRepository(
+    ref.watch(databaseProvider),
+    cloud: ref.watch(cloudSyncProvider),
+  );
 });
 
 final bootstrapProvider = FutureProvider<void>((ref) async {
-  await ref.watch(articleRepositoryProvider).seedFromAssetsIfEmpty();
+  final repo = ref.watch(articleRepositoryProvider);
+  final cloud = ref.watch(cloudSyncProvider);
+  if (cloud == null) {
+    await repo.seedFromAssetsIfEmpty();
+    return;
+  }
+  final result = await cloud.pullAndMerge(ref.watch(databaseProvider));
+  if (result.remoteWasEmpty) {
+    await repo.seedFromAssetsIfEmpty();
+  }
 });
 
 enum SupplierFilter { all, rajapack, pacson }

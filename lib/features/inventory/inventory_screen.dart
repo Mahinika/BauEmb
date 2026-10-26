@@ -144,10 +144,21 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                         key: ValueKey(a.id),
                         unit: view.unit,
                         initial: current,
-                        onChanged: (value) {
+                        onChanged: (value) async {
                           if (value == null) {
+                            final previous = _counts[a.id];
                             setState(() => _counts.remove(a.id));
-                            _clear(a.id);
+                            try {
+                              await _clear(a.id);
+                            } catch (e) {
+                              if (!context.mounted) return;
+                              setState(() {
+                                if (previous != null) _counts[a.id] = previous;
+                              });
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('$e')),
+                              );
+                            }
                             return;
                           }
                           setState(() => _counts[a.id] = value);

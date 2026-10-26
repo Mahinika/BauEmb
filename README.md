@@ -1,6 +1,6 @@
 # Packinventering (BauEmb)
 
-Android-app för snabb inventering av packemballage från **Rajapack** och **Pacson**. All data lagras lokalt på telefonen.
+Android-app för snabb inventering av packemballage från **Rajapack** och **Pacson**. Varje användare loggar in med e-post och lösenord. Katalog, målantal och inventering sparas på kontot i Cloud Firestore (EU, `europe-north1`) och finns kvar efter en ominstallation.
 
 ## Funktioner
 
@@ -19,6 +19,14 @@ Android-app för snabb inventering av packemballage från **Rajapack** och **Pac
 4. Sätt **målantal** och spara
 
 Rajapack använder samma Algolia-sök som webbshoppen. Pacson söker via `pacson.se/sokresultat`. Om leverantören blockerar trafik eller sidlayout ändras kan du fylla i fälten manuellt.
+
+## Konto
+
+Första starten visar inloggning. Skapa ett konto med e-post och ett lösenord på minst 8 tecken. Samma e-post efter en ominstallation hämtar tillbaka artiklarna och inventeringshistoriken.
+
+Logga ut tar bort kopian på telefonen efter att den skickats till kontot. En annan användare på samma telefon ser inte den förra användarens data.
+
+Firebase-projekt: `bauemb-pack`. Databasen heter `bauemb`.
 
 ## Kom igång (utveckling)
 

@@ -202,8 +202,13 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
       ),
     );
     if (confirm != true) return;
-    await ref.read(articleRepositoryProvider).deleteById(id);
-    if (mounted) Navigator.of(context).pop();
+    try {
+      await ref.read(articleRepositoryProvider).deleteById(id);
+      if (mounted) Navigator.of(context).pop();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    }
   }
 
   @override

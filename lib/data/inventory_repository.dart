@@ -6,6 +6,7 @@ import '../domain/inventory_status.dart';
 import '../domain/inventory_unit.dart';
 import '../domain/order_suggestion.dart';
 import 'database/database.dart';
+import 'sync/cloud_sync.dart';
 
 const _uuid = Uuid();
 
@@ -29,20 +30,25 @@ class InventoryLineView {
 }
 
 class InventoryRepository {
-  InventoryRepository(this._db);
+  InventoryRepository(this._db, {this.cloud});
 
   final AppDatabase _db;
+  final CloudSync? cloud;
 
   Future<InventorySession> startSession({String? note}) async {
+    final now = DateTime.now();
     final session = InventorySessionsCompanion.insert(
       id: _uuid.v4(),
-      startedAt: DateTime.now(),
+      startedAt: now,
       note: Value(note),
+      updatedAt: Value(now),
     );
     await _db.into(_db.inventorySessions).insert(session);
-    return (_db.select(_db.inventorySessions)
+    final saved = await (_db.select(_db.inventorySessions)
           ..where((s) => s.id.equals(session.id.value)))
         .getSingle();
+    await cloud?.pushSession(saved);
+    return saved;
   }
 
   Future<InventorySession?> activeSession() {
@@ -61,8 +67,9 @@ class InventoryRepository {
   Future<void> deleteLine({
     required String sessionId,
     required String articleId,
-  }) {
-    return (_db.delete(_db.inventoryLines)
+  }) async {
+    await cloud?.deleteLine(sessionId: sessionId, articleId: articleId);
+    await (_db.delete(_db.inventoryLines)
           ..where(
             (l) => l.sessionId.equals(sessionId) & l.articleId.equals(articleId),
           ))
@@ -73,26 +80,39 @@ class InventoryRepository {
     required String sessionId,
     required String articleId,
     required double countedQuantity,
-  }) {
-    return _db.into(_db.inventoryLines).insertOnConflictUpdate(
+  }) async {
+    final now = DateTime.now();
+    await _db.into(_db.inventoryLines).insertOnConflictUpdate(
           InventoryLinesCompanion.insert(
             sessionId: sessionId,
             articleId: articleId,
             countedQuantity: countedQuantity,
+            updatedAt: Value(now),
           ),
         );
+    await cloud?.pushLine(
+      InventoryLine(
+        sessionId: sessionId,
+        articleId: articleId,
+        countedQuantity: countedQuantity,
+        updatedAt: now,
+      ),
+    );
   }
 
   Future<void> completeSession(String sessionId) async {
+    final now = DateTime.now();
     await (_db.update(_db.inventorySessions)
           ..where((s) => s.id.equals(sessionId)))
         .write(
       InventorySessionsCompanion(
-        completedAt: Value(DateTime.now()),
+        completedAt: Value(now),
+        updatedAt: Value(now),
       ),
     );
     final counts = await linesForSession(sessionId);
     final articles = await _db.select(_db.articles).get();
+    final changed = <Article>[];
     for (final article in articles) {
       if (shouldClearManualOrder(
         manualOrder: article.manualOrder,
@@ -100,9 +120,23 @@ class InventoryRepository {
         countedQuantity: counts[article.id],
       )) {
         await (_db.update(_db.articles)..where((a) => a.id.equals(article.id)))
-            .write(const ArticlesCompanion(manualOrder: Value(false)));
+            .write(
+          ArticlesCompanion(
+            manualOrder: const Value(false),
+            updatedAt: Value(now),
+          ),
+        );
+        final saved = await (_db.select(_db.articles)
+              ..where((a) => a.id.equals(article.id)))
+            .getSingle();
+        changed.add(saved);
       }
     }
+    final session = await (_db.select(_db.inventorySessions)
+          ..where((s) => s.id.equals(sessionId)))
+        .getSingleOrNull();
+    if (session != null) await cloud?.pushSession(session);
+    if (changed.isNotEmpty) await cloud?.pushArticles(changed);
   }
 
   Future<Map<String, double>> linesForSession(String sessionId) async {

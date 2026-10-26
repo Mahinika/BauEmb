@@ -16,6 +16,7 @@ class Articles extends Table {
   TextColumn get notes => text().nullable()();
   BoolColumn get manualOrder =>
       boolean().withDefault(const Constant(false))();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -26,6 +27,7 @@ class InventorySessions extends Table {
   DateTimeColumn get startedAt => dateTime()();
   DateTimeColumn get completedAt => dateTime().nullable()();
   TextColumn get note => text().nullable()();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -35,12 +37,21 @@ class InventoryLines extends Table {
   TextColumn get sessionId => text().references(InventorySessions, #id)();
   TextColumn get articleId => text().references(Articles, #id)();
   RealColumn get countedQuantity => real()();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
 
   @override
   Set<Column<Object>> get primaryKey => {sessionId, articleId};
 }
 
-@DriftDatabase(tables: [Articles, InventorySessions, InventoryLines])
+class SyncMeta extends Table {
+  TextColumn get key => text()();
+  TextColumn get value => text()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {key};
+}
+
+@DriftDatabase(tables: [Articles, InventorySessions, InventoryLines, SyncMeta])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
       : super(executor ?? _openConnection());
@@ -52,16 +63,76 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onUpgrade: (m, from, to) async {
-          if (from < 2) {
+          if (from < 2 &&
+              !await _hasColumn(
+                articles.actualTableName,
+                articles.manualOrder.name,
+              )) {
             await m.addColumn(articles, articles.manualOrder);
+          }
+          if (from < 3) {
+            await _addColumnIfMissing(m, articles, articles.updatedAt);
+            await _addColumnIfMissing(
+              m,
+              inventorySessions,
+              inventorySessions.updatedAt,
+            );
+            await _addColumnIfMissing(m, inventoryLines, inventoryLines.updatedAt);
+            if (!await _hasTable(syncMeta.actualTableName)) {
+              await m.createTable(syncMeta);
+            }
           }
         },
       );
+
+  Future<void> _addColumnIfMissing<T extends Object>(
+    Migrator migrator,
+    TableInfo<Table, dynamic> table,
+    GeneratedColumn<T> column,
+  ) async {
+    if (!await _hasColumn(table.actualTableName, column.name)) {
+      await migrator.addColumn(table, column);
+    }
+  }
+
+  Future<bool> _hasColumn(String table, String column) async {
+    final rows = await customSelect('PRAGMA table_info($table)').get();
+    return rows.any((row) => row.read<String>('name') == column);
+  }
+
+  Future<bool> _hasTable(String table) async {
+    final rows = await customSelect(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
+      variables: [Variable.withString(table)],
+    ).get();
+    return rows.isNotEmpty;
+  }
+
+  Future<void> clearUserData() {
+    return transaction(() async {
+      await delete(inventoryLines).go();
+      await delete(inventorySessions).go();
+      await delete(articles).go();
+      await delete(syncMeta).go();
+    });
+  }
+
+  Future<String?> meta(String key) async {
+    final row = await (select(syncMeta)..where((t) => t.key.equals(key)))
+        .getSingleOrNull();
+    return row?.value;
+  }
+
+  Future<void> setMeta(String key, String value) {
+    return into(syncMeta).insertOnConflictUpdate(
+      SyncMetaCompanion.insert(key: key, value: value),
+    );
+  }
 
   Future<int> articleCount() async {
     final countExp = articles.id.count();

@@ -48,4 +48,38 @@ abstract final class StringsSv {
   static const needsOrder = 'Behöver beställas';
   static const nothingToOrder = 'Inget att beställa';
   static const surplus = 'Överskott';
+  static const signIn = 'Logga in';
+  static const signUp = 'Skapa konto';
+  static const signOut = 'Logga ut';
+  static const signOutAnyway = 'Logga ut ändå';
+  static const email = 'E-post';
+  static const password = 'Lösenord';
+  static const confirmPassword = 'Upprepa lösenord';
+  static const forgotPassword = 'Glömt lösenord';
+  static const sendReset = 'Skicka återställningslänk';
+  static const resetSent =
+      'Om kontot finns har vi skickat en länk för att välja ett nytt lösenord.';
+  static const haveAccount = 'Har du redan ett konto? Logga in';
+  static const needAccount = 'Nytt konto med e-post';
+  static const authIntro =
+      'Logga in så att katalogen och inventeringen finns kvar om appen installeras om.';
+  static const passwordTooShort = 'Lösenordet måste ha minst 8 tecken.';
+  static const passwordMismatch = 'Lösenorden matchar inte.';
+  static const emailRequired = 'Ange en e-postadress.';
+  static const signOutTitle = 'Logga ut?';
+  static const signOutBody =
+      'Kopian på den här telefonen tas bort. När du loggar in igen hämtas datan från kontot.';
+  static const signOutUnsynced =
+      'Synken misslyckades. Om du loggar ut nu kan ändringar som bara finns på den här telefonen försvinna.';
+  static const syncRestoreFailed =
+      'Kunde inte hämta sparad data. Kontrollera nätverket och försök igen.';
+  static const syncOffline =
+      'Visar telefonens kopia. Ändringar synkas när nätet finns.';
+  static const syncPending =
+      'Ändringen finns på telefonen och synkas när nätet finns.';
+  static const syncSaveFailed = 'Kunde inte spara till kontot.';
+  static const syncBeforeSignOutFailed =
+      'Kunde inte skicka senaste ändringarna till kontot.';
+  static const tryAgain = 'Försök igen';
+  static const dismiss = 'Stäng';
 }

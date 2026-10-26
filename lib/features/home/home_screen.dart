@@ -6,6 +6,7 @@ import '../../domain/inventory_math.dart';
 import '../../domain/inventory_status.dart';
 import '../../providers/providers.dart';
 import '../../strings_sv.dart';
+import '../auth/sign_out_flow.dart';
 import '../article/article_detail_screen.dart';
 import '../article/article_edit_screen.dart';
 import '../catalog/import_screen.dart';
@@ -30,6 +31,7 @@ class HomeScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text(StringsSv.appTitle),
         actions: [
+          if (ref.watch(authRequiredProvider)) const _SignOutButton(),
           IconButton(
             tooltip: StringsSv.importCatalog,
             icon: const Icon(Icons.upload_file),
@@ -42,6 +44,23 @@ class HomeScreen extends ConsumerWidget {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          ValueListenableBuilder<String?>(
+            valueListenable: ref.watch(syncNoticeProvider),
+            builder: (context, message, _) {
+              if (message == null || message.isEmpty) {
+                return const SizedBox.shrink();
+              }
+              return MaterialBanner(
+                content: Text(message),
+                actions: [
+                  TextButton(
+                    onPressed: () => ref.read(syncNoticeProvider).value = null,
+                    child: const Text(StringsSv.dismiss),
+                  ),
+                ],
+              );
+            },
+          ),
           sessionAsync.when(
             data: (session) {
               if (session == null) return const SizedBox.shrink();
@@ -61,7 +80,7 @@ class HomeScreen extends ConsumerWidget {
               );
             },
             loading: () => const SizedBox.shrink(),
-            error: (_, __) => const SizedBox.shrink(),
+            error: (_, _) => const SizedBox.shrink(),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
@@ -100,7 +119,25 @@ class HomeScreen extends ConsumerWidget {
           Expanded(
             child: articlesAsync.when(
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => Center(child: Text('Fel: $e')),
+              error: (e, _) => Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('$e', textAlign: TextAlign.center),
+                      const SizedBox(height: 16),
+                      FilledButton(
+                        onPressed: () {
+                          ref.invalidate(bootstrapProvider);
+                          ref.invalidate(articlesProvider);
+                        },
+                        child: const Text(StringsSv.tryAgain),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
               data: (articles) {
                 if (articles.isEmpty) {
                   return Center(
@@ -135,7 +172,7 @@ class HomeScreen extends ConsumerWidget {
                 }
                 return ListView.separated(
                   itemCount: articles.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1),
+                  separatorBuilder: (_, _) => const Divider(height: 1),
                   itemBuilder: (context, index) {
                     final view = articles[index];
                     return _ArticleTile(view: view);
@@ -173,6 +210,20 @@ class HomeScreen extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _SignOutButton extends ConsumerWidget {
+  const _SignOutButton();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final email = ref.watch(authUserProvider).asData?.value?.email;
+    return IconButton(
+      tooltip: email == null ? StringsSv.signOut : '$email · ${StringsSv.signOut}',
+      icon: const Icon(Icons.logout),
+      onPressed: () => confirmSignOut(context, ref),
     );
   }
 }

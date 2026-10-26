@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "241601867834",
+    "project_id": "bauemb-pack",
+    "storage_bucket": "bauemb-pack.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:241601867834:android:7cb69a5fc4a313b5b78503",
+        "android_client_info": {
+          "package_name": "se.bauemb.bau_emb"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAOChjIfTWMawrFDkGfIGX3wW5EPrmOOZw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

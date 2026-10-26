@@ -5,6 +5,7 @@ import '../domain/inventory_unit.dart';
 import '../domain/supplier.dart';
 import 'catalog_import.dart';
 import 'database/database.dart';
+import 'sync/cloud_sync.dart';
 
 class ArticleView {
   ArticleView({
@@ -21,9 +22,10 @@ class ArticleView {
 }
 
 class ArticleRepository {
-  ArticleRepository(this._db);
+  ArticleRepository(this._db, {this.cloud});
 
   final AppDatabase _db;
+  final CloudSync? cloud;
 
   Stream<List<ArticleView>> watchArticlesWithLatestCounts() async* {
     await for (final articles in _db.watchArticlesOrdered()) {
@@ -51,25 +53,39 @@ class ArticleRepository {
         .getSingleOrNull();
   }
 
-  Future<void> upsert(ArticlesCompanion companion) {
-    return _db.into(_db.articles).insertOnConflictUpdate(companion);
+  Future<void> upsert(ArticlesCompanion companion, {bool backup = true}) async {
+    final id = companion.id.value;
+    final sync = cloud;
+    final row = companion.copyWith(updatedAt: Value(DateTime.now()));
+    await _db.into(_db.articles).insertOnConflictUpdate(row);
+    if (!backup || sync == null) return;
+    final saved = await getById(id);
+    if (saved != null) await sync.pushArticle(saved);
   }
 
-  Future<void> deleteById(String id) {
-    return (_db.delete(_db.articles)..where((a) => a.id.equals(id))).go();
+  Future<void> deleteById(String id) async {
+    await cloud?.deleteArticle(id);
+    await (_db.delete(_db.articles)..where((a) => a.id.equals(id))).go();
   }
 
-  Future<void> setManualOrder(String id, bool value) {
-    return (_db.update(_db.articles)..where((a) => a.id.equals(id))).write(
-      ArticlesCompanion(manualOrder: Value(value)),
+  Future<void> setManualOrder(String id, bool value) async {
+    await (_db.update(_db.articles)..where((a) => a.id.equals(id))).write(
+      ArticlesCompanion(
+        manualOrder: Value(value),
+        updatedAt: Value(DateTime.now()),
+      ),
     );
+    final sync = cloud;
+    if (sync == null) return;
+    final saved = await getById(id);
+    if (saved != null) await sync.pushArticle(saved);
   }
 
   Future<int> importRows(
     List<CatalogImportRow> rows, {
     bool replaceExistingBySku = true,
   }) async {
-    var count = 0;
+    final ids = <String>[];
     await _db.transaction(() async {
       for (final row in rows) {
         String? existingId;
@@ -83,11 +99,19 @@ class ArticleRepository {
               .getSingleOrNull();
           existingId = existing?.id;
         }
-        await upsert(row.toCompanion(existingId: existingId));
-        count++;
+        final companion = row.toCompanion(existingId: existingId);
+        await upsert(companion, backup: false);
+        ids.add(companion.id.value);
       }
     });
-    return count;
+    final sync = cloud;
+    if (sync != null && ids.isNotEmpty) {
+      final saved = await (_db.select(_db.articles)
+            ..where((a) => a.id.isIn(ids)))
+          .get();
+      await sync.pushArticles(saved);
+    }
+    return ids.length;
   }
 
   Future<void> seedFromAssetsIfEmpty() async {

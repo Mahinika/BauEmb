@@ -1,0 +1,208 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // users/{userId}/articles/{articleId}
+    //   supplier: string, rajapack|pacson (required)
+    //   sku: string, 1..120 (required)
+    //   name: string, 1..300 (required)
+    //   productUrl: string http(s) <= 1000, or null (required key)
+    //   unit: string, piece|pallet (required)
+    //   piecesPerPallet: int 1..1000000, or null (required key)
+    //   targetQuantity: number 0..10000000 (required)
+    //   sortOrder: int -1000000..1000000 (required)
+    //   notes: string <= 4000, or null (required key)
+    //   manualOrder: bool (required)
+    //   updatedAt: timestamp, at most one day ahead (required)
+    //
+    // users/{userId}/sessions/{sessionId}
+    //   startedAt: timestamp (required)
+    //   completedAt: timestamp >= startedAt, or null (required key)
+    //   note: string <= 2000, or null (required key)
+    //   updatedAt: timestamp (required)
+    //
+    // users/{userId}/lines/{lineId}
+    //   lineId must equal sessionId + '_' + articleId
+    //   sessionId: safe id (required)
+    //   articleId: safe id (required)
+    //   countedQuantity: number 0..10000000 (required)
+    //   updatedAt: timestamp (required)
+    //
+    // users/{userId}/tombstones/{articleId}
+    //   kind: 'article' (required)
+    //   deletedAt: timestamp (required)
+    //
+    // users/{userId}/lineTombstones/{lineId}
+    //   kind: 'line' (required)
+    //   deletedAt: timestamp (required)
+    //   lineId is sessionId + '_' + articleId
+    //
+    // Ownership is the path userId. Documents do not store email or a role.
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isSafeId(id) {
+      return id is string
+        && id.size() > 0
+        && id.size() <= 80
+        && id.matches('^[A-Za-z0-9_-]+$');
+    }
+
+    function isPlausibleTime(value) {
+      return value is timestamp
+        && value <= request.time + duration.value(1, 'd');
+    }
+
+    function isOptionalText(value, maxLen) {
+      return value == null
+        || (value is string && value.size() <= maxLen);
+    }
+
+    function isOptionalUrl(value) {
+      return value == null
+        || (value is string
+            && value.size() > 0
+            && value.size() <= 1000
+            && (value.matches('^https://.+') || value.matches('^http://.+')));
+    }
+
+    function isValidArticle(data) {
+      return data.keys().hasOnly([
+          'supplier', 'sku', 'name', 'productUrl', 'unit',
+          'piecesPerPallet', 'targetQuantity', 'sortOrder', 'notes',
+          'manualOrder', 'updatedAt'
+        ])
+        && data.keys().hasAll([
+          'supplier', 'sku', 'name', 'productUrl', 'unit',
+          'piecesPerPallet', 'targetQuantity', 'sortOrder', 'notes',
+          'manualOrder', 'updatedAt'
+        ])
+        && data.supplier in ['rajapack', 'pacson']
+        && data.sku is string
+        && data.sku.size() > 0
+        && data.sku.size() <= 120
+        && data.name is string
+        && data.name.size() > 0
+        && data.name.size() <= 300
+        && isOptionalUrl(data.productUrl)
+        && data.unit in ['piece', 'pallet']
+        && (data.piecesPerPallet == null
+            || (data.piecesPerPallet is int
+                && data.piecesPerPallet > 0
+                && data.piecesPerPallet <= 1000000))
+        && data.targetQuantity is number
+        && data.targetQuantity >= 0
+        && data.targetQuantity <= 10000000
+        && data.sortOrder is int
+        && data.sortOrder >= -1000000
+        && data.sortOrder <= 1000000
+        && isOptionalText(data.notes, 4000)
+        && data.manualOrder is bool
+        && isPlausibleTime(data.updatedAt);
+    }
+
+    function isValidSession(data) {
+      return data.keys().hasOnly(['startedAt', 'completedAt', 'note', 'updatedAt'])
+        && data.keys().hasAll(['startedAt', 'completedAt', 'note', 'updatedAt'])
+        && isPlausibleTime(data.startedAt)
+        && (data.completedAt == null
+            || (isPlausibleTime(data.completedAt) && data.completedAt >= data.startedAt))
+        && isOptionalText(data.note, 2000)
+        && isPlausibleTime(data.updatedAt);
+    }
+
+    function isValidLineId(lineId) {
+      return lineId is string
+        && lineId.size() > 0
+        && lineId.size() <= 161
+        && lineId.matches('^[A-Za-z0-9_-]+$');
+    }
+
+    function isValidLine(lineId, data) {
+      return data.keys().hasOnly(['sessionId', 'articleId', 'countedQuantity', 'updatedAt'])
+        && data.keys().hasAll(['sessionId', 'articleId', 'countedQuantity', 'updatedAt'])
+        && isSafeId(data.sessionId)
+        && isSafeId(data.articleId)
+        && lineId == data.sessionId + '_' + data.articleId
+        && lineId.size() <= 161
+        && data.countedQuantity is number
+        && data.countedQuantity >= 0
+        && data.countedQuantity <= 10000000
+        && isPlausibleTime(data.updatedAt);
+    }
+
+    function isValidArticleTombstone(articleId, data) {
+      return isSafeId(articleId)
+        && data.keys().hasOnly(['kind', 'deletedAt'])
+        && data.keys().hasAll(['kind', 'deletedAt'])
+        && data.kind == 'article'
+        && isPlausibleTime(data.deletedAt);
+    }
+
+    function isValidLineTombstone(lineId, data) {
+      return lineId is string
+        && lineId.size() > 0
+        && lineId.size() <= 161
+        && lineId.matches('^[A-Za-z0-9_-]+$')
+        && data.keys().hasOnly(['kind', 'deletedAt'])
+        && data.keys().hasAll(['kind', 'deletedAt'])
+        && data.kind == 'line'
+        && isPlausibleTime(data.deletedAt);
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    match /users/{userId} {
+      allow read, write: if false;
+
+      match /articles/{articleId} {
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && isSafeId(articleId)
+          && isValidArticle(request.resource.data);
+        allow delete: if isOwner(userId) && isSafeId(articleId);
+      }
+
+      match /sessions/{sessionId} {
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && isSafeId(sessionId)
+          && isValidSession(request.resource.data);
+        allow delete: if false;
+      }
+
+      match /lines/{lineId} {
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && isValidLine(lineId, request.resource.data);
+        allow delete: if isOwner(userId) && isValidLineId(lineId);
+      }
+
+      match /tombstones/{articleId} {
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && isValidArticleTombstone(articleId, request.resource.data);
+        allow delete: if false;
+      }
+
+      match /lineTombstones/{lineId} {
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && isValidLineTombstone(lineId, request.resource.data);
+        allow delete: if false;
+      }
+    }
+  }
+}
