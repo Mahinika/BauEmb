@@ -84,7 +84,7 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
     final sku = _sku.text.trim();
     if (sku.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Ange artikelnummer först')),
+        const SnackBar(content: Text(StringsSv.enterSkuFirst)),
       );
       return;
     }
@@ -188,7 +188,7 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text(StringsSv.delete),
-        content: const Text('Ta bort artikeln permanent?'),
+        content: const Text(StringsSv.deleteArticleConfirm),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -219,7 +219,9 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.articleId == null ? StringsSv.addArticle : 'Redigera'),
+        title: Text(
+          widget.articleId == null ? StringsSv.addArticle : StringsSv.editArticle,
+        ),
         actions: [
           if (widget.articleId != null)
             IconButton(
@@ -248,7 +250,7 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
               decoration: const InputDecoration(labelText: StringsSv.sku),
               textCapitalization: TextCapitalization.characters,
               validator: (v) =>
-                  v == null || v.trim().isEmpty ? 'Artikelnr krävs' : null,
+                  v == null || v.trim().isEmpty ? StringsSv.skuRequired : null,
             ),
             const SizedBox(height: 8),
             Align(
@@ -272,7 +274,7 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
               controller: _name,
               decoration: const InputDecoration(labelText: StringsSv.name),
               validator: (v) =>
-                  v == null || v.trim().isEmpty ? 'Namn krävs' : null,
+                  v == null || v.trim().isEmpty ? StringsSv.nameRequired : null,
             ),
             TextFormField(
               controller: _url,
@@ -304,9 +306,9 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
               ),
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               validator: (v) {
-                if (v == null || v.trim().isEmpty) return 'Mål krävs';
+                if (v == null || v.trim().isEmpty) return StringsSv.targetRequired;
                 if (double.tryParse(v.replaceAll(',', '.')) == null) {
-                  return 'Ogiltigt tal';
+                  return StringsSv.invalidNumber;
                 }
                 return null;
               },

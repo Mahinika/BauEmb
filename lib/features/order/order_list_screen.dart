@@ -14,7 +14,26 @@ class OrderListScreen extends ConsumerWidget {
     final linesAsync = ref.watch(orderLinesProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text(StringsSv.toOrder)),
+      appBar: AppBar(
+        title: const Text(StringsSv.toOrder),
+        actions: [
+          linesAsync.maybeWhen(
+            data: (lines) {
+              if (lines.isEmpty) return const SizedBox.shrink();
+              return IconButton(
+                tooltip: StringsSv.copyAllSkus,
+                icon: const Icon(Icons.copy_all),
+                onPressed: () => copyOrderSku(
+                  context,
+                  lines.map((line) => line.article.article.sku).join('\n'),
+                  copiedMessage: StringsSv.skusCopied,
+                ),
+              );
+            },
+            orElse: () => const SizedBox.shrink(),
+          ),
+        ],
+      ),
       body: linesAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('${StringsSv.errorPrefix}$e')),
@@ -29,11 +48,15 @@ class OrderListScreen extends ConsumerWidget {
   }
 }
 
-Future<void> copyOrderSku(BuildContext context, String sku) async {
+Future<void> copyOrderSku(
+  BuildContext context,
+  String sku, {
+  String copiedMessage = StringsSv.skuCopied,
+}) async {
   await Clipboard.setData(ClipboardData(text: sku));
   if (context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text(StringsSv.skuCopied)),
+      SnackBar(content: Text(copiedMessage)),
     );
   }
 }

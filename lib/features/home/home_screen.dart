@@ -1,20 +1,27 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/article_repository.dart';
 import '../../domain/inventory_math.dart';
 import '../../domain/inventory_status.dart';
+import '../../domain/inventory_unit.dart';
 import '../../providers/providers.dart';
 import '../../strings_sv.dart';
+import '../../theme/bauhaus_theme.dart';
 import '../auth/sign_out_flow.dart';
 import '../article/article_detail_screen.dart';
 import '../article/article_edit_screen.dart';
 import '../catalog/article_list_empty_states.dart';
+import '../catalog/article_search_field.dart';
 import '../catalog/import_screen.dart';
-import 'sync_notice_banner.dart';
 import '../inventory/inventory_screen.dart';
 import '../order/order_list_screen.dart';
 import '../sheet/sheet_table.dart';
+import 'sync_notice_banner.dart';
+
+enum _HomeCol { sku, deviation, target, latest, supplier }
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -27,7 +34,7 @@ class HomeScreen extends ConsumerWidget {
     final filter = ref.watch(supplierFilterProvider);
     final searchQuery = ref.watch(homeSearchQueryProvider);
     final onlyToOrder = ref.watch(onlyToOrderFilterProvider);
-    final sessionAsync = ref.watch(activeSessionProvider);
+    final session = ref.watch(activeSessionProvider).asData?.value;
     final orderCount = ref.watch(orderLinesProvider).maybeWhen(
           data: (lines) => lines.length,
           orElse: () => 0,
@@ -37,7 +44,28 @@ class HomeScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text(StringsSv.appTitle),
         actions: [
-          if (ref.watch(authRequiredProvider)) const _SignOutButton(),
+          IconButton(
+            tooltip: StringsSv.toOrder,
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const OrderListScreen(),
+              ),
+            ),
+            icon: Badge(
+              isLabelVisible: orderCount > 0,
+              label: Text('$orderCount'),
+              child: const Icon(Icons.shopping_cart_outlined),
+            ),
+          ),
+          IconButton(
+            tooltip: StringsSv.addArticle,
+            icon: const Icon(Icons.add),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const ArticleEditScreen(),
+              ),
+            ),
+          ),
           IconButton(
             tooltip: StringsSv.importCatalog,
             icon: const Icon(Icons.upload_file),
@@ -45,67 +73,24 @@ class HomeScreen extends ConsumerWidget {
               MaterialPageRoute<void>(builder: (_) => const ImportScreen()),
             ),
           ),
+          if (ref.watch(authRequiredProvider)) const _SignOutButton(),
         ],
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SyncNoticeBanner(),
-          sessionAsync.when(
-            data: (session) {
-              if (session == null) return const SizedBox.shrink();
-              return MaterialBanner(
-                content: const Text(StringsSv.activeSession),
-                leading: const Icon(Icons.inventory_2_outlined),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const InventoryScreen(),
-                      ),
-                    ),
-                    child: const Text(StringsSv.continueInventory),
-                  ),
-                ],
-              );
-            },
-            loading: () => const SizedBox.shrink(),
-            error: (_, _) => const SizedBox.shrink(),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
-            child: FilledButton.tonalIcon(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const OrderListScreen(),
-                ),
+          if (session != null)
+            Material(
+              color: BauhausColors.yellow,
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                child: Text(StringsSv.activeSession),
               ),
-              icon: Badge(
-                isLabelVisible: orderCount > 0,
-                label: Text('$orderCount'),
-                child: const Icon(Icons.shopping_cart_outlined),
-              ),
-              label: const Text(StringsSv.toOrder),
             ),
-          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-            child: SearchBar(
-              hintText: StringsSv.searchArticles,
-              leading: const Icon(Icons.search),
-              trailing: searchQuery.isEmpty
-                  ? null
-                  : [
-                      IconButton(
-                        icon: const Icon(Icons.clear),
-                        onPressed: () =>
-                            ref.read(homeSearchQueryProvider.notifier).state =
-                                '',
-                      ),
-                    ],
-              onChanged: (value) =>
-                  ref.read(homeSearchQueryProvider.notifier).state = value,
-            ),
+            child: ArticleSearchField(query: homeSearchQueryProvider),
           ),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -172,73 +157,64 @@ class HomeScreen extends ConsumerWidget {
                   }
                   return const FilteredEmptyState();
                 }
-                return SheetTable(
-                  rowCount: articles.length,
-                  frozenLabel: StringsSv.name,
-                  frozenWidth: 168,
-                  onRowTap: (row) {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => ArticleDetailScreen(
-                          articleId: articles[row].article.id,
-                        ),
-                      ),
+                return LayoutBuilder(
+                  builder: (context, constraints) {
+                    final showSupplier = filter == SupplierFilter.all;
+                    final kinds = [
+                      _HomeCol.sku,
+                      _HomeCol.deviation,
+                      _HomeCol.target,
+                      _HomeCol.latest,
+                      if (showSupplier) _HomeCol.supplier,
+                    ];
+                    final fixed = kinds.fold<double>(
+                      0,
+                      (sum, kind) => sum + _colWidth(kind),
                     );
-                  },
-                  columns: const [
-                    SheetColumn(label: StringsSv.sku, width: 112),
-                    SheetColumn(label: StringsSv.supplier, width: 112),
-                    SheetColumn(label: StringsSv.target, width: 120),
-                    SheetColumn(label: StringsSv.latest, width: 120),
-                    SheetColumn(label: StringsSv.deviation, width: 120),
-                  ],
-                  frozenCell: (context, row) {
-                    final a = articles[row].article;
-                    if (!a.manualOrder) return SheetText(a.name);
-                    return Row(
-                      children: [
-                        Icon(
-                          Icons.shopping_cart_outlined,
-                          size: 16,
-                          color: Colors.orange.shade800,
-                        ),
-                        const SizedBox(width: 4),
-                        Expanded(child: SheetText(a.name)),
-                      ],
+                    final nameWidth = math.max(
+                      120.0,
+                      constraints.maxWidth - fixed,
                     );
-                  },
-                  cellBuilder: (context, row, column) {
-                    final view = articles[row];
-                    final a = view.article;
-                    final counted = view.lastCountedQuantity;
-                    final delta = inventoryDelta(
-                      targetQuantity: a.targetQuantity,
-                      countedQuantity: counted,
-                    );
-                    final status = StockStatus.fromDelta(
-                      counted != null ? delta : null,
-                    );
-                    return switch (column) {
-                      0 => SheetText(a.sku),
-                      1 => SheetText(view.supplier.labelSv),
-                      2 => SheetText(
-                          _quantityWithSecondary(
-                            a.targetQuantity,
-                            view,
+                    return SheetTable(
+                      rowCount: articles.length,
+                      frozenLabel: StringsSv.name,
+                      frozenWidth: nameWidth,
+                      onRowTap: (row) {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => ArticleDetailScreen(
+                              articleId: articles[row].article.id,
+                            ),
                           ),
-                        ),
-                      3 => SheetText(
-                          counted == null
-                              ? '–'
-                              : _quantityWithSecondary(counted, view),
-                        ),
-                      _ => SheetText(
-                          counted == null
-                              ? StringsSv.notCounted
-                              : formatDelta(delta, view.unit),
-                          color: _statusColor(status),
-                        ),
-                    };
+                        );
+                      },
+                      columns: [
+                        for (final kind in kinds)
+                          SheetColumn(
+                            label: _colLabel(kind),
+                            width: _colWidth(kind),
+                            align: _colAlign(kind),
+                          ),
+                      ],
+                      frozenCell: (context, row) {
+                        final a = articles[row].article;
+                        if (!a.manualOrder) return SheetText(a.name);
+                        return Row(
+                          children: [
+                            Icon(
+                              Icons.shopping_cart_outlined,
+                              size: 16,
+                              color: Colors.orange.shade800,
+                            ),
+                            const SizedBox(width: 4),
+                            Expanded(child: SheetText(a.name)),
+                          ],
+                        );
+                      },
+                      cellBuilder: (context, row, column) {
+                        return _homeCell(articles[row], kinds[column]);
+                      },
+                    );
                   },
                 );
               },
@@ -246,32 +222,19 @@ class HomeScreen extends ConsumerWidget {
           ),
         ],
       ),
-      floatingActionButton: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          FloatingActionButton.extended(
-            heroTag: 'add',
-            onPressed: () async {
-              await Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const ArticleEditScreen(),
-                ),
-              );
-            },
-            icon: const Icon(Icons.add),
-            label: const Text(StringsSv.addArticle),
-          ),
-          const SizedBox(height: 12),
-          FloatingActionButton.extended(
-            heroTag: 'inv',
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          child: FilledButton.icon(
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const InventoryScreen()),
             ),
             icon: const Icon(Icons.checklist),
-            label: const Text(StringsSv.invent),
+            label: Text(
+              session == null ? StringsSv.invent : StringsSv.continueInventory,
+            ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -291,15 +254,73 @@ class _SignOutButton extends ConsumerWidget {
   }
 }
 
-String _quantityWithSecondary(double quantity, ArticleView view) {
-  final main = formatQuantity(quantity, view.unit);
-  final secondary = secondaryPiecesLabel(
-    quantity: quantity,
-    unit: view.unit,
-    piecesPerPallet: view.article.piecesPerPallet,
+double _colWidth(_HomeCol kind) => switch (kind) {
+      _HomeCol.sku => 90,
+      _HomeCol.deviation => 108,
+      _HomeCol.target => 76,
+      _HomeCol.latest => 76,
+      _HomeCol.supplier => 92,
+    };
+
+String _colLabel(_HomeCol kind) => switch (kind) {
+      _HomeCol.sku => StringsSv.sku,
+      _HomeCol.deviation => StringsSv.deviation,
+      _HomeCol.target => StringsSv.target,
+      _HomeCol.latest => StringsSv.latest,
+      _HomeCol.supplier => StringsSv.supplier,
+    };
+
+TextAlign _colAlign(_HomeCol kind) => switch (kind) {
+      _HomeCol.target || _HomeCol.latest || _HomeCol.deviation => TextAlign.right,
+      _ => TextAlign.left,
+    };
+
+Widget _homeCell(ArticleView view, _HomeCol kind) {
+  final a = view.article;
+  final counted = view.lastCountedQuantity;
+  final delta = inventoryDelta(
+    targetQuantity: a.targetQuantity,
+    countedQuantity: counted,
   );
-  if (secondary == null) return main;
-  return '$main ($secondary)';
+  final status = StockStatus.fromDelta(counted != null ? delta : null);
+  return switch (kind) {
+    _HomeCol.sku => SheetText(a.sku),
+    _HomeCol.supplier => SheetText(view.supplier.labelSv),
+    _HomeCol.target => SheetText(
+        formatQuantity(a.targetQuantity, view.unit),
+        align: TextAlign.right,
+      ),
+    _HomeCol.latest => SheetText(
+        counted == null ? '–' : formatQuantity(counted, view.unit),
+        align: TextAlign.right,
+      ),
+    _HomeCol.deviation => SheetText(
+        _deviationLabel(
+          counted: counted != null,
+          delta: delta,
+          unit: view.unit,
+          status: status,
+        ),
+        align: TextAlign.right,
+        color: _statusColor(status),
+      ),
+  };
+}
+
+String _deviationLabel({
+  required bool counted,
+  required double delta,
+  required InventoryUnit unit,
+  required StockStatus status,
+}) {
+  if (!counted) return '–';
+  final mark = switch (status) {
+    StockStatus.ok => '=',
+    StockStatus.under => '↓',
+    StockStatus.over => '↑',
+    StockStatus.unknown => '–',
+  };
+  return '$mark ${formatDelta(delta, unit)}';
 }
 
 Color _statusColor(StockStatus status) => switch (status) {

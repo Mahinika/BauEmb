@@ -178,15 +178,13 @@ final homeFilteredArticlesProvider = Provider<AsyncValue<List<ArticleView>>>((re
 
 final inventoryFilteredArticlesProvider =
     Provider<AsyncValue<List<ArticleView>>>((ref) {
-  final filter = ref.watch(supplierFilterProvider);
   final query = ref.watch(inventorySearchQueryProvider);
-  final onlyToOrder = ref.watch(onlyToOrderFilterProvider);
   return ref.watch(articlesProvider).whenData(
         (list) => filterArticleList(
           list,
-          supplierFilter: filter,
+          supplierFilter: SupplierFilter.all,
           searchQuery: query,
-          onlyToOrder: onlyToOrder,
+          onlyToOrder: false,
         ),
       );
 });

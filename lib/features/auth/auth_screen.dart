@@ -124,8 +124,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                         ),
                         validator: (value) {
                           final password = value ?? '';
-                          if (password.isEmpty ||
-                              (_mode == _AuthMode.signUp && password.length < 8)) {
+                          if (password.isEmpty) return StringsSv.passwordRequired;
+                          if (_mode == _AuthMode.signUp && password.length < 8) {
                             return StringsSv.passwordTooShort;
                           }
                           return null;

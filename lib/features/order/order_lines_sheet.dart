@@ -22,7 +22,7 @@ class OrderLinesSheet extends ConsumerWidget {
         SheetColumn(label: StringsSv.sku, width: 112),
         SheetColumn(label: StringsSv.supplier, width: 112),
         SheetColumn(label: StringsSv.quantity, width: 120),
-        SheetColumn(label: '', width: 112),
+        SheetColumn(label: StringsSv.copyColumn, width: 112),
       ],
       frozenCell: (context, row) =>
           SheetText(lines[row].article.article.name),

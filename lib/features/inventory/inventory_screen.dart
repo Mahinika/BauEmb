@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +10,7 @@ import '../../domain/inventory_unit.dart';
 import '../../providers/providers.dart';
 import '../../strings_sv.dart';
 import '../catalog/article_list_empty_states.dart';
+import '../catalog/article_search_field.dart';
 import '../sheet/sheet_table.dart';
 import 'inventory_summary_screen.dart';
 
@@ -171,8 +174,6 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     final articlesAsync = ref.watch(inventoryFilteredArticlesProvider);
     final catalogAsync = ref.watch(articlesProvider);
     final searchQuery = ref.watch(inventorySearchQueryProvider);
-    final supplierFilter = ref.watch(supplierFilterProvider);
-    final onlyToOrder = ref.watch(onlyToOrderFilterProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -189,23 +190,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-            child: SearchBar(
-              hintText: StringsSv.searchArticles,
-              leading: const Icon(Icons.search),
-              trailing: searchQuery.isEmpty
-                  ? null
-                  : [
-                      IconButton(
-                        icon: const Icon(Icons.clear),
-                        onPressed: () => ref
-                            .read(inventorySearchQueryProvider.notifier)
-                            .state = '',
-                      ),
-                    ],
-              onChanged: (value) => ref
-                  .read(inventorySearchQueryProvider.notifier)
-                  .state = value,
-            ),
+            child: ArticleSearchField(query: inventorySearchQueryProvider),
           ),
           Expanded(
             child: articlesAsync.when(
@@ -218,26 +203,45 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                     data: (list) => list.isEmpty,
                     orElse: () => false,
                   );
-                  final filtersActive = articleListFiltersActive(
-                    searchQuery: searchQuery,
-                    supplierFilter: supplierFilter,
-                    onlyToOrder: onlyToOrder,
-                  );
+                  final filtersActive = searchQuery.trim().isNotEmpty;
                   if (catalogEmpty || !filtersActive) {
                     return const CatalogEmptyState();
                   }
                   return const FilteredEmptyState();
                 }
-                return SheetTable(
+                return LayoutBuilder(
+                  builder: (context, constraints) {
+                    const skuWidth = 90.0;
+                    const countedWidth = 148.0;
+                    const deviationWidth = 108.0;
+                    const targetWidth = 76.0;
+                    const fixed = skuWidth + countedWidth + deviationWidth + targetWidth;
+                    final nameWidth = math.max(
+                      120.0,
+                      constraints.maxWidth - fixed,
+                    );
+                    return SheetTable(
                   rowCount: articles.length,
                   rowHeight: 64,
                   frozenLabel: StringsSv.name,
-                  frozenWidth: 168,
+                  frozenWidth: nameWidth,
                   columns: const [
-                    SheetColumn(label: StringsSv.sku, width: 112),
-                    SheetColumn(label: StringsSv.target, width: 120),
-                    SheetColumn(label: StringsSv.counted, width: 148),
-                    SheetColumn(label: StringsSv.deviation, width: 120),
+                    SheetColumn(label: StringsSv.sku, width: skuWidth),
+                    SheetColumn(
+                      label: StringsSv.counted,
+                      width: countedWidth,
+                      align: TextAlign.right,
+                    ),
+                    SheetColumn(
+                      label: StringsSv.deviation,
+                      width: deviationWidth,
+                      align: TextAlign.right,
+                    ),
+                    SheetColumn(
+                      label: StringsSv.target,
+                      width: targetWidth,
+                      align: TextAlign.right,
+                    ),
                   ],
                   frozenCell: (context, row) =>
                       SheetText(articles[row].article.name),
@@ -251,19 +255,9 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                             targetQuantity: a.targetQuantity,
                             countedQuantity: current,
                           );
-                    final targetSecondary = secondaryPiecesLabel(
-                      quantity: a.targetQuantity,
-                      unit: view.unit,
-                      piecesPerPallet: a.piecesPerPallet,
-                    );
                     return switch (column) {
                       0 => SheetText(a.sku),
-                      1 => SheetText(
-                          targetSecondary == null
-                              ? formatQuantity(a.targetQuantity, view.unit)
-                              : '${formatQuantity(a.targetQuantity, view.unit)} ($targetSecondary)',
-                        ),
-                      2 => _QuantityField(
+                      1 => _QuantityField(
                           key: ValueKey(a.id),
                           focusNode: _countFocusNodes[a.id],
                           unit: view.unit,
@@ -271,8 +265,11 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                           onChanged: (value) => _onCount(context, a.id, value),
                           onSubmitted: () => _focusNextCount(articles, row),
                         ),
-                      _ => SheetText(
-                          delta == null ? '–' : formatDelta(delta, view.unit),
+                      2 => SheetText(
+                          delta == null
+                              ? '–'
+                              : '${delta == 0 ? '=' : delta < 0 ? '↓' : '↑'} ${formatDelta(delta, view.unit)}',
+                          align: TextAlign.right,
                           color: delta == null
                               ? Colors.grey
                               : delta == 0
@@ -281,7 +278,13 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                       ? Colors.orange.shade800
                                       : Colors.blue.shade700,
                         ),
+                      _ => SheetText(
+                          formatQuantity(a.targetQuantity, view.unit),
+                          align: TextAlign.right,
+                        ),
                     };
+                  },
+                );
                   },
                 );
               },
@@ -320,12 +323,38 @@ class _QuantityFieldState extends State<_QuantityField> {
   void initState() {
     super.initState();
     _controller = TextEditingController(text: _format(widget.initial));
+    widget.focusNode?.addListener(_scrollIntoView);
+  }
+
+  @override
+  void didUpdateWidget(_QuantityField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.focusNode != widget.focusNode) {
+      oldWidget.focusNode?.removeListener(_scrollIntoView);
+      widget.focusNode?.addListener(_scrollIntoView);
+    }
   }
 
   @override
   void dispose() {
+    widget.focusNode?.removeListener(_scrollIntoView);
     _controller.dispose();
     super.dispose();
+  }
+
+  void _scrollIntoView() {
+    final node = widget.focusNode;
+    if (node == null || !node.hasFocus) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !node.hasFocus) return;
+      final target = node.context;
+      if (target == null) return;
+      Scrollable.ensureVisible(
+        target,
+        alignment: 0.25,
+        duration: const Duration(milliseconds: 200),
+      );
+    });
   }
 
   @override

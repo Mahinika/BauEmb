@@ -79,7 +79,20 @@ abstract final class StringsSv {
   static const needAccount = 'Nytt konto med e-post';
   static const authIntro =
       'Logga in så att katalogen och inventeringen finns kvar om appen installeras om.';
+  static const passwordRequired = 'Ange lösenord.';
   static const passwordTooShort = 'Lösenordet måste ha minst 8 tecken.';
+  static const editArticle = 'Redigera';
+  static const deleteArticleConfirm = 'Ta bort artikeln permanent?';
+  static const skuRequired = 'Artikelnr krävs';
+  static const nameRequired = 'Namn krävs';
+  static const targetRequired = 'Mål krävs';
+  static const invalidNumber = 'Ogiltigt tal';
+  static const enterSkuFirst = 'Ange artikelnummer först';
+  static const copyColumn = 'Kopiera';
+  static const copyAllSkus = 'Kopiera alla artikelnr';
+  static const skusCopied = 'Artikelnr kopierade';
+  static const importBody =
+      'Importera JSON eller CSV. Befintliga artiklar med samma leverantör och artikelnr uppdateras.';
   static const passwordMismatch = 'Lösenorden matchar inte.';
   static const emailRequired = 'Ange en e-postadress.';
   static const signOutTitle = 'Logga ut?';

@@ -3,10 +3,15 @@ import 'package:flutter/material.dart';
 import '../../theme/bauhaus_theme.dart';
 
 class SheetColumn {
-  const SheetColumn({required this.label, required this.width});
+  const SheetColumn({
+    required this.label,
+    required this.width,
+    this.align = TextAlign.left,
+  });
 
   final String label;
   final double width;
+  final TextAlign align;
 }
 
 /// Kalkylark: fryst första kolumn, rubrikrad som stannar vid lodrät scroll,
@@ -21,7 +26,8 @@ class SheetTable extends StatefulWidget {
     required this.frozenCell,
     required this.cellBuilder,
     this.onRowTap,
-    this.rowHeight = 48,
+    this.rowHeight = 56,
+    this.bottomPadding = 8,
   });
 
   final int rowCount;
@@ -32,6 +38,7 @@ class SheetTable extends StatefulWidget {
   final Widget Function(BuildContext context, int row, int column) cellBuilder;
   final void Function(int row)? onRowTap;
   final double rowHeight;
+  final double bottomPadding;
 
   @override
   State<SheetTable> createState() => _SheetTableState();
@@ -114,9 +121,11 @@ class _SheetTableState extends State<SheetTable> {
                           height: _headerHeight,
                           color: BauhausColors.yellow,
                           line: line,
+                          align: column.align,
                           child: Text(
                             column.label,
                             style: _headerStyle,
+                            textAlign: column.align,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -136,6 +145,7 @@ class _SheetTableState extends State<SheetTable> {
                   child: ListView.builder(
                     controller: _verticalFrozen,
                     primary: false,
+                    padding: EdgeInsets.only(bottom: widget.bottomPadding),
                     itemExtent: widget.rowHeight,
                     itemCount: widget.rowCount,
                     itemBuilder: (context, row) {
@@ -162,6 +172,7 @@ class _SheetTableState extends State<SheetTable> {
                       child: ListView.builder(
                         controller: _verticalBody,
                         primary: false,
+                        padding: EdgeInsets.only(bottom: widget.bottomPadding),
                         itemExtent: widget.rowHeight,
                         itemCount: widget.rowCount,
                         itemBuilder: (context, row) {
@@ -173,6 +184,7 @@ class _SheetTableState extends State<SheetTable> {
                                   height: widget.rowHeight,
                                   color: _rowColor(row),
                                   line: line,
+                                  align: widget.columns[col].align,
                                   onTap: widget.onRowTap == null
                                       ? null
                                       : () => widget.onRowTap!(row),
@@ -204,12 +216,15 @@ class _SheetTableState extends State<SheetTable> {
     required Color line,
     required Widget child,
     bool freezeEdge = false,
+    TextAlign align = TextAlign.left,
     VoidCallback? onTap,
   }) {
     final box = Container(
       width: width,
       height: height,
-      alignment: Alignment.centerLeft,
+      alignment: align == TextAlign.right
+          ? Alignment.centerRight
+          : Alignment.centerLeft,
       padding: const EdgeInsets.symmetric(horizontal: 8),
       decoration: BoxDecoration(
         border: Border(

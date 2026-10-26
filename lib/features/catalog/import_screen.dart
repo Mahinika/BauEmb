@@ -78,15 +78,8 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Importera JSON eller CSV. Befintliga artiklar matchas på '
-              'leverantör + artikelnr och uppdateras.',
+              StringsSv.importBody,
               style: Theme.of(context).textTheme.bodyLarge,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'JSON: lista med objekt (samma fält som seed_catalog.json).\n'
-              'CSV: kolumner supplier, sku, name, unit, targetQuantity, …',
-              style: Theme.of(context).textTheme.bodyMedium,
             ),
             const SizedBox(height: 24),
             FilledButton.icon(
