@@ -76,13 +76,10 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(articles, articles.manualOrder);
           }
           if (from < 3) {
-            await _addColumnIfMissing(m, articles, articles.updatedAt);
-            await _addColumnIfMissing(
-              m,
-              inventorySessions,
-              inventorySessions.updatedAt,
-            );
-            await _addColumnIfMissing(m, inventoryLines, inventoryLines.updatedAt);
+            // SQLite rejects ALTER TABLE defaults that call strftime.
+            await _addUpdatedAt(articles.actualTableName);
+            await _addUpdatedAt(inventorySessions.actualTableName);
+            await _addUpdatedAt(inventoryLines.actualTableName);
             if (!await _hasTable(syncMeta.actualTableName)) {
               await m.createTable(syncMeta);
             }
@@ -90,14 +87,14 @@ class AppDatabase extends _$AppDatabase {
         },
       );
 
-  Future<void> _addColumnIfMissing<T extends Object>(
-    Migrator migrator,
-    TableInfo<Table, dynamic> table,
-    GeneratedColumn<T> column,
-  ) async {
-    if (!await _hasColumn(table.actualTableName, column.name)) {
-      await migrator.addColumn(table, column);
-    }
+  Future<void> _addUpdatedAt(String table) async {
+    if (await _hasColumn(table, 'updated_at')) return;
+    await customStatement(
+      'ALTER TABLE "$table" ADD COLUMN "updated_at" INTEGER NOT NULL DEFAULT 0',
+    );
+    await customStatement(
+      "UPDATE \"$table\" SET \"updated_at\" = CAST(strftime('%s', 'now') AS INTEGER)",
+    );
   }
 
   Future<bool> _hasColumn(String table, String column) async {
