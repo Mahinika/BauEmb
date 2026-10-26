@@ -127,6 +127,7 @@ ThemeData bauhausTheme() {
         fontSize: 14,
       ),
       padding: const EdgeInsets.symmetric(horizontal: 4),
+      showCheckmark: false,
     ),
     progressIndicatorTheme: const ProgressIndicatorThemeData(
       color: BauhausColors.red,

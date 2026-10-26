@@ -108,6 +108,7 @@ class HomeScreen extends ConsumerWidget {
                     child: FilterChip(
                       label: Text(f.label),
                       selected: selected,
+                      showCheckmark: false,
                       onSelected: (_) =>
                           ref.read(supplierFilterProvider.notifier).state = f,
                     ),
@@ -116,6 +117,7 @@ class HomeScreen extends ConsumerWidget {
                 FilterChip(
                   label: const Text(StringsSv.filterToOrder),
                   selected: onlyToOrder,
+                  showCheckmark: false,
                   onSelected: (selected) => ref
                       .read(onlyToOrderFilterProvider.notifier)
                       .state = selected,

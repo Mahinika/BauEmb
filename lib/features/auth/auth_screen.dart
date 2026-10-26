@@ -164,6 +164,10 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                       Text(
                         _message!,
                         textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: BauhausColors.red,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ],
                     const SizedBox(height: 20),
