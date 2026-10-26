@@ -3,8 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../data/article_repository.dart';
-import '../../data/database/database.dart';
 import '../../domain/inventory_math.dart';
 import '../../providers/providers.dart';
 import '../../strings_sv.dart';
@@ -17,25 +15,25 @@ class ArticleDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final repo = ref.watch(articleRepositoryProvider);
+    final articlesAsync = ref.watch(articlesProvider);
 
-    return FutureBuilder<Article?>(
-      future: repo.getById(articleId),
-      builder: (context, snapshot) {
-        final article = snapshot.data;
-        if (snapshot.connectionState != ConnectionState.done) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
-          );
-        }
-        if (article == null) {
+    return articlesAsync.when(
+      loading: () => const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      ),
+      error: (e, _) => Scaffold(body: Center(child: Text('Fel: $e'))),
+      data: (articles) {
+        final matches =
+            articles.where((view) => view.article.id == articleId).toList();
+        if (matches.isEmpty) {
           return Scaffold(
             appBar: AppBar(),
             body: const Center(child: Text('Artikel hittades inte')),
           );
         }
 
-        final view = ArticleView(article: article);
+        final view = matches.first;
+        final article = view.article;
         final secondaryTarget = secondaryPiecesLabel(
           quantity: article.targetQuantity,
           unit: view.unit,
@@ -79,6 +77,17 @@ class ArticleDetailScreen extends ConsumerWidget {
                 ),
               if (article.notes?.isNotEmpty ?? false)
                 _InfoRow(label: StringsSv.notes, value: article.notes!),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text(StringsSv.needsOrder),
+                subtitle: const Text(
+                  'Lägg artikeln på beställningslistan utan ny inventering',
+                ),
+                value: article.manualOrder,
+                onChanged: (value) => ref
+                    .read(articleRepositoryProvider)
+                    .setManualOrder(article.id, value),
+              ),
               const SizedBox(height: 16),
               Wrap(
                 spacing: 8,

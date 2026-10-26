@@ -41,4 +41,11 @@ abstract final class StringsSv {
       'Kunde inte hämta – kontrollera artikelnr eller fyll i manuellt';
   static const pickProduct = 'Välj artikel';
   static const pickProductHint = 'Flera träffar – välj rätt artikel';
+  static const toOrder = 'Att beställa';
+  static const orderThis = 'Beställ';
+  static const markedManual = 'Markerad manuellt';
+  static const markOrdered = 'Beställd';
+  static const needsOrder = 'Behöver beställas';
+  static const nothingToOrder = 'Inget att beställa';
+  static const surplus = 'Överskott';
 }

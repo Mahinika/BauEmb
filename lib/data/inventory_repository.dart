@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 import '../domain/inventory_math.dart';
 import '../domain/inventory_status.dart';
 import '../domain/inventory_unit.dart';
+import '../domain/order_suggestion.dart';
 import 'database/database.dart';
 
 const _uuid = Uuid();
@@ -79,6 +80,18 @@ class InventoryRepository {
         completedAt: Value(DateTime.now()),
       ),
     );
+    final counts = await linesForSession(sessionId);
+    final articles = await _db.select(_db.articles).get();
+    for (final article in articles) {
+      if (shouldClearManualOrder(
+        manualOrder: article.manualOrder,
+        targetQuantity: article.targetQuantity,
+        countedQuantity: counts[article.id],
+      )) {
+        await (_db.update(_db.articles)..where((a) => a.id.equals(article.id)))
+            .write(const ArticlesCompanion(manualOrder: Value(false)));
+      }
+    }
   }
 
   Future<Map<String, double>> linesForSession(String sessionId) async {

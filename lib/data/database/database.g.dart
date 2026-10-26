@@ -109,6 +109,21 @@ class $ArticlesTable extends Articles with TableInfo<$ArticlesTable, Article> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _manualOrderMeta = const VerificationMeta(
+    'manualOrder',
+  );
+  @override
+  late final GeneratedColumn<bool> manualOrder = GeneratedColumn<bool>(
+    'manual_order',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("manual_order" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -121,6 +136,7 @@ class $ArticlesTable extends Articles with TableInfo<$ArticlesTable, Article> {
     targetQuantity,
     sortOrder,
     notes,
+    manualOrder,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -209,6 +225,15 @@ class $ArticlesTable extends Articles with TableInfo<$ArticlesTable, Article> {
         notes.isAcceptableOrUnknown(data['notes']!, _notesMeta),
       );
     }
+    if (data.containsKey('manual_order')) {
+      context.handle(
+        _manualOrderMeta,
+        manualOrder.isAcceptableOrUnknown(
+          data['manual_order']!,
+          _manualOrderMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -258,6 +283,10 @@ class $ArticlesTable extends Articles with TableInfo<$ArticlesTable, Article> {
         DriftSqlType.string,
         data['${effectivePrefix}notes'],
       ),
+      manualOrder: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}manual_order'],
+      )!,
     );
   }
 
@@ -278,6 +307,7 @@ class Article extends DataClass implements Insertable<Article> {
   final double targetQuantity;
   final int sortOrder;
   final String? notes;
+  final bool manualOrder;
   const Article({
     required this.id,
     required this.supplier,
@@ -289,6 +319,7 @@ class Article extends DataClass implements Insertable<Article> {
     required this.targetQuantity,
     required this.sortOrder,
     this.notes,
+    required this.manualOrder,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -309,6 +340,7 @@ class Article extends DataClass implements Insertable<Article> {
     if (!nullToAbsent || notes != null) {
       map['notes'] = Variable<String>(notes);
     }
+    map['manual_order'] = Variable<bool>(manualOrder);
     return map;
   }
 
@@ -330,6 +362,7 @@ class Article extends DataClass implements Insertable<Article> {
       notes: notes == null && nullToAbsent
           ? const Value.absent()
           : Value(notes),
+      manualOrder: Value(manualOrder),
     );
   }
 
@@ -349,6 +382,7 @@ class Article extends DataClass implements Insertable<Article> {
       targetQuantity: serializer.fromJson<double>(json['targetQuantity']),
       sortOrder: serializer.fromJson<int>(json['sortOrder']),
       notes: serializer.fromJson<String?>(json['notes']),
+      manualOrder: serializer.fromJson<bool>(json['manualOrder']),
     );
   }
   @override
@@ -365,6 +399,7 @@ class Article extends DataClass implements Insertable<Article> {
       'targetQuantity': serializer.toJson<double>(targetQuantity),
       'sortOrder': serializer.toJson<int>(sortOrder),
       'notes': serializer.toJson<String?>(notes),
+      'manualOrder': serializer.toJson<bool>(manualOrder),
     };
   }
 
@@ -379,6 +414,7 @@ class Article extends DataClass implements Insertable<Article> {
     double? targetQuantity,
     int? sortOrder,
     Value<String?> notes = const Value.absent(),
+    bool? manualOrder,
   }) => Article(
     id: id ?? this.id,
     supplier: supplier ?? this.supplier,
@@ -392,6 +428,7 @@ class Article extends DataClass implements Insertable<Article> {
     targetQuantity: targetQuantity ?? this.targetQuantity,
     sortOrder: sortOrder ?? this.sortOrder,
     notes: notes.present ? notes.value : this.notes,
+    manualOrder: manualOrder ?? this.manualOrder,
   );
   Article copyWithCompanion(ArticlesCompanion data) {
     return Article(
@@ -411,6 +448,9 @@ class Article extends DataClass implements Insertable<Article> {
           : this.targetQuantity,
       sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
       notes: data.notes.present ? data.notes.value : this.notes,
+      manualOrder: data.manualOrder.present
+          ? data.manualOrder.value
+          : this.manualOrder,
     );
   }
 
@@ -426,7 +466,8 @@ class Article extends DataClass implements Insertable<Article> {
           ..write('piecesPerPallet: $piecesPerPallet, ')
           ..write('targetQuantity: $targetQuantity, ')
           ..write('sortOrder: $sortOrder, ')
-          ..write('notes: $notes')
+          ..write('notes: $notes, ')
+          ..write('manualOrder: $manualOrder')
           ..write(')'))
         .toString();
   }
@@ -443,6 +484,7 @@ class Article extends DataClass implements Insertable<Article> {
     targetQuantity,
     sortOrder,
     notes,
+    manualOrder,
   );
   @override
   bool operator ==(Object other) =>
@@ -457,7 +499,8 @@ class Article extends DataClass implements Insertable<Article> {
           other.piecesPerPallet == this.piecesPerPallet &&
           other.targetQuantity == this.targetQuantity &&
           other.sortOrder == this.sortOrder &&
-          other.notes == this.notes);
+          other.notes == this.notes &&
+          other.manualOrder == this.manualOrder);
 }
 
 class ArticlesCompanion extends UpdateCompanion<Article> {
@@ -471,6 +514,7 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
   final Value<double> targetQuantity;
   final Value<int> sortOrder;
   final Value<String?> notes;
+  final Value<bool> manualOrder;
   final Value<int> rowid;
   const ArticlesCompanion({
     this.id = const Value.absent(),
@@ -483,6 +527,7 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
     this.targetQuantity = const Value.absent(),
     this.sortOrder = const Value.absent(),
     this.notes = const Value.absent(),
+    this.manualOrder = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ArticlesCompanion.insert({
@@ -496,6 +541,7 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
     required double targetQuantity,
     this.sortOrder = const Value.absent(),
     this.notes = const Value.absent(),
+    this.manualOrder = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        supplier = Value(supplier),
@@ -514,6 +560,7 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
     Expression<double>? targetQuantity,
     Expression<int>? sortOrder,
     Expression<String>? notes,
+    Expression<bool>? manualOrder,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -527,6 +574,7 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
       if (targetQuantity != null) 'target_quantity': targetQuantity,
       if (sortOrder != null) 'sort_order': sortOrder,
       if (notes != null) 'notes': notes,
+      if (manualOrder != null) 'manual_order': manualOrder,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -542,6 +590,7 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
     Value<double>? targetQuantity,
     Value<int>? sortOrder,
     Value<String?>? notes,
+    Value<bool>? manualOrder,
     Value<int>? rowid,
   }) {
     return ArticlesCompanion(
@@ -555,6 +604,7 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
       targetQuantity: targetQuantity ?? this.targetQuantity,
       sortOrder: sortOrder ?? this.sortOrder,
       notes: notes ?? this.notes,
+      manualOrder: manualOrder ?? this.manualOrder,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -592,6 +642,9 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
     if (notes.present) {
       map['notes'] = Variable<String>(notes.value);
     }
+    if (manualOrder.present) {
+      map['manual_order'] = Variable<bool>(manualOrder.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -611,6 +664,7 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
           ..write('targetQuantity: $targetQuantity, ')
           ..write('sortOrder: $sortOrder, ')
           ..write('notes: $notes, ')
+          ..write('manualOrder: $manualOrder, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1235,6 +1289,7 @@ typedef $$ArticlesTableCreateCompanionBuilder =
       required double targetQuantity,
       Value<int> sortOrder,
       Value<String?> notes,
+      Value<bool> manualOrder,
       Value<int> rowid,
     });
 typedef $$ArticlesTableUpdateCompanionBuilder =
@@ -1249,6 +1304,7 @@ typedef $$ArticlesTableUpdateCompanionBuilder =
       Value<double> targetQuantity,
       Value<int> sortOrder,
       Value<String?> notes,
+      Value<bool> manualOrder,
       Value<int> rowid,
     });
 
@@ -1308,6 +1364,11 @@ class $$ArticlesTableFilterComposer
 
   ColumnFilters<String> get notes => $composableBuilder(
     column: $table.notes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get manualOrder => $composableBuilder(
+    column: $table.manualOrder,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -1370,6 +1431,11 @@ class $$ArticlesTableOrderingComposer
     column: $table.notes,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get manualOrder => $composableBuilder(
+    column: $table.manualOrder,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ArticlesTableAnnotationComposer
@@ -1416,6 +1482,11 @@ class $$ArticlesTableAnnotationComposer
 
   GeneratedColumn<String> get notes =>
       $composableBuilder(column: $table.notes, builder: (column) => column);
+
+  GeneratedColumn<bool> get manualOrder => $composableBuilder(
+    column: $table.manualOrder,
+    builder: (column) => column,
+  );
 }
 
 class $$ArticlesTableTableManager
@@ -1456,6 +1527,7 @@ class $$ArticlesTableTableManager
                 Value<double> targetQuantity = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
                 Value<String?> notes = const Value.absent(),
+                Value<bool> manualOrder = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ArticlesCompanion(
                 id: id,
@@ -1468,6 +1540,7 @@ class $$ArticlesTableTableManager
                 targetQuantity: targetQuantity,
                 sortOrder: sortOrder,
                 notes: notes,
+                manualOrder: manualOrder,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -1482,6 +1555,7 @@ class $$ArticlesTableTableManager
                 required double targetQuantity,
                 Value<int> sortOrder = const Value.absent(),
                 Value<String?> notes = const Value.absent(),
+                Value<bool> manualOrder = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ArticlesCompanion.insert(
                 id: id,
@@ -1494,6 +1568,7 @@ class $$ArticlesTableTableManager
                 targetQuantity: targetQuantity,
                 sortOrder: sortOrder,
                 notes: notes,
+                manualOrder: manualOrder,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

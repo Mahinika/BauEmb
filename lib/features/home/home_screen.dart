@@ -10,6 +10,7 @@ import '../article/article_detail_screen.dart';
 import '../article/article_edit_screen.dart';
 import '../catalog/import_screen.dart';
 import '../inventory/inventory_screen.dart';
+import '../order/order_list_screen.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -20,6 +21,10 @@ class HomeScreen extends ConsumerWidget {
     final articlesAsync = ref.watch(filteredArticlesProvider);
     final filter = ref.watch(supplierFilterProvider);
     final sessionAsync = ref.watch(activeSessionProvider);
+    final orderCount = ref.watch(orderLinesProvider).maybeWhen(
+          data: (lines) => lines.length,
+          orElse: () => 0,
+        );
 
     return Scaffold(
       appBar: AppBar(
@@ -57,6 +62,22 @@ class HomeScreen extends ConsumerWidget {
             },
             loading: () => const SizedBox.shrink(),
             error: (_, __) => const SizedBox.shrink(),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+            child: FilledButton.tonalIcon(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const OrderListScreen(),
+                ),
+              ),
+              icon: Badge(
+                isLabelVisible: orderCount > 0,
+                label: Text('$orderCount'),
+                child: const Icon(Icons.shopping_cart_outlined),
+              ),
+              label: const Text(StringsSv.toOrder),
+            ),
           ),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,

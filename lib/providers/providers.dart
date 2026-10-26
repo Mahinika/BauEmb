@@ -4,6 +4,7 @@ import '../data/article_repository.dart';
 import '../data/database/database.dart';
 import '../data/inventory_repository.dart';
 import '../data/product_lookup/product_lookup_service.dart';
+import '../domain/order_suggestion.dart';
 import '../domain/supplier.dart';
 
 final databaseProvider = Provider<AppDatabase>((ref) {
@@ -64,4 +65,31 @@ final filteredArticlesProvider = Provider<AsyncValue<List<ArticleView>>>((ref) {
 
 final activeSessionProvider = FutureProvider<InventorySession?>((ref) {
   return ref.watch(inventoryRepositoryProvider).activeSession();
+});
+
+class OrderLineView {
+  const OrderLineView({
+    required this.article,
+    required this.suggestion,
+  });
+
+  final ArticleView article;
+  final OrderSuggestion suggestion;
+}
+
+final orderLinesProvider = Provider<AsyncValue<List<OrderLineView>>>((ref) {
+  return ref.watch(articlesProvider).whenData((views) {
+    final lines = <OrderLineView>[];
+    for (final view in views) {
+      final suggestion = suggestOrder(
+        targetQuantity: view.article.targetQuantity,
+        countedQuantity: view.lastCountedQuantity,
+        manualOrder: view.article.manualOrder,
+      );
+      if (suggestion != null) {
+        lines.add(OrderLineView(article: view, suggestion: suggestion));
+      }
+    }
+    return lines;
+  });
 });

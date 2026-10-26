@@ -14,6 +14,8 @@ class Articles extends Table {
   RealColumn get targetQuantity => real()();
   IntColumn get sortOrder => integer().withDefault(const Constant(0))();
   TextColumn get notes => text().nullable()();
+  BoolColumn get manualOrder =>
+      boolean().withDefault(const Constant(false))();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -50,7 +52,16 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onUpgrade: (m, from, to) async {
+          if (from < 2) {
+            await m.addColumn(articles, articles.manualOrder);
+          }
+        },
+      );
 
   Future<int> articleCount() async {
     final countExp = articles.id.count();

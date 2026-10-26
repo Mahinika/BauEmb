@@ -59,6 +59,12 @@ class ArticleRepository {
     return (_db.delete(_db.articles)..where((a) => a.id.equals(id))).go();
   }
 
+  Future<void> setManualOrder(String id, bool value) {
+    return (_db.update(_db.articles)..where((a) => a.id.equals(id))).write(
+      ArticlesCompanion(manualOrder: Value(value)),
+    );
+  }
+
   Future<int> importRows(
     List<CatalogImportRow> rows, {
     bool replaceExistingBySku = true,
