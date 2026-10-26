@@ -43,17 +43,20 @@ Efter ändringar i `lib/data/database/database.dart`:
 dart run build_runner build
 ```
 
-## Bygg APK (installera på egen telefon)
+## Ladda ner APK (Android)
+
+Senaste release: **[Packinventering 1.0.0 (APK)](https://github.com/Mahinika/BauEmb/releases/download/v1.0.0/packinventering-1.0.0.apk)**  
+Alla versioner: [GitHub Releases](https://github.com/Mahinika/BauEmb/releases)
+
+Kopiera till telefonen och installera (tillåt installation från okända källor om det behövs).
+
+## Bygg APK lokalt
 
 ```bash
 flutter build apk --release
 ```
 
-APK-filen finns här:
-
-`build/app/outputs/flutter-apk/app-release.apk`
-
-Kopiera till telefonen och installera (tillåt installation från okända källor om det behövs).
+APK-filen finns här: `build/app/outputs/flutter-apk/app-release.apk`
 
 **Uppdatera utan att förlora data:** installera den nya APK **ovanpå** den befintliga appen. Avinstallera inte först — då försvinner lokal data som ännu inte har synkats till kontot. Logga in med samma e-post så hämtas katalogen från Firestore.
 
