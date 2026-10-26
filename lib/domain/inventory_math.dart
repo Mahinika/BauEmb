@@ -1,0 +1,55 @@
+import 'inventory_unit.dart';
+
+/// Avvikelse i artikelns inventeringsenhet.
+double inventoryDelta({
+  required double targetQuantity,
+  required double? countedQuantity,
+}) {
+  if (countedQuantity == null) return 0;
+  return countedQuantity - targetQuantity;
+}
+
+/// Omräkning till styck (null om [piecesPerPallet] saknas).
+double? quantityToPieces({
+  required double quantity,
+  required InventoryUnit unit,
+  required int? piecesPerPallet,
+}) {
+  if (piecesPerPallet == null || piecesPerPallet <= 0) return null;
+  return switch (unit) {
+    InventoryUnit.piece => quantity,
+    InventoryUnit.pallet => quantity * piecesPerPallet,
+  };
+}
+
+String? secondaryPiecesLabel({
+  required double quantity,
+  required InventoryUnit unit,
+  required int? piecesPerPallet,
+}) {
+  final pieces = quantityToPieces(
+    quantity: quantity,
+    unit: unit,
+    piecesPerPallet: piecesPerPallet,
+  );
+  if (pieces == null) return null;
+  if (unit == InventoryUnit.piece && piecesPerPallet != null) {
+    final pallets = quantity / piecesPerPallet;
+    return '≈ ${_formatNum(pallets)} pall';
+  }
+  return '${_formatNum(pieces)} st';
+}
+
+String formatQuantity(double value, InventoryUnit unit) {
+  return '${_formatNum(value)} ${unit.labelSvPlural}';
+}
+
+String formatDelta(double delta, InventoryUnit unit) {
+  final sign = delta > 0 ? '+' : '';
+  return '$sign${_formatNum(delta)} ${unit.labelSvPlural}';
+}
+
+String _formatNum(double n) {
+  if (n == n.roundToDouble()) return n.round().toString();
+  return n.toStringAsFixed(2).replaceAll(RegExp(r'\.?0+$'), '');
+}

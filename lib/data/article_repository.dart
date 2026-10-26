@@ -1,0 +1,95 @@
+import 'package:drift/drift.dart';
+import 'package:flutter/services.dart' show rootBundle;
+
+import '../domain/inventory_unit.dart';
+import '../domain/supplier.dart';
+import 'catalog_import.dart';
+import 'database/database.dart';
+
+class ArticleView {
+  ArticleView({
+    required this.article,
+    this.lastCountedQuantity,
+  });
+
+  final Article article;
+  final double? lastCountedQuantity;
+
+  Supplier get supplier => Supplier.values.byName(article.supplier);
+
+  InventoryUnit get unit => InventoryUnit.values.byName(article.unit);
+}
+
+class ArticleRepository {
+  ArticleRepository(this._db);
+
+  final AppDatabase _db;
+
+  Stream<List<ArticleView>> watchArticlesWithLatestCounts() async* {
+    await for (final articles in _db.watchArticlesOrdered()) {
+      final session = await _db.latestCompletedSession();
+      Map<String, double> counts = {};
+      if (session != null) {
+        final lines = await (_db.select(_db.inventoryLines)
+              ..where((l) => l.sessionId.equals(session.id)))
+            .get();
+        counts = {for (final l in lines) l.articleId: l.countedQuantity};
+      }
+      yield articles
+          .map(
+            (a) => ArticleView(
+              article: a,
+              lastCountedQuantity: counts[a.id],
+            ),
+          )
+          .toList();
+    }
+  }
+
+  Future<Article?> getById(String id) {
+    return (_db.select(_db.articles)..where((a) => a.id.equals(id)))
+        .getSingleOrNull();
+  }
+
+  Future<void> upsert(ArticlesCompanion companion) {
+    return _db.into(_db.articles).insertOnConflictUpdate(companion);
+  }
+
+  Future<void> deleteById(String id) {
+    return (_db.delete(_db.articles)..where((a) => a.id.equals(id))).go();
+  }
+
+  Future<int> importRows(
+    List<CatalogImportRow> rows, {
+    bool replaceExistingBySku = true,
+  }) async {
+    var count = 0;
+    await _db.transaction(() async {
+      for (final row in rows) {
+        String? existingId;
+        if (replaceExistingBySku) {
+          final existing = await (_db.select(_db.articles)
+                ..where(
+                  (a) =>
+                      a.supplier.equals(row.supplier.storageKey) &
+                      a.sku.equals(row.sku.trim()),
+                ))
+              .getSingleOrNull();
+          existingId = existing?.id;
+        }
+        await upsert(row.toCompanion(existingId: existingId));
+        count++;
+      }
+    });
+    return count;
+  }
+
+  Future<void> seedFromAssetsIfEmpty() async {
+    final n = await _db.articleCount();
+    if (n > 0) return;
+    final json = await rootBundle.loadString('assets/seed_catalog.json');
+    final result = parseCatalogJson(json);
+    if (result.rows.isEmpty) return;
+    await importRows(result.rows, replaceExistingBySku: false);
+  }
+}

@@ -1,0 +1,60 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../data/article_repository.dart';
+import '../data/database/database.dart';
+import '../data/inventory_repository.dart';
+import '../domain/supplier.dart';
+
+final databaseProvider = Provider<AppDatabase>((ref) {
+  final db = AppDatabase();
+  ref.onDispose(db.close);
+  return db;
+});
+
+final articleRepositoryProvider = Provider<ArticleRepository>((ref) {
+  return ArticleRepository(ref.watch(databaseProvider));
+});
+
+final inventoryRepositoryProvider = Provider<InventoryRepository>((ref) {
+  return InventoryRepository(ref.watch(databaseProvider));
+});
+
+final bootstrapProvider = FutureProvider<void>((ref) async {
+  await ref.watch(articleRepositoryProvider).seedFromAssetsIfEmpty();
+});
+
+enum SupplierFilter { all, rajapack, pacson }
+
+extension SupplierFilterX on SupplierFilter {
+  String get label => switch (this) {
+        SupplierFilter.all => 'Alla',
+        SupplierFilter.rajapack => 'Rajapack',
+        SupplierFilter.pacson => 'Pacson',
+      };
+
+  bool matches(Supplier supplier) => switch (this) {
+        SupplierFilter.all => true,
+        SupplierFilter.rajapack => supplier == Supplier.rajapack,
+        SupplierFilter.pacson => supplier == Supplier.pacson,
+      };
+}
+
+final supplierFilterProvider = StateProvider<SupplierFilter>(
+  (ref) => SupplierFilter.all,
+);
+
+final articlesProvider = StreamProvider<List<ArticleView>>((ref) {
+  ref.watch(bootstrapProvider);
+  return ref.watch(articleRepositoryProvider).watchArticlesWithLatestCounts();
+});
+
+final filteredArticlesProvider = Provider<AsyncValue<List<ArticleView>>>((ref) {
+  final filter = ref.watch(supplierFilterProvider);
+  return ref.watch(articlesProvider).whenData(
+        (list) => list.where((a) => filter.matches(a.supplier)).toList(),
+      );
+});
+
+final activeSessionProvider = FutureProvider<InventorySession?>((ref) {
+  return ref.watch(inventoryRepositoryProvider).activeSession();
+});

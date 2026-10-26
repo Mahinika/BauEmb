@@ -1,0 +1,23 @@
+[
+  {
+    "supplier": "rajapack",
+    "sku": "CAS17ANO",
+    "name": "Exempelkartong (byt till er artikel)",
+    "productUrl": "https://www.rajapack.se/",
+    "unit": "pallet",
+    "piecesPerPallet": 240,
+    "targetQuantity": 2,
+    "sortOrder": 10,
+    "notes": "Exempel – redigera eller importera er katalog"
+  },
+  {
+    "supplier": "pacson",
+    "sku": "PAC-001",
+    "name": "Exempel emballage Pacson",
+    "productUrl": "https://www.pacson.se/",
+    "unit": "piece",
+    "targetQuantity": 500,
+    "sortOrder": 20,
+    "notes": "Exempel"
+  }
+]

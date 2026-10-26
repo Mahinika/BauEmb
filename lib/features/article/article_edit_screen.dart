@@ -1,0 +1,239 @@
+import 'package:drift/drift.dart' hide Column;
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../data/database/database.dart';
+import '../../domain/inventory_unit.dart';
+import '../../domain/supplier.dart';
+import '../../providers/providers.dart';
+import '../../strings_sv.dart';
+
+const _uuid = Uuid();
+
+class ArticleEditScreen extends ConsumerStatefulWidget {
+  const ArticleEditScreen({super.key, this.articleId});
+
+  final String? articleId;
+
+  @override
+  ConsumerState<ArticleEditScreen> createState() => _ArticleEditScreenState();
+}
+
+class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _sku;
+  late final TextEditingController _name;
+  late final TextEditingController _url;
+  late final TextEditingController _ppp;
+  late final TextEditingController _target;
+  late final TextEditingController _sort;
+  late final TextEditingController _notes;
+
+  Supplier _supplier = Supplier.rajapack;
+  InventoryUnit _unit = InventoryUnit.piece;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _sku = TextEditingController();
+    _name = TextEditingController();
+    _url = TextEditingController();
+    _ppp = TextEditingController();
+    _target = TextEditingController(text: '0');
+    _sort = TextEditingController(text: '0');
+    _notes = TextEditingController();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final id = widget.articleId;
+    if (id != null) {
+      final article = await ref.read(articleRepositoryProvider).getById(id);
+      if (article != null && mounted) {
+        _supplier = Supplier.values.byName(article.supplier);
+        _unit = InventoryUnit.values.byName(article.unit);
+        _sku.text = article.sku;
+        _name.text = article.name;
+        _url.text = article.productUrl ?? '';
+        _ppp.text = article.piecesPerPallet?.toString() ?? '';
+        _target.text = _formatNum(article.targetQuantity);
+        _sort.text = article.sortOrder.toString();
+        _notes.text = article.notes ?? '';
+      }
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  @override
+  void dispose() {
+    _sku.dispose();
+    _name.dispose();
+    _url.dispose();
+    _ppp.dispose();
+    _target.dispose();
+    _sort.dispose();
+    _notes.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    final repo = ref.read(articleRepositoryProvider);
+    final id = widget.articleId ?? _uuid.v4();
+    final ppp = int.tryParse(_ppp.text.trim());
+    final target = double.parse(_target.text.trim().replaceAll(',', '.'));
+    final sort = int.tryParse(_sort.text.trim()) ?? 0;
+
+    await repo.upsert(
+      ArticlesCompanion.insert(
+        id: id,
+        supplier: _supplier.storageKey,
+        sku: _sku.text.trim(),
+        name: _name.text.trim(),
+        productUrl: Value(
+          _url.text.trim().isEmpty ? null : _url.text.trim(),
+        ),
+        unit: _unit.storageKey,
+        piecesPerPallet: Value(ppp),
+        targetQuantity: target,
+        sortOrder: Value(sort),
+        notes: Value(_notes.text.trim().isEmpty ? null : _notes.text.trim()),
+      ),
+    );
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  Future<void> _delete() async {
+    final id = widget.articleId;
+    if (id == null) return;
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text(StringsSv.delete),
+        content: const Text('Ta bort artikeln permanent?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text(StringsSv.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text(StringsSv.delete),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+    await ref.read(articleRepositoryProvider).deleteById(id);
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(widget.articleId == null ? StringsSv.addArticle : 'Redigera'),
+        actions: [
+          if (widget.articleId != null)
+            IconButton(
+              onPressed: _delete,
+              icon: const Icon(Icons.delete_outline),
+            ),
+        ],
+      ),
+      body: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            DropdownButtonFormField<Supplier>(
+              initialValue: _supplier,
+              decoration: const InputDecoration(labelText: StringsSv.supplier),
+              items: Supplier.values
+                  .map(
+                    (s) => DropdownMenuItem(value: s, child: Text(s.labelSv)),
+                  )
+                  .toList(),
+              onChanged: (v) => setState(() => _supplier = v ?? _supplier),
+            ),
+            TextFormField(
+              controller: _sku,
+              decoration: const InputDecoration(labelText: StringsSv.sku),
+              validator: (v) =>
+                  v == null || v.trim().isEmpty ? 'Artikelnr krävs' : null,
+            ),
+            TextFormField(
+              controller: _name,
+              decoration: const InputDecoration(labelText: StringsSv.name),
+              validator: (v) =>
+                  v == null || v.trim().isEmpty ? 'Namn krävs' : null,
+            ),
+            TextFormField(
+              controller: _url,
+              decoration: const InputDecoration(labelText: StringsSv.productUrl),
+              keyboardType: TextInputType.url,
+            ),
+            DropdownButtonFormField<InventoryUnit>(
+              initialValue: _unit,
+              decoration: const InputDecoration(labelText: StringsSv.unit),
+              items: InventoryUnit.values
+                  .map(
+                    (u) =>
+                        DropdownMenuItem(value: u, child: Text(u.labelSv)),
+                  )
+                  .toList(),
+              onChanged: (v) => setState(() => _unit = v ?? _unit),
+            ),
+            TextFormField(
+              controller: _ppp,
+              decoration: const InputDecoration(
+                labelText: StringsSv.piecesPerPallet,
+              ),
+              keyboardType: TextInputType.number,
+            ),
+            TextFormField(
+              controller: _target,
+              decoration: const InputDecoration(
+                labelText: StringsSv.targetQuantity,
+              ),
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              validator: (v) {
+                if (v == null || v.trim().isEmpty) return 'Mål krävs';
+                if (double.tryParse(v.replaceAll(',', '.')) == null) {
+                  return 'Ogiltigt tal';
+                }
+                return null;
+              },
+            ),
+            TextFormField(
+              controller: _sort,
+              decoration: const InputDecoration(labelText: StringsSv.sortOrder),
+              keyboardType: TextInputType.number,
+            ),
+            TextFormField(
+              controller: _notes,
+              decoration: const InputDecoration(labelText: StringsSv.notes),
+              maxLines: 3,
+            ),
+            const SizedBox(height: 24),
+            FilledButton(
+              onPressed: _save,
+              child: const Text(StringsSv.save),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _formatNum(double n) {
+    if (n == n.roundToDouble()) return n.round().toString();
+    return n.toString();
+  }
+}
