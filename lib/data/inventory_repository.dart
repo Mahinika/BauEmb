@@ -58,6 +58,17 @@ class InventoryRepository {
         .getSingleOrNull();
   }
 
+  Future<void> deleteLine({
+    required String sessionId,
+    required String articleId,
+  }) {
+    return (_db.delete(_db.inventoryLines)
+          ..where(
+            (l) => l.sessionId.equals(sessionId) & l.articleId.equals(articleId),
+          ))
+        .go();
+  }
+
   Future<void> upsertLine({
     required String sessionId,
     required String articleId,

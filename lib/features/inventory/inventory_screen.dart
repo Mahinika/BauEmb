@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/inventory_math.dart';
+import '../../domain/inventory_unit.dart';
 import '../../providers/providers.dart';
 import '../../strings_sv.dart';
 import 'inventory_summary_screen.dart';
@@ -36,6 +37,15 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
         ..addAll(lines);
       _starting = false;
     });
+  }
+
+  Future<void> _clear(String articleId) async {
+    final sessionId = _sessionId;
+    if (sessionId == null) return;
+    await ref.read(inventoryRepositoryProvider).deleteLine(
+          sessionId: sessionId,
+          articleId: articleId,
+        );
   }
 
   Future<void> _persist(String articleId, double value) async {
@@ -94,16 +104,20 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
             itemBuilder: (context, index) {
               final view = articles[index];
               final a = view.article;
-              final current = _counts[a.id] ?? view.lastCountedQuantity ?? 0;
-              final delta = inventoryDelta(
-                targetQuantity: a.targetQuantity,
-                countedQuantity: current,
-              );
-              final secondary = secondaryPiecesLabel(
-                quantity: current,
-                unit: view.unit,
-                piecesPerPallet: a.piecesPerPallet,
-              );
+              final current = _counts[a.id];
+              final delta = current == null
+                  ? null
+                  : inventoryDelta(
+                      targetQuantity: a.targetQuantity,
+                      countedQuantity: current,
+                    );
+              final secondary = current == null
+                  ? null
+                  : secondaryPiecesLabel(
+                      quantity: current,
+                      unit: view.unit,
+                      piecesPerPallet: a.piecesPerPallet,
+                    );
 
               return Card(
                 margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -125,41 +139,34 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                         '${StringsSv.target}: ${formatQuantity(a.targetQuantity, view.unit)}',
                       ),
                       if (secondary != null) Text(secondary),
-                      const SizedBox(height: 12),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          IconButton.filledTonal(
-                            iconSize: 32,
-                            onPressed: () => _adjust(a.id, current - 1),
-                            icon: const Icon(Icons.remove),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            child: Text(
-                              formatQuantity(current, view.unit),
-                              style: Theme.of(context).textTheme.headlineSmall,
-                            ),
-                          ),
-                          IconButton.filledTonal(
-                            iconSize: 32,
-                            onPressed: () => _adjust(a.id, current + 1),
-                            icon: const Icon(Icons.add),
-                          ),
-                        ],
+                      const SizedBox(height: 8),
+                      _QuantityField(
+                        key: ValueKey(a.id),
+                        unit: view.unit,
+                        initial: current,
+                        onChanged: (value) {
+                          if (value == null) {
+                            setState(() => _counts.remove(a.id));
+                            _clear(a.id);
+                            return;
+                          }
+                          setState(() => _counts[a.id] = value);
+                          _persist(a.id, value);
+                        },
                       ),
-                      Text(
-                        formatDelta(delta, view.unit),
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: delta == 0
-                              ? Colors.green.shade700
-                              : delta < 0
-                                  ? Colors.orange.shade800
-                                  : Colors.blue.shade700,
-                          fontWeight: FontWeight.w600,
+                      if (delta != null)
+                        Text(
+                          formatDelta(delta, view.unit),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: delta == 0
+                                ? Colors.green.shade700
+                                : delta < 0
+                                    ? Colors.orange.shade800
+                                    : Colors.blue.shade700,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                      ),
                     ],
                   ),
                 ),
@@ -171,9 +178,67 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     );
   }
 
-  void _adjust(String articleId, double newValue) {
-    final clamped = newValue < 0 ? 0.0 : newValue;
-    setState(() => _counts[articleId] = clamped);
-    _persist(articleId, clamped);
+}
+
+class _QuantityField extends StatefulWidget {
+  const _QuantityField({
+    super.key,
+    required this.unit,
+    required this.initial,
+    required this.onChanged,
+  });
+
+  final InventoryUnit unit;
+  final double? initial;
+  final ValueChanged<double?> onChanged;
+
+  @override
+  State<_QuantityField> createState() => _QuantityFieldState();
+}
+
+class _QuantityFieldState extends State<_QuantityField> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: _format(widget.initial));
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: _controller,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      textAlign: TextAlign.center,
+      style: Theme.of(context).textTheme.headlineSmall,
+      decoration: InputDecoration(
+        hintText: 'Antal',
+        suffixText: widget.unit.labelSv,
+        border: const OutlineInputBorder(),
+      ),
+      onChanged: (raw) {
+        final trimmed = raw.trim();
+        if (trimmed.isEmpty) {
+          widget.onChanged(null);
+          return;
+        }
+        final value = double.tryParse(trimmed.replaceAll(',', '.'));
+        if (value == null || value < 0) return;
+        widget.onChanged(value);
+      },
+    );
+  }
+
+  String _format(double? value) {
+    if (value == null) return '';
+    if (value == value.roundToDouble()) return value.round().toString();
+    return value.toString();
   }
 }
