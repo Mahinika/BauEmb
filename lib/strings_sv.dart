@@ -9,6 +9,10 @@ abstract final class StringsSv {
       'Importera en JSON/CSV-katalog eller lägg till artiklar manuellt.';
   static const target = 'Mål';
   static const lastCount = 'Senaste räkning';
+  static const latest = 'Senaste';
+  static const counted = 'Räknat';
+  static const deviation = 'Avvikelse';
+  static const quantity = 'Antal';
   static const notCounted = 'Ej inventerad';
   static const openProductPage = 'Öppna produktsida';
   static const copySku = 'Kopiera artikelnr';

@@ -5,6 +5,7 @@ import '../../domain/inventory_math.dart';
 import '../../domain/inventory_unit.dart';
 import '../../providers/providers.dart';
 import '../../strings_sv.dart';
+import '../sheet/sheet_table.dart';
 import 'inventory_summary_screen.dart';
 
 class InventoryScreen extends ConsumerStatefulWidget {
@@ -46,6 +47,31 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
           sessionId: sessionId,
           articleId: articleId,
         );
+  }
+
+  Future<void> _onCount(
+    BuildContext context,
+    String articleId,
+    double? value,
+  ) async {
+    if (value == null) {
+      final previous = _counts[articleId];
+      setState(() => _counts.remove(articleId));
+      try {
+        await _clear(articleId);
+      } catch (e) {
+        if (!context.mounted) return;
+        setState(() {
+          if (previous != null) _counts[articleId] = previous;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$e')),
+        );
+      }
+      return;
+    }
+    setState(() => _counts[articleId] = value);
+    _persist(articleId, value);
   }
 
   Future<void> _persist(String articleId, double value) async {
@@ -99,10 +125,21 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
           if (articles.isEmpty) {
             return const Center(child: Text(StringsSv.noArticles));
           }
-          return ListView.builder(
-            itemCount: articles.length,
-            itemBuilder: (context, index) {
-              final view = articles[index];
+          return SheetTable(
+            rowCount: articles.length,
+            rowHeight: 64,
+            frozenLabel: StringsSv.name,
+            frozenWidth: 168,
+            columns: const [
+              SheetColumn(label: StringsSv.sku, width: 112),
+              SheetColumn(label: StringsSv.target, width: 120),
+              SheetColumn(label: StringsSv.counted, width: 148),
+              SheetColumn(label: StringsSv.deviation, width: 120),
+            ],
+            frozenCell: (context, row) =>
+                SheetText(articles[row].article.name),
+            cellBuilder: (context, row, column) {
+              final view = articles[row];
               final a = view.article;
               final current = _counts[a.id];
               final delta = current == null
@@ -111,77 +148,26 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                       targetQuantity: a.targetQuantity,
                       countedQuantity: current,
                     );
-              final secondary = current == null
-                  ? null
-                  : secondaryPiecesLabel(
-                      quantity: current,
-                      unit: view.unit,
-                      piecesPerPallet: a.piecesPerPallet,
-                    );
-
-              return Card(
-                margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        a.name,
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      Text(
-                        '${view.supplier.labelSv} · ${a.sku}',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        '${StringsSv.target}: ${formatQuantity(a.targetQuantity, view.unit)}',
-                      ),
-                      if (secondary != null) Text(secondary),
-                      const SizedBox(height: 8),
-                      _QuantityField(
-                        key: ValueKey(a.id),
-                        unit: view.unit,
-                        initial: current,
-                        onChanged: (value) async {
-                          if (value == null) {
-                            final previous = _counts[a.id];
-                            setState(() => _counts.remove(a.id));
-                            try {
-                              await _clear(a.id);
-                            } catch (e) {
-                              if (!context.mounted) return;
-                              setState(() {
-                                if (previous != null) _counts[a.id] = previous;
-                              });
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text('$e')),
-                              );
-                            }
-                            return;
-                          }
-                          setState(() => _counts[a.id] = value);
-                          _persist(a.id, value);
-                        },
-                      ),
-                      if (delta != null)
-                        Text(
-                          formatDelta(delta, view.unit),
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: delta == 0
-                                ? Colors.green.shade700
-                                : delta < 0
-                                    ? Colors.orange.shade800
-                                    : Colors.blue.shade700,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                    ],
+              return switch (column) {
+                0 => SheetText(a.sku),
+                1 => SheetText(formatQuantity(a.targetQuantity, view.unit)),
+                2 => _QuantityField(
+                    key: ValueKey(a.id),
+                    unit: view.unit,
+                    initial: current,
+                    onChanged: (value) => _onCount(context, a.id, value),
                   ),
-                ),
-              );
+                _ => SheetText(
+                    delta == null ? '–' : formatDelta(delta, view.unit),
+                    color: delta == null
+                        ? Colors.grey
+                        : delta == 0
+                            ? Colors.green.shade700
+                            : delta < 0
+                                ? Colors.orange.shade800
+                                : Colors.blue.shade700,
+                  ),
+              };
             },
           );
         },
@@ -227,11 +213,13 @@ class _QuantityFieldState extends State<_QuantityField> {
     return TextField(
       controller: _controller,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      textAlign: TextAlign.center,
-      style: Theme.of(context).textTheme.headlineSmall,
+      textAlign: TextAlign.right,
+      style: Theme.of(context).textTheme.bodyLarge,
       decoration: InputDecoration(
-        hintText: 'Antal',
+        isDense: true,
+        hintText: '0',
         suffixText: widget.unit.labelSv,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
         border: const OutlineInputBorder(),
       ),
       onChanged: (raw) {

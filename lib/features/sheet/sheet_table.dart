@@ -1,0 +1,264 @@
+import 'package:flutter/material.dart';
+
+import '../../theme/bauhaus_theme.dart';
+
+class SheetColumn {
+  const SheetColumn({required this.label, required this.width});
+
+  final String label;
+  final double width;
+}
+
+/// Kalkylark: fryst första kolumn, rubrikrad som stannar vid lodrät scroll,
+/// och övriga kolumner som scrollar i sidled tillsammans med rubriken.
+class SheetTable extends StatefulWidget {
+  const SheetTable({
+    super.key,
+    required this.rowCount,
+    required this.frozenLabel,
+    required this.frozenWidth,
+    required this.columns,
+    required this.frozenCell,
+    required this.cellBuilder,
+    this.onRowTap,
+    this.rowHeight = 48,
+  });
+
+  final int rowCount;
+  final String frozenLabel;
+  final double frozenWidth;
+  final List<SheetColumn> columns;
+  final Widget Function(BuildContext context, int row) frozenCell;
+  final Widget Function(BuildContext context, int row, int column) cellBuilder;
+  final void Function(int row)? onRowTap;
+  final double rowHeight;
+
+  @override
+  State<SheetTable> createState() => _SheetTableState();
+}
+
+class _SheetTableState extends State<SheetTable> {
+  final _verticalFrozen = ScrollController();
+  final _verticalBody = ScrollController();
+  final _horizontalHeader = ScrollController();
+  final _horizontalBody = ScrollController();
+  var _syncing = false;
+
+  static const _headerHeight = 36.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _verticalFrozen.addListener(() => _follow(_verticalFrozen, _verticalBody));
+    _verticalBody.addListener(() => _follow(_verticalBody, _verticalFrozen));
+    _horizontalHeader.addListener(
+      () => _follow(_horizontalHeader, _horizontalBody),
+    );
+    _horizontalBody.addListener(
+      () => _follow(_horizontalBody, _horizontalHeader),
+    );
+  }
+
+  void _follow(ScrollController from, ScrollController to) {
+    if (_syncing || !from.hasClients || !to.hasClients) return;
+    final target = from.offset.clamp(
+      to.position.minScrollExtent,
+      to.position.maxScrollExtent,
+    );
+    if ((to.offset - target).abs() < 0.5) return;
+    _syncing = true;
+    to.jumpTo(target);
+    _syncing = false;
+  }
+
+  @override
+  void dispose() {
+    _verticalFrozen.dispose();
+    _verticalBody.dispose();
+    _horizontalHeader.dispose();
+    _horizontalBody.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final line = Theme.of(context).dividerColor;
+    final restWidth = widget.columns.fold<double>(
+      0,
+      (sum, column) => sum + column.width,
+    );
+
+    return ColoredBox(
+      color: Colors.white,
+      child: Column(
+        children: [
+          Row(
+            children: [
+              _cell(
+                width: widget.frozenWidth,
+                height: _headerHeight,
+                color: BauhausColors.yellow,
+                line: line,
+                freezeEdge: true,
+                child: Text(widget.frozenLabel, style: _headerStyle),
+              ),
+              Expanded(
+                child: SingleChildScrollView(
+                  controller: _horizontalHeader,
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (final column in widget.columns)
+                        _cell(
+                          width: column.width,
+                          height: _headerHeight,
+                          color: BauhausColors.yellow,
+                          line: line,
+                          child: Text(
+                            column.label,
+                            style: _headerStyle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          Expanded(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  width: widget.frozenWidth,
+                  child: ListView.builder(
+                    controller: _verticalFrozen,
+                    primary: false,
+                    itemExtent: widget.rowHeight,
+                    itemCount: widget.rowCount,
+                    itemBuilder: (context, row) {
+                      return _cell(
+                        width: widget.frozenWidth,
+                        height: widget.rowHeight,
+                        color: _rowColor(row),
+                        line: line,
+                        freezeEdge: true,
+                        onTap: widget.onRowTap == null
+                            ? null
+                            : () => widget.onRowTap!(row),
+                        child: widget.frozenCell(context, row),
+                      );
+                    },
+                  ),
+                ),
+                Expanded(
+                  child: SingleChildScrollView(
+                    controller: _horizontalBody,
+                    scrollDirection: Axis.horizontal,
+                    child: SizedBox(
+                      width: restWidth,
+                      child: ListView.builder(
+                        controller: _verticalBody,
+                        primary: false,
+                        itemExtent: widget.rowHeight,
+                        itemCount: widget.rowCount,
+                        itemBuilder: (context, row) {
+                          return Row(
+                            children: [
+                              for (var col = 0; col < widget.columns.length; col++)
+                                _cell(
+                                  width: widget.columns[col].width,
+                                  height: widget.rowHeight,
+                                  color: _rowColor(row),
+                                  line: line,
+                                  onTap: widget.onRowTap == null
+                                      ? null
+                                      : () => widget.onRowTap!(row),
+                                  child: widget.cellBuilder(context, row, col),
+                                ),
+                            ],
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Color _rowColor(int row) {
+    return row.isEven ? Colors.white : BauhausColors.canvas;
+  }
+
+  Widget _cell({
+    required double width,
+    required double height,
+    required Color color,
+    required Color line,
+    required Widget child,
+    bool freezeEdge = false,
+    VoidCallback? onTap,
+  }) {
+    final box = Container(
+      width: width,
+      height: height,
+      alignment: Alignment.centerLeft,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      decoration: BoxDecoration(
+        border: Border(
+          right: BorderSide(
+            color: freezeEdge ? BauhausColors.ink.withValues(alpha: 0.35) : line,
+            width: freezeEdge ? 2 : 1,
+          ),
+          bottom: BorderSide(color: line),
+        ),
+      ),
+      child: child,
+    );
+    return Material(
+      color: color,
+      child: onTap == null
+          ? box
+          : InkWell(onTap: onTap, child: box),
+    );
+  }
+}
+
+const _headerStyle = TextStyle(
+  color: BauhausColors.ink,
+  fontWeight: FontWeight.w700,
+  fontSize: 13,
+);
+
+class SheetText extends StatelessWidget {
+  const SheetText(
+    this.text, {
+    super.key,
+    this.color,
+    this.align = TextAlign.left,
+    this.maxLines = 2,
+  });
+
+  final String text;
+  final Color? color;
+  final TextAlign align;
+  final int maxLines;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      textAlign: align,
+      maxLines: maxLines,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(color: color, fontSize: 14, height: 1.2),
+    );
+  }
+}

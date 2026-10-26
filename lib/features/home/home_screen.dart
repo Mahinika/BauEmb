@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../data/article_repository.dart';
 import '../../domain/inventory_math.dart';
 import '../../domain/inventory_status.dart';
 import '../../providers/providers.dart';
@@ -12,6 +11,7 @@ import '../article/article_edit_screen.dart';
 import '../catalog/import_screen.dart';
 import '../inventory/inventory_screen.dart';
 import '../order/order_list_screen.dart';
+import '../sheet/sheet_table.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -170,12 +170,57 @@ class HomeScreen extends ConsumerWidget {
                     ),
                   );
                 }
-                return ListView.separated(
-                  itemCount: articles.length,
-                  separatorBuilder: (_, _) => const Divider(height: 1),
-                  itemBuilder: (context, index) {
-                    final view = articles[index];
-                    return _ArticleTile(view: view);
+                return SheetTable(
+                  rowCount: articles.length,
+                  frozenLabel: StringsSv.name,
+                  frozenWidth: 168,
+                  onRowTap: (row) {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => ArticleDetailScreen(
+                          articleId: articles[row].article.id,
+                        ),
+                      ),
+                    );
+                  },
+                  columns: const [
+                    SheetColumn(label: StringsSv.sku, width: 112),
+                    SheetColumn(label: StringsSv.supplier, width: 112),
+                    SheetColumn(label: StringsSv.target, width: 120),
+                    SheetColumn(label: StringsSv.latest, width: 120),
+                    SheetColumn(label: StringsSv.deviation, width: 120),
+                  ],
+                  frozenCell: (context, row) =>
+                      SheetText(articles[row].article.name),
+                  cellBuilder: (context, row, column) {
+                    final view = articles[row];
+                    final a = view.article;
+                    final counted = view.lastCountedQuantity;
+                    final delta = inventoryDelta(
+                      targetQuantity: a.targetQuantity,
+                      countedQuantity: counted,
+                    );
+                    final status = StockStatus.fromDelta(
+                      counted != null ? delta : null,
+                    );
+                    return switch (column) {
+                      0 => SheetText(a.sku),
+                      1 => SheetText(view.supplier.labelSv),
+                      2 => SheetText(
+                          formatQuantity(a.targetQuantity, view.unit),
+                        ),
+                      3 => SheetText(
+                          counted == null
+                              ? '–'
+                              : formatQuantity(counted, view.unit),
+                        ),
+                      _ => SheetText(
+                          counted == null
+                              ? StringsSv.notCounted
+                              : formatDelta(delta, view.unit),
+                          color: _statusColor(status),
+                        ),
+                    };
                   },
                 );
               },
@@ -228,68 +273,9 @@ class _SignOutButton extends ConsumerWidget {
   }
 }
 
-class _ArticleTile extends StatelessWidget {
-  const _ArticleTile({required this.view});
-
-  final ArticleView view;
-
-  @override
-  Widget build(BuildContext context) {
-    final a = view.article;
-    final delta = inventoryDelta(
-      targetQuantity: a.targetQuantity,
-      countedQuantity: view.lastCountedQuantity,
-    );
-    final status = StockStatus.fromDelta(view.lastCountedQuantity != null ? delta : null);
-    final statusColor = switch (status) {
+Color _statusColor(StockStatus status) => switch (status) {
       StockStatus.ok => Colors.green.shade700,
       StockStatus.under => Colors.orange.shade800,
       StockStatus.over => Colors.blue.shade700,
       StockStatus.unknown => Colors.grey,
     };
-
-    final secondaryTarget = secondaryPiecesLabel(
-      quantity: a.targetQuantity,
-      unit: view.unit,
-      piecesPerPallet: a.piecesPerPallet,
-    );
-
-    return ListTile(
-      leading: CircleAvatar(
-        backgroundColor: statusColor.withValues(alpha: 0.15),
-        child: Icon(_statusIcon(status), color: statusColor, size: 20),
-      ),
-      title: Text(a.name),
-      subtitle: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('${view.supplier.labelSv} · ${a.sku}'),
-          Text(
-            '${StringsSv.target}: ${formatQuantity(a.targetQuantity, view.unit)}'
-            '${secondaryTarget != null ? ' ($secondaryTarget)' : ''}',
-          ),
-          if (view.lastCountedQuantity != null)
-            Text(
-              '${StringsSv.lastCount}: ${formatQuantity(view.lastCountedQuantity!, view.unit)}'
-              ' (${formatDelta(delta, view.unit)})',
-            )
-          else
-            const Text(StringsSv.notCounted),
-        ],
-      ),
-      isThreeLine: true,
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => ArticleDetailScreen(articleId: a.id),
-        ),
-      ),
-    );
-  }
-
-  IconData _statusIcon(StockStatus status) => switch (status) {
-        StockStatus.ok => Icons.check,
-        StockStatus.under => Icons.arrow_downward,
-        StockStatus.over => Icons.arrow_upward,
-        StockStatus.unknown => Icons.help_outline,
-      };
-}
