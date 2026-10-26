@@ -1,6 +1,13 @@
 abstract final class StringsSv {
   static const appTitle = 'Packinventering';
   static const allSuppliers = 'Alla leverantörer';
+  static const filterAll = 'Alla';
+  static const filterToOrder = 'Att beställa';
+  static const searchArticles = 'Sök namn eller artikelnr';
+  static const errorPrefix = 'Fel: ';
+  static const articleNotFound = 'Artikel hittades inte';
+  static const backToOverview = 'Tillbaka till översikt';
+  static const countedHint = '0';
   static const invent = 'Inventera';
   static const importCatalog = 'Importera katalog';
   static const addArticle = 'Ny artikel';

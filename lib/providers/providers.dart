@@ -11,6 +11,7 @@ import '../data/product_lookup/product_lookup_service.dart';
 import '../data/sync/cloud_sync.dart';
 import '../domain/order_suggestion.dart';
 import '../domain/supplier.dart';
+import '../strings_sv.dart';
 
 /// Tests leave this false so the widget tree never talks to Firebase.
 final authRequiredProvider = Provider<bool>((ref) => false);
@@ -89,7 +90,7 @@ enum SupplierFilter { all, rajapack, pacson }
 
 extension SupplierFilterX on SupplierFilter {
   String get label => switch (this) {
-        SupplierFilter.all => 'Alla',
+        SupplierFilter.all => StringsSv.filterAll,
         SupplierFilter.rajapack => 'Rajapack',
         SupplierFilter.pacson => 'Pacson',
       };
@@ -105,6 +106,10 @@ final supplierFilterProvider = StateProvider<SupplierFilter>(
   (ref) => SupplierFilter.all,
 );
 
+final articleSearchQueryProvider = StateProvider<String>((ref) => '');
+
+final onlyToOrderFilterProvider = StateProvider<bool>((ref) => false);
+
 final articlesProvider = StreamProvider<List<ArticleView>>((ref) {
   ref.watch(bootstrapProvider);
   return ref.watch(articleRepositoryProvider).watchArticlesWithLatestCounts();
@@ -112,9 +117,29 @@ final articlesProvider = StreamProvider<List<ArticleView>>((ref) {
 
 final filteredArticlesProvider = Provider<AsyncValue<List<ArticleView>>>((ref) {
   final filter = ref.watch(supplierFilterProvider);
-  return ref.watch(articlesProvider).whenData(
-        (list) => list.where((a) => filter.matches(a.supplier)).toList(),
-      );
+  final query = ref.watch(articleSearchQueryProvider).trim().toLowerCase();
+  final onlyToOrder = ref.watch(onlyToOrderFilterProvider);
+  return ref.watch(articlesProvider).whenData((list) {
+    var result = list.where((a) => filter.matches(a.supplier));
+    if (query.isNotEmpty) {
+      result = result.where((a) {
+        final name = a.article.name.toLowerCase();
+        final sku = a.article.sku.toLowerCase();
+        return name.contains(query) || sku.contains(query);
+      });
+    }
+    if (onlyToOrder) {
+      result = result.where((a) {
+        final suggestion = suggestOrder(
+          targetQuantity: a.article.targetQuantity,
+          countedQuantity: a.lastCountedQuantity,
+          manualOrder: a.article.manualOrder,
+        );
+        return suggestion != null;
+      });
+    }
+    return result.toList();
+  });
 });
 
 final activeSessionProvider = FutureProvider<InventorySession?>((ref) {

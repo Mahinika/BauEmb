@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/article_repository.dart';
 import '../../domain/inventory_math.dart';
 import '../../domain/inventory_status.dart';
 import '../../providers/providers.dart';
@@ -21,6 +22,8 @@ class HomeScreen extends ConsumerWidget {
     ref.watch(bootstrapProvider);
     final articlesAsync = ref.watch(filteredArticlesProvider);
     final filter = ref.watch(supplierFilterProvider);
+    final searchQuery = ref.watch(articleSearchQueryProvider);
+    final onlyToOrder = ref.watch(onlyToOrderFilterProvider);
     final sessionAsync = ref.watch(activeSessionProvider);
     final orderCount = ref.watch(orderLinesProvider).maybeWhen(
           data: (lines) => lines.length,
@@ -98,22 +101,50 @@ class HomeScreen extends ConsumerWidget {
               label: const Text(StringsSv.toOrder),
             ),
           ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            child: SearchBar(
+              hintText: StringsSv.searchArticles,
+              leading: const Icon(Icons.search),
+              trailing: searchQuery.isEmpty
+                  ? null
+                  : [
+                      IconButton(
+                        icon: const Icon(Icons.clear),
+                        onPressed: () =>
+                            ref.read(articleSearchQueryProvider.notifier).state =
+                                '',
+                      ),
+                    ],
+              onChanged: (value) =>
+                  ref.read(articleSearchQueryProvider.notifier).state = value,
+            ),
+          ),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             child: Row(
-              children: SupplierFilter.values.map((f) {
-                final selected = filter == f;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: FilterChip(
-                    label: Text(f.label),
-                    selected: selected,
-                    onSelected: (_) =>
-                        ref.read(supplierFilterProvider.notifier).state = f,
-                  ),
-                );
-              }).toList(),
+              children: [
+                ...SupplierFilter.values.map((f) {
+                  final selected = filter == f;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: FilterChip(
+                      label: Text(f.label),
+                      selected: selected,
+                      onSelected: (_) =>
+                          ref.read(supplierFilterProvider.notifier).state = f,
+                    ),
+                  );
+                }),
+                FilterChip(
+                  label: const Text(StringsSv.filterToOrder),
+                  selected: onlyToOrder,
+                  onSelected: (selected) => ref
+                      .read(onlyToOrderFilterProvider.notifier)
+                      .state = selected,
+                ),
+              ],
             ),
           ),
           Expanded(
@@ -190,8 +221,21 @@ class HomeScreen extends ConsumerWidget {
                     SheetColumn(label: StringsSv.latest, width: 120),
                     SheetColumn(label: StringsSv.deviation, width: 120),
                   ],
-                  frozenCell: (context, row) =>
-                      SheetText(articles[row].article.name),
+                  frozenCell: (context, row) {
+                    final a = articles[row].article;
+                    if (!a.manualOrder) return SheetText(a.name);
+                    return Row(
+                      children: [
+                        Icon(
+                          Icons.shopping_cart_outlined,
+                          size: 16,
+                          color: Colors.orange.shade800,
+                        ),
+                        const SizedBox(width: 4),
+                        Expanded(child: SheetText(a.name)),
+                      ],
+                    );
+                  },
                   cellBuilder: (context, row, column) {
                     final view = articles[row];
                     final a = view.article;
@@ -207,12 +251,15 @@ class HomeScreen extends ConsumerWidget {
                       0 => SheetText(a.sku),
                       1 => SheetText(view.supplier.labelSv),
                       2 => SheetText(
-                          formatQuantity(a.targetQuantity, view.unit),
+                          _quantityWithSecondary(
+                            a.targetQuantity,
+                            view,
+                          ),
                         ),
                       3 => SheetText(
                           counted == null
                               ? '–'
-                              : formatQuantity(counted, view.unit),
+                              : _quantityWithSecondary(counted, view),
                         ),
                       _ => SheetText(
                           counted == null
@@ -271,6 +318,17 @@ class _SignOutButton extends ConsumerWidget {
       onPressed: () => confirmSignOut(context, ref),
     );
   }
+}
+
+String _quantityWithSecondary(double quantity, ArticleView view) {
+  final main = formatQuantity(quantity, view.unit);
+  final secondary = secondaryPiecesLabel(
+    quantity: quantity,
+    unit: view.unit,
+    piecesPerPallet: view.article.piecesPerPallet,
+  );
+  if (secondary == null) return main;
+  return '$main ($secondary)';
 }
 
 Color _statusColor(StockStatus status) => switch (status) {

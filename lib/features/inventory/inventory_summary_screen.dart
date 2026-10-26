@@ -5,7 +5,7 @@ import '../../domain/inventory_math.dart';
 import '../../domain/inventory_status.dart';
 import '../../providers/providers.dart';
 import '../../strings_sv.dart';
-import '../order/order_list_screen.dart';
+import '../order/order_lines_sheet.dart';
 
 class InventorySummaryScreen extends ConsumerWidget {
   const InventorySummaryScreen({super.key, required this.sessionId});
@@ -20,28 +20,32 @@ class InventorySummaryScreen extends ConsumerWidget {
         .summaryForSession(sessionId);
 
     return Scaffold(
-      appBar: AppBar(title: const Text(StringsSv.toOrder)),
+      appBar: AppBar(title: const Text(StringsSv.summary)),
       body: orderAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Fel: $e')),
+        error: (e, _) => Center(child: Text('${StringsSv.errorPrefix}$e')),
         data: (lines) {
-          return ListView(
-            padding: const EdgeInsets.all(16),
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (lines.isEmpty)
-                Text(
-                  StringsSv.nothingToOrder,
-                  style: Theme.of(context).textTheme.titleMedium,
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(
+                    StringsSv.nothingToOrder,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                 )
               else ...[
-                Text(
-                  StringsSv.toOrder,
-                  style: Theme.of(context).textTheme.titleMedium,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                  child: Text(
+                    StringsSv.toOrder,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                 ),
-                const SizedBox(height: 8),
-                ...lines.map((line) => OrderLineTile(line: line)),
+                Expanded(child: OrderLinesSheet(lines: lines)),
               ],
-              const SizedBox(height: 16),
               FutureBuilder(
                 future: surplusFuture,
                 builder: (context, snapshot) {
@@ -49,8 +53,9 @@ class InventorySummaryScreen extends ConsumerWidget {
                       .where((line) => line.status == StockStatus.over)
                       .toList();
                   if (surplus.isEmpty) return const SizedBox.shrink();
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  return ListView(
+                    shrinkWrap: true,
+                    padding: const EdgeInsets.all(16),
                     children: [
                       Text(
                         StringsSv.surplus,
@@ -77,7 +82,7 @@ class InventorySummaryScreen extends ConsumerWidget {
           padding: const EdgeInsets.all(16),
           child: FilledButton(
             onPressed: () => Navigator.of(context).popUntil((r) => r.isFirst),
-            child: const Text('Tillbaka till översikt'),
+            child: const Text(StringsSv.backToOverview),
           ),
         ),
       ),

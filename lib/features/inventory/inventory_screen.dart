@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/article_repository.dart';
 import '../../domain/inventory_math.dart';
 import '../../domain/inventory_unit.dart';
 import '../../providers/providers.dart';
@@ -19,6 +20,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   String? _sessionId;
   bool _starting = true;
   final Map<String, double> _counts = {};
+  final Map<String, FocusNode> _countFocusNodes = {};
 
   @override
   void initState() {
@@ -26,11 +28,32 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     _initSession();
   }
 
+  @override
+  void dispose() {
+    for (final node in _countFocusNodes.values) {
+      node.dispose();
+    }
+    super.dispose();
+  }
+
+  void _syncFocusNodes(List<ArticleView> articles) {
+    final ids = articles.map((a) => a.article.id).toSet();
+    for (final id in ids) {
+      _countFocusNodes.putIfAbsent(id, FocusNode.new);
+    }
+    for (final id in _countFocusNodes.keys.toList()) {
+      if (!ids.contains(id)) {
+        _countFocusNodes.remove(id)?.dispose();
+      }
+    }
+  }
+
   Future<void> _initSession() async {
     final invRepo = ref.read(inventoryRepositoryProvider);
     var session = await invRepo.activeSession();
     session ??= await invRepo.startSession();
     final lines = await invRepo.linesForSession(session.id);
+    if (!mounted) return;
     setState(() {
       _sessionId = session!.id;
       _counts
@@ -65,13 +88,28 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
           if (previous != null) _counts[articleId] = previous;
         });
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('$e')),
+          SnackBar(content: Text('${StringsSv.syncSaveFailed} $e')),
         );
       }
       return;
     }
+    final previous = _counts[articleId];
     setState(() => _counts[articleId] = value);
-    _persist(articleId, value);
+    try {
+      await _persist(articleId, value);
+    } catch (e) {
+      if (!context.mounted) return;
+      setState(() {
+        if (previous == null) {
+          _counts.remove(articleId);
+        } else {
+          _counts[articleId] = previous;
+        }
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${StringsSv.syncSaveFailed} $e')),
+      );
+    }
   }
 
   Future<void> _persist(String articleId, double value) async {
@@ -84,13 +122,20 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
         );
   }
 
+  void _focusNextCount(List<ArticleView> articles, int row) {
+    final next = row + 1;
+    if (next >= articles.length) return;
+    final id = articles[next].article.id;
+    _countFocusNodes[id]?.requestFocus();
+  }
+
   Future<void> _finish() async {
     final sessionId = _sessionId;
     if (sessionId == null) return;
     await ref.read(inventoryRepositoryProvider).completeSession(sessionId);
+    if (!mounted) return;
     ref.invalidate(activeSessionProvider);
     ref.invalidate(articlesProvider);
-    if (!mounted) return;
     await Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
         builder: (_) => InventorySummaryScreen(sessionId: sessionId),
@@ -107,6 +152,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     }
 
     final articlesAsync = ref.watch(filteredArticlesProvider);
+    final searchQuery = ref.watch(articleSearchQueryProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -118,63 +164,101 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
           ),
         ],
       ),
-      body: articlesAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Fel: $e')),
-        data: (articles) {
-          if (articles.isEmpty) {
-            return const Center(child: Text(StringsSv.noArticles));
-          }
-          return SheetTable(
-            rowCount: articles.length,
-            rowHeight: 64,
-            frozenLabel: StringsSv.name,
-            frozenWidth: 168,
-            columns: const [
-              SheetColumn(label: StringsSv.sku, width: 112),
-              SheetColumn(label: StringsSv.target, width: 120),
-              SheetColumn(label: StringsSv.counted, width: 148),
-              SheetColumn(label: StringsSv.deviation, width: 120),
-            ],
-            frozenCell: (context, row) =>
-                SheetText(articles[row].article.name),
-            cellBuilder: (context, row, column) {
-              final view = articles[row];
-              final a = view.article;
-              final current = _counts[a.id];
-              final delta = current == null
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            child: SearchBar(
+              hintText: StringsSv.searchArticles,
+              leading: const Icon(Icons.search),
+              trailing: searchQuery.isEmpty
                   ? null
-                  : inventoryDelta(
-                      targetQuantity: a.targetQuantity,
-                      countedQuantity: current,
+                  : [
+                      IconButton(
+                        icon: const Icon(Icons.clear),
+                        onPressed: () =>
+                            ref.read(articleSearchQueryProvider.notifier).state =
+                                '',
+                      ),
+                    ],
+              onChanged: (value) =>
+                  ref.read(articleSearchQueryProvider.notifier).state = value,
+            ),
+          ),
+          Expanded(
+            child: articlesAsync.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (e, _) =>
+                  Center(child: Text('${StringsSv.errorPrefix}$e')),
+              data: (articles) {
+                _syncFocusNodes(articles);
+                if (articles.isEmpty) {
+                  return const Center(child: Text(StringsSv.noArticles));
+                }
+                return SheetTable(
+                  rowCount: articles.length,
+                  rowHeight: 64,
+                  frozenLabel: StringsSv.name,
+                  frozenWidth: 168,
+                  columns: const [
+                    SheetColumn(label: StringsSv.sku, width: 112),
+                    SheetColumn(label: StringsSv.target, width: 120),
+                    SheetColumn(label: StringsSv.counted, width: 148),
+                    SheetColumn(label: StringsSv.deviation, width: 120),
+                  ],
+                  frozenCell: (context, row) =>
+                      SheetText(articles[row].article.name),
+                  cellBuilder: (context, row, column) {
+                    final view = articles[row];
+                    final a = view.article;
+                    final current = _counts[a.id];
+                    final delta = current == null
+                        ? null
+                        : inventoryDelta(
+                            targetQuantity: a.targetQuantity,
+                            countedQuantity: current,
+                          );
+                    final targetSecondary = secondaryPiecesLabel(
+                      quantity: a.targetQuantity,
+                      unit: view.unit,
+                      piecesPerPallet: a.piecesPerPallet,
                     );
-              return switch (column) {
-                0 => SheetText(a.sku),
-                1 => SheetText(formatQuantity(a.targetQuantity, view.unit)),
-                2 => _QuantityField(
-                    key: ValueKey(a.id),
-                    unit: view.unit,
-                    initial: current,
-                    onChanged: (value) => _onCount(context, a.id, value),
-                  ),
-                _ => SheetText(
-                    delta == null ? '–' : formatDelta(delta, view.unit),
-                    color: delta == null
-                        ? Colors.grey
-                        : delta == 0
-                            ? Colors.green.shade700
-                            : delta < 0
-                                ? Colors.orange.shade800
-                                : Colors.blue.shade700,
-                  ),
-              };
-            },
-          );
-        },
+                    return switch (column) {
+                      0 => SheetText(a.sku),
+                      1 => SheetText(
+                          targetSecondary == null
+                              ? formatQuantity(a.targetQuantity, view.unit)
+                              : '${formatQuantity(a.targetQuantity, view.unit)} ($targetSecondary)',
+                        ),
+                      2 => _QuantityField(
+                          key: ValueKey(a.id),
+                          focusNode: _countFocusNodes[a.id],
+                          unit: view.unit,
+                          initial: current,
+                          onChanged: (value) => _onCount(context, a.id, value),
+                          onSubmitted: () => _focusNextCount(articles, row),
+                        ),
+                      _ => SheetText(
+                          delta == null ? '–' : formatDelta(delta, view.unit),
+                          color: delta == null
+                              ? Colors.grey
+                              : delta == 0
+                                  ? Colors.green.shade700
+                                  : delta < 0
+                                      ? Colors.orange.shade800
+                                      : Colors.blue.shade700,
+                        ),
+                    };
+                  },
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
-
 }
 
 class _QuantityField extends StatefulWidget {
@@ -183,11 +267,15 @@ class _QuantityField extends StatefulWidget {
     required this.unit,
     required this.initial,
     required this.onChanged,
+    this.focusNode,
+    this.onSubmitted,
   });
 
   final InventoryUnit unit;
   final double? initial;
   final ValueChanged<double?> onChanged;
+  final FocusNode? focusNode;
+  final VoidCallback? onSubmitted;
 
   @override
   State<_QuantityField> createState() => _QuantityFieldState();
@@ -212,16 +300,19 @@ class _QuantityFieldState extends State<_QuantityField> {
   Widget build(BuildContext context) {
     return TextField(
       controller: _controller,
+      focusNode: widget.focusNode,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      textInputAction: TextInputAction.next,
       textAlign: TextAlign.right,
       style: Theme.of(context).textTheme.bodyLarge,
       decoration: InputDecoration(
         isDense: true,
-        hintText: '0',
+        hintText: StringsSv.countedHint,
         suffixText: widget.unit.labelSv,
         contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
         border: const OutlineInputBorder(),
       ),
+      onSubmitted: (_) => widget.onSubmitted?.call(),
       onChanged: (raw) {
         final trimmed = raw.trim();
         if (trimmed.isEmpty) {

@@ -21,14 +21,15 @@ class ArticleDetailScreen extends ConsumerWidget {
       loading: () => const Scaffold(
         body: Center(child: CircularProgressIndicator()),
       ),
-      error: (e, _) => Scaffold(body: Center(child: Text('Fel: $e'))),
+      error: (e, _) =>
+          Scaffold(body: Center(child: Text('${StringsSv.errorPrefix}$e'))),
       data: (articles) {
         final matches =
             articles.where((view) => view.article.id == articleId).toList();
         if (matches.isEmpty) {
           return Scaffold(
             appBar: AppBar(),
-            body: const Center(child: Text('Artikel hittades inte')),
+            body: const Center(child: Text(StringsSv.articleNotFound)),
           );
         }
 

@@ -6,7 +6,8 @@ Android-app för snabb inventering av packemballage från **Rajapack** och **Pac
 
 - Artikellista med filter per leverantör
 - Målantal per artikel (styck eller pall) med valfri omräkning styck/pall
-- Inventeringsläge med +/- och sammanfattning av avvikelser
+- Kalkylarkslik lista med kolumner; inventering med fältet **Räknat** (Tab/Enter nedåt i kolumnen)
+- Sök på namn eller artikelnr, filter per leverantör och **Att beställa**
 - Produktlänk, kopiera artikelnr, anteckningar
 - Importera katalog från JSON eller CSV (uppdaterar befintliga rader med samma leverantör + artikelnr)
 - **Hämta info** vid ny artikel: välj leverantör, ange artikelnummer – appen fyller namn, länk och ev. styck/pall (kräver nätverk)
@@ -53,6 +54,8 @@ APK-filen finns här:
 `build/app/outputs/flutter-apk/app-release.apk`
 
 Kopiera till telefonen och installera (tillåt installation från okända källor om det behövs).
+
+**Uppdatera utan att förlora data:** installera den nya APK **ovanpå** den befintliga appen. Avinstallera inte först — då försvinner lokal data som ännu inte har synkats till kontot. Logga in med samma e-post så hämtas katalogen från Firestore.
 
 ## Uppdatera artikelkatalog
 
