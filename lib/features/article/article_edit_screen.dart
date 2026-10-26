@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../data/database/database.dart';
 import '../../domain/inventory_unit.dart';
+import '../../domain/product_lookup_result.dart';
 import '../../domain/supplier.dart';
 import '../../providers/providers.dart';
 import '../../strings_sv.dart';
@@ -33,6 +34,7 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
   Supplier _supplier = Supplier.rajapack;
   InventoryUnit _unit = InventoryUnit.piece;
   bool _loading = true;
+  bool _fetchingInfo = false;
 
   @override
   void initState() {
@@ -76,6 +78,80 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
     _sort.dispose();
     _notes.dispose();
     super.dispose();
+  }
+
+  Future<void> _fetchProductInfo() async {
+    final sku = _sku.text.trim();
+    if (sku.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Ange artikelnummer först')),
+      );
+      return;
+    }
+
+    setState(() => _fetchingInfo = true);
+    try {
+      final response = await ref.read(productLookupServiceProvider).lookup(
+            supplier: _supplier,
+            sku: sku,
+          );
+
+      ProductLookupResult? picked;
+      if (response.isSingle) {
+        picked = response.candidates.first;
+      } else {
+        if (!mounted) return;
+        picked = await showDialog<ProductLookupResult>(
+          context: context,
+          builder: (ctx) => SimpleDialog(
+            title: const Text(StringsSv.pickProduct),
+            contentPadding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                child: Text(StringsSv.pickProductHint),
+              ),
+              ...response.candidates.map(
+                (c) => SimpleDialogOption(
+                  onPressed: () => Navigator.pop(ctx, c),
+                  child: ListTile(
+                    title: Text(c.name),
+                    subtitle: Text('${c.sku}\n${c.productUrl}',
+                        maxLines: 2, overflow: TextOverflow.ellipsis),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      }
+
+      if (picked != null && mounted) {
+        _applyLookupResult(picked);
+      }
+    } on ProductLookupException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${StringsSv.fetchFailed}\n${e.message}')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _fetchingInfo = false);
+    }
+  }
+
+  void _applyLookupResult(ProductLookupResult result) {
+    setState(() {
+      _sku.text = result.sku;
+      _name.text = result.name;
+      _url.text = result.productUrl;
+      if (result.piecesPerPallet != null) {
+        _ppp.text = result.piecesPerPallet.toString();
+      }
+      if (result.unitHint != null) {
+        _unit = result.unitHint!;
+      }
+    });
   }
 
   Future<void> _save() async {
@@ -165,9 +241,28 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
             TextFormField(
               controller: _sku,
               decoration: const InputDecoration(labelText: StringsSv.sku),
+              textCapitalization: TextCapitalization.characters,
               validator: (v) =>
                   v == null || v.trim().isEmpty ? 'Artikelnr krävs' : null,
             ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FilledButton.tonalIcon(
+                onPressed: _fetchingInfo ? null : _fetchProductInfo,
+                icon: _fetchingInfo
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.cloud_download_outlined),
+                label: Text(
+                  _fetchingInfo ? StringsSv.fetchingInfo : StringsSv.fetchInfo,
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
             TextFormField(
               controller: _name,
               decoration: const InputDecoration(labelText: StringsSv.name),

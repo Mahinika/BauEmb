@@ -35,4 +35,10 @@ abstract final class StringsSv {
   static const importSuccess = 'Katalog importerad';
   static const importFailed = 'Import misslyckades';
   static const pickFile = 'Välj fil (JSON eller CSV)';
+  static const fetchInfo = 'Hämta info';
+  static const fetchingInfo = 'Hämtar…';
+  static const fetchFailed =
+      'Kunde inte hämta – kontrollera artikelnr eller fyll i manuellt';
+  static const pickProduct = 'Välj artikel';
+  static const pickProductHint = 'Flera träffar – välj rätt artikel';
 }

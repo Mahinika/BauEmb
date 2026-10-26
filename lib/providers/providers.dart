@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/article_repository.dart';
 import '../data/database/database.dart';
 import '../data/inventory_repository.dart';
+import '../data/product_lookup/product_lookup_service.dart';
 import '../domain/supplier.dart';
 
 final databaseProvider = Provider<AppDatabase>((ref) {
@@ -13,6 +14,12 @@ final databaseProvider = Provider<AppDatabase>((ref) {
 
 final articleRepositoryProvider = Provider<ArticleRepository>((ref) {
   return ArticleRepository(ref.watch(databaseProvider));
+});
+
+final productLookupServiceProvider = Provider<ProductLookupService>((ref) {
+  final service = ProductLookupService.shared();
+  ref.onDispose(service.dispose);
+  return service;
 });
 
 final inventoryRepositoryProvider = Provider<InventoryRepository>((ref) {

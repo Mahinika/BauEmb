@@ -9,6 +9,16 @@ Android-app för snabb inventering av packemballage från **Rajapack** och **Pac
 - Inventeringsläge med +/- och sammanfattning av avvikelser
 - Produktlänk, kopiera artikelnr, anteckningar
 - Importera katalog från JSON eller CSV (uppdaterar befintliga rader med samma leverantör + artikelnr)
+- **Hämta info** vid ny artikel: välj leverantör, ange artikelnummer – appen fyller namn, länk och ev. styck/pall (kräver nätverk)
+
+### Hämta artikelinfo
+
+1. Öppna **Ny artikel**
+2. Välj **Rajapack** eller **Pacson**
+3. Skriv **artikelnummer** och tryck **Hämta info**
+4. Sätt **målantal** och spara
+
+Rajapack använder samma Algolia-sök som webbshoppen. Pacson söker via `pacson.se/sokresultat`. Om leverantören blockerar trafik eller sidlayout ändras kan du fylla i fälten manuellt.
 
 ## Kom igång (utveckling)
 
