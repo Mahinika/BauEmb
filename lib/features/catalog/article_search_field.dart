@@ -54,7 +54,7 @@ class _ArticleSearchFieldState extends ConsumerState<ArticleSearchField> {
                   ref.read(widget.query.notifier).state = '';
                 },
               ),
-        contentPadding: const EdgeInsets.symmetric(vertical: 10),
+        constraints: const BoxConstraints(minHeight: 48),
       ),
       onChanged: (value) {
         ref.read(widget.query.notifier).state = value;

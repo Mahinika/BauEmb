@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../providers/providers.dart';
 import '../../strings_sv.dart';
+import '../../theme/bauhaus_theme.dart';
 import 'import_screen.dart';
 
 class CatalogEmptyState extends StatelessWidget {
@@ -24,6 +25,9 @@ class CatalogEmptyState extends StatelessWidget {
             Text(
               StringsSv.noArticlesHint,
               textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: BauhausColors.muted,
+                  ),
             ),
             const SizedBox(height: 16),
             FilledButton.icon(
@@ -56,7 +60,7 @@ class FilteredEmptyState extends ConsumerWidget {
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 16),
-            FilledButton(
+            OutlinedButton(
               onPressed: () => clearArticleListFilters(ref),
               child: const Text(StringsSv.clearFilters),
             ),

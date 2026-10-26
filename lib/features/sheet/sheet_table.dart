@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../theme/bauhaus_chrome.dart';
 import '../../theme/bauhaus_theme.dart';
 
 class SheetColumn {
@@ -95,14 +96,14 @@ class _SheetTableState extends State<SheetTable> {
       (sum, column) => sum + column.width,
     );
 
-    return ColoredBox(
-      color: Colors.white,
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: line),
+      ),
       child: Column(
         children: [
-          const ColoredBox(
-            color: BauhausColors.redBorder,
-            child: SizedBox(height: 2, width: double.infinity),
-          ),
+          const BauhausTopStripe(),
           Row(
             children: [
               _cell(

@@ -7,6 +7,7 @@ import '../../domain/inventory_math.dart';
 import '../../providers/providers.dart';
 import '../../strings_sv.dart';
 import '../../theme/bauhaus_app_bar.dart';
+import '../../theme/bauhaus_theme.dart';
 import 'article_edit_screen.dart';
 
 class ArticleDetailScreen extends ConsumerWidget {
@@ -64,21 +65,39 @@ class ArticleDetailScreen extends ConsumerWidget {
           body: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              _InfoRow(label: StringsSv.supplier, value: view.supplier.labelSv),
-              _InfoRow(label: StringsSv.sku, value: article.sku),
-              _InfoRow(label: StringsSv.name, value: article.name),
-              _InfoRow(
-                label: StringsSv.targetQuantity,
-                value: formatQuantity(article.targetQuantity, view.unit) +
-                    (secondaryTarget != null ? ' ($secondaryTarget)' : ''),
-              ),
-              if (article.piecesPerPallet != null)
-                _InfoRow(
-                  label: StringsSv.piecesPerPallet,
-                  value: article.piecesPerPallet.toString(),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  border: Border.all(color: BauhausColors.divider),
+                  borderRadius: BorderRadius.circular(4),
                 ),
-              if (article.notes?.isNotEmpty ?? false)
-                _InfoRow(label: StringsSv.notes, value: article.notes!),
+                child: Column(
+                  children: [
+                    _InfoRow(
+                      label: StringsSv.supplier,
+                      value: view.supplier.labelSv,
+                    ),
+                    _InfoRow(label: StringsSv.sku, value: article.sku),
+                    _InfoRow(label: StringsSv.name, value: article.name),
+                    _InfoRow(
+                      label: StringsSv.targetQuantity,
+                      value: formatQuantity(article.targetQuantity, view.unit) +
+                          (secondaryTarget != null ? ' ($secondaryTarget)' : ''),
+                    ),
+                    if (article.piecesPerPallet != null)
+                      _InfoRow(
+                        label: StringsSv.piecesPerPallet,
+                        value: article.piecesPerPallet.toString(),
+                      ),
+                    if (article.notes?.isNotEmpty ?? false)
+                      _InfoRow(
+                        label: StringsSv.notes,
+                        value: article.notes!,
+                        showDivider: false,
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text(StringsSv.needsOrder),
@@ -134,22 +153,38 @@ class ArticleDetailScreen extends ConsumerWidget {
 }
 
 class _InfoRow extends StatelessWidget {
-  const _InfoRow({required this.label, required this.value});
+  const _InfoRow({
+    required this.label,
+    required this.value,
+    this.showDivider = true,
+  });
 
   final String label;
   final String value;
+  final bool showDivider;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: Theme.of(context).textTheme.labelLarge),
-          const SizedBox(height: 4),
-          Text(value, style: Theme.of(context).textTheme.bodyLarge),
-        ],
+    final labelStyle = Theme.of(context).textTheme.labelMedium?.copyWith(
+          color: BauhausColors.muted,
+          fontWeight: FontWeight.w600,
+        );
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: showDivider
+            ? const Border(bottom: BorderSide(color: BauhausColors.divider))
+            : null,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: labelStyle),
+            const SizedBox(height: 4),
+            Text(value, style: Theme.of(context).textTheme.bodyLarge),
+          ],
+        ),
       ),
     );
   }

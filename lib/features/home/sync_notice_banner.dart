@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/sync/cloud_sync.dart';
 import '../../providers/providers.dart';
 import '../../strings_sv.dart';
+import '../../theme/bauhaus_theme.dart';
 
 class SyncNoticeBanner extends ConsumerStatefulWidget {
   const SyncNoticeBanner({super.key});
@@ -57,11 +58,19 @@ class _SyncNoticeBannerState extends ConsumerState<SyncNoticeBanner> {
         if (message == null || message.isEmpty) {
           return const SizedBox.shrink();
         }
+        final actionStyle = TextButton.styleFrom(
+          foregroundColor: BauhausColors.ink,
+          textStyle: const TextStyle(fontWeight: FontWeight.w600),
+        );
         return MaterialBanner(
-          content: Text(message),
+          content: Text(
+            message,
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
           actions: [
             if (showSync)
               TextButton(
+                style: actionStyle,
                 onPressed: _syncing ? null : _syncNow,
                 child: _syncing
                     ? const SizedBox(
@@ -72,6 +81,7 @@ class _SyncNoticeBannerState extends ConsumerState<SyncNoticeBanner> {
                     : const Text(StringsSv.syncNow),
               ),
             TextButton(
+              style: actionStyle,
               onPressed: () => ref.read(syncNoticeProvider).value = null,
               child: const Text(StringsSv.dismiss),
             ),

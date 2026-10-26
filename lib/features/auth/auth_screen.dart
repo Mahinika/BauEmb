@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/auth/auth_repository.dart';
 import '../../providers/providers.dart';
 import '../../strings_sv.dart';
+import '../../theme/bauhaus_chrome.dart';
+import '../../theme/bauhaus_theme.dart';
 
 enum _AuthMode { signIn, signUp, reset }
 
@@ -64,20 +66,29 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     final isReset = _mode == _AuthMode.reset;
     final isSignUp = _mode == _AuthMode.signUp;
     return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const BauhausTopStripe(),
+          Expanded(
+            child: SafeArea(
+              top: false,
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(24),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 420),
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
                     Text(
                       StringsSv.appTitle,
-                      style: Theme.of(context).textTheme.headlineMedium,
+                      style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                            color: BauhausColors.ink,
+                            fontWeight: FontWeight.w700,
+                          ),
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 12),
@@ -192,12 +203,15 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                 }),
                         child: const Text(StringsSv.forgotPassword),
                       ),
-                  ],
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }

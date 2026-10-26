@@ -256,7 +256,7 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
             const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerLeft,
-              child: FilledButton.tonalIcon(
+              child: OutlinedButton.icon(
                 onPressed: _fetchingInfo ? null : _fetchProductInfo,
                 icon: _fetchingInfo
                     ? const SizedBox(

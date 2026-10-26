@@ -168,6 +168,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   Widget build(BuildContext context) {
     if (_starting) {
       return const Scaffold(
+        appBar: BauhausAppBar(title: Text(StringsSv.invent)),
         body: Center(child: CircularProgressIndicator()),
       );
     }
@@ -180,9 +181,12 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
       appBar: BauhausAppBar(
         title: const Text(StringsSv.invent),
         actions: [
-          TextButton(
-            onPressed: _finish,
-            child: const Text(StringsSv.finishInventory),
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: TextButton(
+              onPressed: _finish,
+              child: const Text(StringsSv.finishInventory),
+            ),
           ),
         ],
       ),

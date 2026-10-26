@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'bauhaus_chrome.dart';
 import 'bauhaus_theme.dart';
 
 /// Vit appbar med 2 px röd toppkant som på bauhaus.se.
@@ -35,16 +36,16 @@ class BauhausAppBar extends StatelessWidget implements PreferredSizeWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const ColoredBox(
-          color: BauhausColors.redBorder,
-          child: SizedBox(height: _topStripeHeight, width: double.infinity),
-        ),
+        const BauhausTopStripe(),
         AppBar(
           leading: leading,
           automaticallyImplyLeading: automaticallyImplyLeading,
           title: title,
           actions: actions,
           bottom: bottom,
+          shape: const Border(
+            bottom: BorderSide(color: BauhausColors.divider, width: 1),
+          ),
         ),
       ],
     );

@@ -10,7 +10,7 @@ import '../../domain/inventory_unit.dart';
 import '../../providers/providers.dart';
 import '../../strings_sv.dart';
 import '../../theme/bauhaus_app_bar.dart';
-import '../../theme/bauhaus_theme.dart';
+import '../../theme/bauhaus_chrome.dart';
 import '../auth/sign_out_flow.dart';
 import '../article/article_detail_screen.dart';
 import '../article/article_edit_screen.dart';
@@ -82,18 +82,21 @@ class HomeScreen extends ConsumerWidget {
         children: [
           const SyncNoticeBanner(),
           if (session != null)
-            Material(
-              color: BauhausColors.yellow,
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                child: Text(StringsSv.activeSession),
-              ),
+            const BauhausAlertBand(
+              icon: Icons.playlist_add_check,
+              text: StringsSv.activeSession,
             ),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
             child: ArticleSearchField(query: homeSearchQueryProvider),
           ),
-          SingleChildScrollView(
+          DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(color: Theme.of(context).dividerColor),
+              ),
+            ),
+            child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             child: Row(
@@ -118,6 +121,7 @@ class HomeScreen extends ConsumerWidget {
                       .state = selected,
                 ),
               ],
+            ),
             ),
           ),
           Expanded(
@@ -223,9 +227,16 @@ class HomeScreen extends ConsumerWidget {
           ),
         ],
       ),
-      bottomNavigationBar: SafeArea(
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          border: Border(
+            top: BorderSide(color: Theme.of(context).dividerColor),
+          ),
+        ),
+        child: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
           child: FilledButton.icon(
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const InventoryScreen()),
@@ -235,6 +246,7 @@ class HomeScreen extends ConsumerWidget {
               session == null ? StringsSv.invent : StringsSv.continueInventory,
             ),
           ),
+        ),
         ),
       ),
     );

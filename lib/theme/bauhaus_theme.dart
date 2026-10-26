@@ -94,7 +94,15 @@ ThemeData bauhausTheme() {
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       hintStyle: GoogleFonts.sourceSans3(color: BauhausColors.muted),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      labelStyle: GoogleFonts.sourceSans3(
+        color: BauhausColors.muted,
+        fontWeight: FontWeight.w600,
+      ),
+      floatingLabelStyle: GoogleFonts.sourceSans3(
+        color: BauhausColors.ink,
+        fontWeight: FontWeight.w600,
+      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
       enabledBorder: inputBorder,
       focusedBorder: inputBorder.copyWith(
         borderSide: const BorderSide(color: BauhausColors.divider),
@@ -108,11 +116,31 @@ ThemeData bauhausTheme() {
       }),
     ),
     chipTheme: ChipThemeData(
+      backgroundColor: Colors.white,
       selectedColor: BauhausColors.yellow,
       checkmarkColor: BauhausColors.ink,
       side: const BorderSide(color: BauhausColors.divider),
       shape: RoundedRectangleBorder(borderRadius: _buttonRadius),
-      labelStyle: GoogleFonts.sourceSans3(color: BauhausColors.ink),
+      labelStyle: GoogleFonts.sourceSans3(
+        color: BauhausColors.ink,
+        fontWeight: FontWeight.w600,
+        fontSize: 14,
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+    ),
+    progressIndicatorTheme: const ProgressIndicatorThemeData(
+      color: BauhausColors.red,
+    ),
+    badgeTheme: const BadgeThemeData(
+      backgroundColor: BauhausColors.red,
+      textColor: Colors.white,
+    ),
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: BauhausColors.ink,
+      contentTextStyle: GoogleFonts.sourceSans3(color: Colors.white),
+      actionTextColor: BauhausColors.yellow,
+      behavior: SnackBarBehavior.floating,
+      shape: const RoundedRectangleBorder(borderRadius: _buttonRadius),
     ),
     bannerTheme: const MaterialBannerThemeData(
       backgroundColor: BauhausColors.yellow,
@@ -120,5 +148,22 @@ ThemeData bauhausTheme() {
       contentTextStyle: TextStyle(color: BauhausColors.ink),
     ),
     dividerColor: BauhausColors.divider,
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) {
+          return BauhausColors.red;
+        }
+        return BauhausColors.borderSubtle;
+      }),
+      trackColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) {
+          return BauhausColors.red.withValues(alpha: 0.35);
+        }
+        return BauhausColors.canvas;
+      }),
+    ),
+    dropdownMenuTheme: DropdownMenuThemeData(
+      textStyle: GoogleFonts.sourceSans3(color: BauhausColors.ink),
+    ),
   );
 }

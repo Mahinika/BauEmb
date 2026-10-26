@@ -6,6 +6,7 @@ import '../../domain/inventory_status.dart';
 import '../../providers/providers.dart';
 import '../../strings_sv.dart';
 import '../../theme/bauhaus_app_bar.dart';
+import '../../theme/bauhaus_theme.dart';
 import '../order/order_lines_sheet.dart';
 import 'surplus_lines_sheet.dart';
 
@@ -48,7 +49,10 @@ class InventorySummaryScreen extends ConsumerWidget {
                       padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
                       child: Text(
                         StringsSv.toOrder,
-                        style: Theme.of(context).textTheme.titleMedium,
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: BauhausColors.ink,
+                            ),
                       ),
                     ),
                     Expanded(
@@ -68,7 +72,10 @@ class InventorySummaryScreen extends ConsumerWidget {
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                       child: Text(
                         StringsSv.surplus,
-                        style: Theme.of(context).textTheme.titleMedium,
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: BauhausColors.ink,
+                            ),
                       ),
                     ),
                     Expanded(
@@ -82,13 +89,19 @@ class InventorySummaryScreen extends ConsumerWidget {
           );
         },
       ),
-      bottomNavigationBar: SafeArea(
+      bottomNavigationBar: DecoratedBox(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          border: Border(top: BorderSide(color: BauhausColors.divider)),
+        ),
+        child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: FilledButton(
             onPressed: () => Navigator.of(context).popUntil((r) => r.isFirst),
             child: const Text(StringsSv.backToOverview),
           ),
+        ),
         ),
       ),
     );
