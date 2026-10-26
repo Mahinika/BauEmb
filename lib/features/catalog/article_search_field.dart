@@ -54,9 +54,6 @@ class _ArticleSearchFieldState extends ConsumerState<ArticleSearchField> {
                   ref.read(widget.query.notifier).state = '';
                 },
               ),
-        filled: true,
-        fillColor: Colors.white,
-        border: const OutlineInputBorder(),
         contentPadding: const EdgeInsets.symmetric(vertical: 10),
       ),
       onChanged: (value) {

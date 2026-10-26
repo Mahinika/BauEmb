@@ -9,6 +9,7 @@ import '../../domain/inventory_math.dart';
 import '../../domain/inventory_unit.dart';
 import '../../providers/providers.dart';
 import '../../strings_sv.dart';
+import '../../theme/bauhaus_app_bar.dart';
 import '../catalog/article_list_empty_states.dart';
 import '../catalog/article_search_field.dart';
 import '../sheet/sheet_table.dart';
@@ -176,7 +177,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     final searchQuery = ref.watch(inventorySearchQueryProvider);
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: BauhausAppBar(
         title: const Text(StringsSv.invent),
         actions: [
           TextButton(
@@ -371,7 +372,6 @@ class _QuantityFieldState extends State<_QuantityField> {
         hintText: StringsSv.countedHint,
         suffixText: widget.unit.labelSv,
         contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-        border: const OutlineInputBorder(),
       ),
       onSubmitted: (_) => widget.onSubmitted?.call(),
       onChanged: (raw) {

@@ -5,6 +5,7 @@ import '../../data/inventory_repository.dart';
 import '../../domain/inventory_status.dart';
 import '../../providers/providers.dart';
 import '../../strings_sv.dart';
+import '../../theme/bauhaus_app_bar.dart';
 import '../order/order_lines_sheet.dart';
 import 'surplus_lines_sheet.dart';
 
@@ -21,7 +22,7 @@ class InventorySummaryScreen extends ConsumerWidget {
         .summaryForSession(sessionId);
 
     return Scaffold(
-      appBar: AppBar(title: const Text(StringsSv.summary)),
+      appBar: BauhausAppBar(title: const Text(StringsSv.summary)),
       body: orderAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('${StringsSv.errorPrefix}$e')),

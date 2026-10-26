@@ -99,12 +99,16 @@ class _SheetTableState extends State<SheetTable> {
       color: Colors.white,
       child: Column(
         children: [
+          const ColoredBox(
+            color: BauhausColors.redBorder,
+            child: SizedBox(height: 2, width: double.infinity),
+          ),
           Row(
             children: [
               _cell(
                 width: widget.frozenWidth,
                 height: _headerHeight,
-                color: BauhausColors.yellow,
+                color: BauhausColors.canvas,
                 line: line,
                 freezeEdge: true,
                 child: Text(widget.frozenLabel, style: _headerStyle),
@@ -119,7 +123,7 @@ class _SheetTableState extends State<SheetTable> {
                         _cell(
                           width: column.width,
                           height: _headerHeight,
-                          color: BauhausColors.yellow,
+                          color: BauhausColors.canvas,
                           line: line,
                           align: column.align,
                           child: Text(

@@ -9,6 +9,7 @@ import '../../domain/inventory_status.dart';
 import '../../domain/inventory_unit.dart';
 import '../../providers/providers.dart';
 import '../../strings_sv.dart';
+import '../../theme/bauhaus_app_bar.dart';
 import '../../theme/bauhaus_theme.dart';
 import '../auth/sign_out_flow.dart';
 import '../article/article_detail_screen.dart';
@@ -41,7 +42,7 @@ class HomeScreen extends ConsumerWidget {
         );
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: BauhausAppBar(
         title: const Text(StringsSv.appTitle),
         actions: [
           IconButton(

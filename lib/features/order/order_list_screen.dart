@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../providers/providers.dart';
 import '../../strings_sv.dart';
+import '../../theme/bauhaus_app_bar.dart';
 import 'order_lines_sheet.dart';
 
 class OrderListScreen extends ConsumerWidget {
@@ -14,7 +15,7 @@ class OrderListScreen extends ConsumerWidget {
     final linesAsync = ref.watch(orderLinesProvider);
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: BauhausAppBar(
         title: const Text(StringsSv.toOrder),
         actions: [
           linesAsync.maybeWhen(

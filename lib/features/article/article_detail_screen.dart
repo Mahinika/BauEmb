@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../domain/inventory_math.dart';
 import '../../providers/providers.dart';
 import '../../strings_sv.dart';
+import '../../theme/bauhaus_app_bar.dart';
 import 'article_edit_screen.dart';
 
 class ArticleDetailScreen extends ConsumerWidget {
@@ -28,7 +29,7 @@ class ArticleDetailScreen extends ConsumerWidget {
             articles.where((view) => view.article.id == articleId).toList();
         if (matches.isEmpty) {
           return Scaffold(
-            appBar: AppBar(),
+            appBar: const BauhausAppBar(),
             body: const Center(child: Text(StringsSv.articleNotFound)),
           );
         }
@@ -42,7 +43,7 @@ class ArticleDetailScreen extends ConsumerWidget {
         );
 
         return Scaffold(
-          appBar: AppBar(
+          appBar: BauhausAppBar(
             title: Text(article.name),
             actions: [
               IconButton(

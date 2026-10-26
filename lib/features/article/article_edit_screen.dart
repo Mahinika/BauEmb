@@ -9,6 +9,7 @@ import '../../domain/product_lookup_result.dart';
 import '../../domain/supplier.dart';
 import '../../providers/providers.dart';
 import '../../strings_sv.dart';
+import '../../theme/bauhaus_app_bar.dart';
 
 const _uuid = Uuid();
 
@@ -218,7 +219,7 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: BauhausAppBar(
         title: Text(
           widget.articleId == null ? StringsSv.addArticle : StringsSv.editArticle,
         ),
