@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -6,6 +7,7 @@ import '../../domain/inventory_math.dart';
 import '../../domain/inventory_unit.dart';
 import '../../providers/providers.dart';
 import '../../strings_sv.dart';
+import '../catalog/article_list_empty_states.dart';
 import '../sheet/sheet_table.dart';
 import 'inventory_summary_screen.dart';
 
@@ -21,11 +23,19 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   bool _starting = true;
   final Map<String, double> _counts = {};
   final Map<String, FocusNode> _countFocusNodes = {};
+  List<String> _lastFocusArticleIds = const [];
 
   @override
   void initState() {
     super.initState();
     _initSession();
+    ref.listenManual(
+      inventoryFilteredArticlesProvider,
+      (_, next) {
+        next.whenData(_syncFocusNodesIfNeeded);
+      },
+      fireImmediately: true,
+    );
   }
 
   @override
@@ -34,6 +44,13 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
       node.dispose();
     }
     super.dispose();
+  }
+
+  void _syncFocusNodesIfNeeded(List<ArticleView> articles) {
+    final ids = articles.map((a) => a.article.id).toList();
+    if (listEquals(ids, _lastFocusArticleIds)) return;
+    _lastFocusArticleIds = ids;
+    _syncFocusNodes(articles);
   }
 
   void _syncFocusNodes(List<ArticleView> articles) {
@@ -151,8 +168,11 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
       );
     }
 
-    final articlesAsync = ref.watch(filteredArticlesProvider);
-    final searchQuery = ref.watch(articleSearchQueryProvider);
+    final articlesAsync = ref.watch(inventoryFilteredArticlesProvider);
+    final catalogAsync = ref.watch(articlesProvider);
+    final searchQuery = ref.watch(inventorySearchQueryProvider);
+    final supplierFilter = ref.watch(supplierFilterProvider);
+    final onlyToOrder = ref.watch(onlyToOrderFilterProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -177,13 +197,14 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                   : [
                       IconButton(
                         icon: const Icon(Icons.clear),
-                        onPressed: () =>
-                            ref.read(articleSearchQueryProvider.notifier).state =
-                                '',
+                        onPressed: () => ref
+                            .read(inventorySearchQueryProvider.notifier)
+                            .state = '',
                       ),
                     ],
-              onChanged: (value) =>
-                  ref.read(articleSearchQueryProvider.notifier).state = value,
+              onChanged: (value) => ref
+                  .read(inventorySearchQueryProvider.notifier)
+                  .state = value,
             ),
           ),
           Expanded(
@@ -192,9 +213,20 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
               error: (e, _) =>
                   Center(child: Text('${StringsSv.errorPrefix}$e')),
               data: (articles) {
-                _syncFocusNodes(articles);
                 if (articles.isEmpty) {
-                  return const Center(child: Text(StringsSv.noArticles));
+                  final catalogEmpty = catalogAsync.maybeWhen(
+                    data: (list) => list.isEmpty,
+                    orElse: () => false,
+                  );
+                  final filtersActive = articleListFiltersActive(
+                    searchQuery: searchQuery,
+                    supplierFilter: supplierFilter,
+                    onlyToOrder: onlyToOrder,
+                  );
+                  if (catalogEmpty || !filtersActive) {
+                    return const CatalogEmptyState();
+                  }
+                  return const FilteredEmptyState();
                 }
                 return SheetTable(
                   rowCount: articles.length,

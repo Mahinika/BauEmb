@@ -106,40 +106,89 @@ final supplierFilterProvider = StateProvider<SupplierFilter>(
   (ref) => SupplierFilter.all,
 );
 
-final articleSearchQueryProvider = StateProvider<String>((ref) => '');
+final homeSearchQueryProvider = StateProvider<String>((ref) => '');
+
+final inventorySearchQueryProvider = StateProvider<String>((ref) => '');
 
 final onlyToOrderFilterProvider = StateProvider<bool>((ref) => false);
+
+void clearArticleListFilters(WidgetRef ref) {
+  ref.read(homeSearchQueryProvider.notifier).state = '';
+  ref.read(inventorySearchQueryProvider.notifier).state = '';
+  ref.read(supplierFilterProvider.notifier).state = SupplierFilter.all;
+  ref.read(onlyToOrderFilterProvider.notifier).state = false;
+}
+
+List<ArticleView> filterArticleList(
+  List<ArticleView> list, {
+  required SupplierFilter supplierFilter,
+  required String searchQuery,
+  required bool onlyToOrder,
+}) {
+  final query = searchQuery.trim().toLowerCase();
+  var result = list.where((a) => supplierFilter.matches(a.supplier));
+  if (query.isNotEmpty) {
+    result = result.where((a) {
+      final name = a.article.name.toLowerCase();
+      final sku = a.article.sku.toLowerCase();
+      return name.contains(query) || sku.contains(query);
+    });
+  }
+  if (onlyToOrder) {
+    result = result.where((a) {
+      final suggestion = suggestOrder(
+        targetQuantity: a.article.targetQuantity,
+        countedQuantity: a.lastCountedQuantity,
+        manualOrder: a.article.manualOrder,
+      );
+      return suggestion != null;
+    });
+  }
+  return result.toList();
+}
+
+bool articleListFiltersActive({
+  required String searchQuery,
+  required SupplierFilter supplierFilter,
+  required bool onlyToOrder,
+}) {
+  return searchQuery.trim().isNotEmpty ||
+      supplierFilter != SupplierFilter.all ||
+      onlyToOrder;
+}
 
 final articlesProvider = StreamProvider<List<ArticleView>>((ref) {
   ref.watch(bootstrapProvider);
   return ref.watch(articleRepositoryProvider).watchArticlesWithLatestCounts();
 });
 
-final filteredArticlesProvider = Provider<AsyncValue<List<ArticleView>>>((ref) {
+final homeFilteredArticlesProvider = Provider<AsyncValue<List<ArticleView>>>((ref) {
   final filter = ref.watch(supplierFilterProvider);
-  final query = ref.watch(articleSearchQueryProvider).trim().toLowerCase();
+  final query = ref.watch(homeSearchQueryProvider);
   final onlyToOrder = ref.watch(onlyToOrderFilterProvider);
-  return ref.watch(articlesProvider).whenData((list) {
-    var result = list.where((a) => filter.matches(a.supplier));
-    if (query.isNotEmpty) {
-      result = result.where((a) {
-        final name = a.article.name.toLowerCase();
-        final sku = a.article.sku.toLowerCase();
-        return name.contains(query) || sku.contains(query);
-      });
-    }
-    if (onlyToOrder) {
-      result = result.where((a) {
-        final suggestion = suggestOrder(
-          targetQuantity: a.article.targetQuantity,
-          countedQuantity: a.lastCountedQuantity,
-          manualOrder: a.article.manualOrder,
-        );
-        return suggestion != null;
-      });
-    }
-    return result.toList();
-  });
+  return ref.watch(articlesProvider).whenData(
+        (list) => filterArticleList(
+          list,
+          supplierFilter: filter,
+          searchQuery: query,
+          onlyToOrder: onlyToOrder,
+        ),
+      );
+});
+
+final inventoryFilteredArticlesProvider =
+    Provider<AsyncValue<List<ArticleView>>>((ref) {
+  final filter = ref.watch(supplierFilterProvider);
+  final query = ref.watch(inventorySearchQueryProvider);
+  final onlyToOrder = ref.watch(onlyToOrderFilterProvider);
+  return ref.watch(articlesProvider).whenData(
+        (list) => filterArticleList(
+          list,
+          supplierFilter: filter,
+          searchQuery: query,
+          onlyToOrder: onlyToOrder,
+        ),
+      );
 });
 
 final activeSessionProvider = FutureProvider<InventorySession?>((ref) {

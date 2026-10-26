@@ -81,9 +81,7 @@ class ArticleDetailScreen extends ConsumerWidget {
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text(StringsSv.needsOrder),
-                subtitle: const Text(
-                  'Lägg artikeln på beställningslistan utan ny inventering',
-                ),
+                subtitle: const Text(StringsSv.needsOrderHint),
                 value: article.manualOrder,
                 onChanged: (value) => ref
                     .read(articleRepositoryProvider)
@@ -128,7 +126,7 @@ class ArticleDetailScreen extends ConsumerWidget {
     final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!ok && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Kunde inte öppna: $url')),
+        SnackBar(content: Text(StringsSv.couldNotOpenUrl(url))),
       );
     }
   }

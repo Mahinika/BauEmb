@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../domain/inventory_math.dart';
+import '../../data/inventory_repository.dart';
 import '../../domain/inventory_status.dart';
 import '../../providers/providers.dart';
 import '../../strings_sv.dart';
 import '../order/order_lines_sheet.dart';
+import 'surplus_lines_sheet.dart';
 
 class InventorySummaryScreen extends ConsumerWidget {
   const InventorySummaryScreen({super.key, required this.sessionId});
@@ -25,55 +26,58 @@ class InventorySummaryScreen extends ConsumerWidget {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('${StringsSv.errorPrefix}$e')),
         data: (lines) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (lines.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Text(
-                    StringsSv.nothingToOrder,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                )
-              else ...[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                  child: Text(
-                    StringsSv.toOrder,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
-                Expanded(child: OrderLinesSheet(lines: lines)),
-              ],
-              FutureBuilder(
-                future: surplusFuture,
-                builder: (context, snapshot) {
-                  final surplus = (snapshot.data ?? [])
-                      .where((line) => line.status == StockStatus.over)
-                      .toList();
-                  if (surplus.isEmpty) return const SizedBox.shrink();
-                  return ListView(
-                    shrinkWrap: true,
-                    padding: const EdgeInsets.all(16),
-                    children: [
-                      Text(
+          return FutureBuilder<List<InventoryLineView>>(
+            future: surplusFuture,
+            builder: (context, snapshot) {
+              final surplus = (snapshot.data ?? [])
+                  .where((line) => line.status == StockStatus.over)
+                  .toList();
+              final hasOrders = lines.isNotEmpty;
+              final hasSurplus = surplus.isNotEmpty;
+
+              if (!hasOrders && !hasSurplus) {
+                return const Center(child: Text(StringsSv.nothingToOrder));
+              }
+
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (hasOrders) ...[
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                      child: Text(
+                        StringsSv.toOrder,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ),
+                    Expanded(
+                      flex: hasSurplus ? 2 : 1,
+                      child: OrderLinesSheet(lines: lines),
+                    ),
+                  ] else
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Text(
+                        StringsSv.nothingToOrder,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ),
+                  if (hasSurplus) ...[
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                      child: Text(
                         StringsSv.surplus,
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
-                      ...surplus.map(
-                        (line) => ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(line.article.name),
-                          subtitle: Text(line.article.sku),
-                          trailing: Text(formatDelta(line.delta, line.unit)),
-                        ),
-                      ),
-                    ],
-                  );
-                },
-              ),
-            ],
+                    ),
+                    Expanded(
+                      flex: hasOrders ? 1 : 1,
+                      child: SurplusLinesSheet(lines: surplus),
+                    ),
+                  ],
+                ],
+              );
+            },
           );
         },
       ),

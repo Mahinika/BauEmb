@@ -4,6 +4,11 @@ abstract final class StringsSv {
   static const filterAll = 'Alla';
   static const filterToOrder = 'Att beställa';
   static const searchArticles = 'Sök namn eller artikelnr';
+  static const noSearchResults = 'Inga träffar';
+  static const clearFilters = 'Rensa filter';
+  static const needsOrderHint =
+      'Lägg artikeln på beställningslistan utan ny inventering';
+  static String couldNotOpenUrl(String url) => 'Kunde inte öppna: $url';
   static const errorPrefix = 'Fel: ';
   static const articleNotFound = 'Artikel hittades inte';
   static const backToOverview = 'Tillbaka till översikt';
@@ -88,6 +93,8 @@ abstract final class StringsSv {
       'Visar telefonens kopia. Ändringar synkas när nätet finns.';
   static const syncPending =
       'Ändringen finns på telefonen och synkas när nätet finns.';
+  static const syncNow = 'Synka nu';
+  static const syncSuccess = 'Synkad med kontot';
   static const syncSaveFailed = 'Kunde inte spara till kontot.';
   static const syncBeforeSignOutFailed =
       'Kunde inte skicka senaste ändringarna till kontot.';

@@ -9,7 +9,9 @@ import '../../strings_sv.dart';
 import '../auth/sign_out_flow.dart';
 import '../article/article_detail_screen.dart';
 import '../article/article_edit_screen.dart';
+import '../catalog/article_list_empty_states.dart';
 import '../catalog/import_screen.dart';
+import 'sync_notice_banner.dart';
 import '../inventory/inventory_screen.dart';
 import '../order/order_list_screen.dart';
 import '../sheet/sheet_table.dart';
@@ -20,9 +22,10 @@ class HomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(bootstrapProvider);
-    final articlesAsync = ref.watch(filteredArticlesProvider);
+    final articlesAsync = ref.watch(homeFilteredArticlesProvider);
+    final catalogAsync = ref.watch(articlesProvider);
     final filter = ref.watch(supplierFilterProvider);
-    final searchQuery = ref.watch(articleSearchQueryProvider);
+    final searchQuery = ref.watch(homeSearchQueryProvider);
     final onlyToOrder = ref.watch(onlyToOrderFilterProvider);
     final sessionAsync = ref.watch(activeSessionProvider);
     final orderCount = ref.watch(orderLinesProvider).maybeWhen(
@@ -47,23 +50,7 @@ class HomeScreen extends ConsumerWidget {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ValueListenableBuilder<String?>(
-            valueListenable: ref.watch(syncNoticeProvider),
-            builder: (context, message, _) {
-              if (message == null || message.isEmpty) {
-                return const SizedBox.shrink();
-              }
-              return MaterialBanner(
-                content: Text(message),
-                actions: [
-                  TextButton(
-                    onPressed: () => ref.read(syncNoticeProvider).value = null,
-                    child: const Text(StringsSv.dismiss),
-                  ),
-                ],
-              );
-            },
-          ),
+          const SyncNoticeBanner(),
           sessionAsync.when(
             data: (session) {
               if (session == null) return const SizedBox.shrink();
@@ -112,12 +99,12 @@ class HomeScreen extends ConsumerWidget {
                       IconButton(
                         icon: const Icon(Icons.clear),
                         onPressed: () =>
-                            ref.read(articleSearchQueryProvider.notifier).state =
+                            ref.read(homeSearchQueryProvider.notifier).state =
                                 '',
                       ),
                     ],
               onChanged: (value) =>
-                  ref.read(articleSearchQueryProvider.notifier).state = value,
+                  ref.read(homeSearchQueryProvider.notifier).state = value,
             ),
           ),
           SingleChildScrollView(
@@ -171,35 +158,19 @@ class HomeScreen extends ConsumerWidget {
               ),
               data: (articles) {
                 if (articles.isEmpty) {
-                  return Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            StringsSv.noArticles,
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            StringsSv.noArticlesHint,
-                            textAlign: TextAlign.center,
-                          ),
-                          const SizedBox(height: 16),
-                          FilledButton.icon(
-                            onPressed: () => Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) => const ImportScreen(),
-                              ),
-                            ),
-                            icon: const Icon(Icons.upload_file),
-                            label: const Text(StringsSv.importCatalog),
-                          ),
-                        ],
-                      ),
-                    ),
+                  final catalogEmpty = catalogAsync.maybeWhen(
+                    data: (list) => list.isEmpty,
+                    orElse: () => false,
                   );
+                  final filtersActive = articleListFiltersActive(
+                    searchQuery: searchQuery,
+                    supplierFilter: filter,
+                    onlyToOrder: onlyToOrder,
+                  );
+                  if (catalogEmpty || !filtersActive) {
+                    return const CatalogEmptyState();
+                  }
+                  return const FilteredEmptyState();
                 }
                 return SheetTable(
                   rowCount: articles.length,
