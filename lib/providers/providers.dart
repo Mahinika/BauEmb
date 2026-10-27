@@ -126,6 +126,9 @@ final inventorySearchQueryProvider = StateProvider<String>((ref) => '');
 
 final onlyToOrderFilterProvider = StateProvider<bool>((ref) => false);
 
+/// Aktiv flik i [AppShell]: 0 artiklar, 1 inventera, 2 beställ, 3 lådor.
+final shellTabProvider = StateProvider<int>((ref) => 0);
+
 void clearArticleListFilters(WidgetRef ref) {
   ref.read(homeSearchQueryProvider.notifier).state = '';
   ref.read(inventorySearchQueryProvider.notifier).state = '';

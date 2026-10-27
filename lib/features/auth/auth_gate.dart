@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../providers/providers.dart';
-import '../../strings_sv.dart';
-import '../home/home_screen.dart';
+import '../shell/app_shell.dart';
+import '../../theme/bauhaus_widgets.dart';
 import 'auth_screen.dart';
 
 class AuthGate extends ConsumerWidget {
@@ -17,24 +17,12 @@ class AuthGate extends ConsumerWidget {
         body: Center(child: CircularProgressIndicator()),
       ),
       error: (error, _) => Scaffold(
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('$error', textAlign: TextAlign.center),
-                const SizedBox(height: 16),
-                FilledButton(
-                  onPressed: () => ref.invalidate(authUserProvider),
-                  child: const Text(StringsSv.tryAgain),
-                ),
-              ],
-            ),
-          ),
+        body: BauhausErrorState(
+          error: error,
+          onRetry: () => ref.invalidate(authUserProvider),
         ),
       ),
-      data: (user) => user == null ? const AuthScreen() : const HomeScreen(),
+      data: (user) => user == null ? const AuthScreen() : const AppShell(),
     );
   }
 }

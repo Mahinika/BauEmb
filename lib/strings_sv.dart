@@ -14,6 +14,17 @@ abstract final class StringsSv {
   static const backToOverview = 'Tillbaka till översikt';
   static const countedHint = '0';
   static const invent = 'Inventera';
+  static const tabArticles = 'Artiklar';
+  static const tabInventory = 'Inventera';
+  static const tabOrder = 'Beställ';
+  static const tabBoxFinder = 'Lådor';
+  static const more = 'Mer';
+  static const startInventoryIntro =
+      'Räkna antal per artikel. Du kan pausa och fortsätta senare.';
+  static String countedProgress(int counted, int total) =>
+      '$counted av $total räknade';
+  static String listSummary(int articles, int toOrder) =>
+      '$articles artiklar · $toOrder att beställa';
   static const importCatalog = 'Importera katalog';
   static const addArticle = 'Ny artikel';
   static const noArticles = 'Inga artiklar ännu';

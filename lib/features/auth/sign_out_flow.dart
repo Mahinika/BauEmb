@@ -4,24 +4,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/sync/cloud_sync.dart';
 import '../../providers/providers.dart';
 import '../../strings_sv.dart';
+import '../../theme/bauhaus_widgets.dart';
 
 Future<void> confirmSignOut(BuildContext context, WidgetRef ref) async {
-  final confirmed = await showDialog<bool>(
+  final confirmed = await showBauhausConfirmDialog(
     context: context,
-    builder: (ctx) => AlertDialog(
-      title: const Text(StringsSv.signOutTitle),
-      content: const Text(StringsSv.signOutBody),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(ctx, false),
-          child: const Text(StringsSv.cancel),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(ctx, true),
-          child: const Text(StringsSv.signOut),
-        ),
-      ],
-    ),
+    title: StringsSv.signOutTitle,
+    message: StringsSv.signOutBody,
+    confirmLabel: StringsSv.signOut,
+    cancelLabel: StringsSv.cancel,
   );
   if (confirmed != true || !context.mounted) return;
 
@@ -31,22 +22,12 @@ Future<void> confirmSignOut(BuildContext context, WidgetRef ref) async {
       await cloud.pushAllStrict(ref.read(databaseProvider));
     } on CloudSyncException {
       if (!context.mounted) return;
-      final force = await showDialog<bool>(
+      final force = await showBauhausConfirmDialog(
         context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text(StringsSv.signOutTitle),
-          content: const Text(StringsSv.signOutUnsynced),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text(StringsSv.cancel),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text(StringsSv.signOutAnyway),
-            ),
-          ],
-        ),
+        title: StringsSv.signOutTitle,
+        message: StringsSv.signOutUnsynced,
+        confirmLabel: StringsSv.signOutAnyway,
+        cancelLabel: StringsSv.cancel,
       );
       if (force != true || !context.mounted) return;
     }

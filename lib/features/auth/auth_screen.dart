@@ -75,7 +75,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
               top: false,
               child: Center(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(24),
+                  padding: const EdgeInsets.all(BauhausSpacing.xl),
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 420),
                     child: Form(

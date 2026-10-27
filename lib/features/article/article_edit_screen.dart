@@ -10,6 +10,8 @@ import '../../domain/supplier.dart';
 import '../../providers/providers.dart';
 import '../../strings_sv.dart';
 import '../../theme/bauhaus_app_bar.dart';
+import '../../theme/bauhaus_theme.dart';
+import '../../theme/bauhaus_widgets.dart';
 
 const _uuid = Uuid();
 
@@ -205,22 +207,12 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
   Future<void> _delete() async {
     final id = widget.articleId;
     if (id == null) return;
-    final confirm = await showDialog<bool>(
+    final confirm = await showBauhausConfirmDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text(StringsSv.delete),
-        content: const Text(StringsSv.deleteArticleConfirm),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text(StringsSv.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text(StringsSv.delete),
-          ),
-        ],
-      ),
+      title: StringsSv.delete,
+      message: StringsSv.deleteArticleConfirm,
+      confirmLabel: StringsSv.delete,
+      destructive: true,
     );
     if (confirm != true) return;
     try {
@@ -254,9 +246,13 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(BauhausSpacing.lg),
           children: [
-            DropdownButtonFormField<Supplier>(
+            BauhausSection(
+              title: StringsSv.supplier,
+              child: Column(
+                children: [
+                  DropdownButtonFormField<Supplier>(
               initialValue: _supplier,
               decoration: const InputDecoration(labelText: StringsSv.supplier),
               items: Supplier.values
@@ -265,91 +261,203 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
                   )
                   .toList(),
               onChanged: (v) => setState(() => _supplier = v ?? _supplier),
-            ),
-            TextFormField(
-              controller: _sku,
-              decoration: const InputDecoration(labelText: StringsSv.sku),
-              textCapitalization: TextCapitalization.characters,
-              validator: (v) =>
-                  v == null || v.trim().isEmpty ? StringsSv.skuRequired : null,
-            ),
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: OutlinedButton.icon(
-                onPressed: _fetchingInfo ? null : _fetchProductInfo,
-                icon: _fetchingInfo
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.cloud_download_outlined),
-                label: Text(
-                  _fetchingInfo ? StringsSv.fetchingInfo : StringsSv.fetchInfo,
-                ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      BauhausSpacing.md,
+                      0,
+                      BauhausSpacing.md,
+                      BauhausSpacing.sm,
+                    ),
+                    child: TextFormField(
+                      controller: _sku,
+                      decoration:
+                          const InputDecoration(labelText: StringsSv.sku),
+                      textCapitalization: TextCapitalization.characters,
+                      validator: (v) => v == null || v.trim().isEmpty
+                          ? StringsSv.skuRequired
+                          : null,
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      BauhausSpacing.md,
+                      0,
+                      BauhausSpacing.md,
+                      BauhausSpacing.sm,
+                    ),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: OutlinedButton.icon(
+                        onPressed: _fetchingInfo ? null : _fetchProductInfo,
+                        icon: _fetchingInfo
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Icon(Icons.cloud_download_outlined),
+                        label: Text(
+                          _fetchingInfo
+                              ? StringsSv.fetchingInfo
+                              : StringsSv.fetchInfo,
+                        ),
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      BauhausSpacing.md,
+                      0,
+                      BauhausSpacing.md,
+                      BauhausSpacing.sm,
+                    ),
+                    child: TextFormField(
+                      controller: _name,
+                      decoration:
+                          const InputDecoration(labelText: StringsSv.name),
+                      validator: (v) => v == null || v.trim().isEmpty
+                          ? StringsSv.nameRequired
+                          : null,
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      BauhausSpacing.md,
+                      0,
+                      BauhausSpacing.md,
+                      BauhausSpacing.sm,
+                    ),
+                    child: TextFormField(
+                      controller: _url,
+                      decoration: const InputDecoration(
+                        labelText: StringsSv.productUrl,
+                      ),
+                      keyboardType: TextInputType.url,
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 8),
-            TextFormField(
-              controller: _name,
-              decoration: const InputDecoration(labelText: StringsSv.name),
-              validator: (v) =>
-                  v == null || v.trim().isEmpty ? StringsSv.nameRequired : null,
-            ),
-            TextFormField(
-              controller: _url,
-              decoration: const InputDecoration(labelText: StringsSv.productUrl),
-              keyboardType: TextInputType.url,
-            ),
-            DropdownButtonFormField<InventoryUnit>(
-              initialValue: _unit,
-              decoration: const InputDecoration(labelText: StringsSv.unit),
-              items: InventoryUnit.values
-                  .map(
-                    (u) =>
-                        DropdownMenuItem(value: u, child: Text(u.labelSv)),
-                  )
-                  .toList(),
-              onChanged: (v) => setState(() => _unit = v ?? _unit),
-            ),
-            TextFormField(
-              controller: _ppp,
-              decoration: const InputDecoration(
-                labelText: StringsSv.piecesPerPallet,
+            const SizedBox(height: BauhausSpacing.lg),
+            BauhausSection(
+              title: StringsSv.quantity,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      BauhausSpacing.md,
+                      BauhausSpacing.sm,
+                      BauhausSpacing.md,
+                      BauhausSpacing.sm,
+                    ),
+                    child: DropdownButtonFormField<InventoryUnit>(
+                      initialValue: _unit,
+                      decoration:
+                          const InputDecoration(labelText: StringsSv.unit),
+                      items: InventoryUnit.values
+                          .map(
+                            (u) => DropdownMenuItem(
+                              value: u,
+                              child: Text(u.labelSv),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (v) => setState(() => _unit = v ?? _unit),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      BauhausSpacing.md,
+                      0,
+                      BauhausSpacing.md,
+                      BauhausSpacing.sm,
+                    ),
+                    child: TextFormField(
+                      controller: _ppp,
+                      decoration: const InputDecoration(
+                        labelText: StringsSv.piecesPerPallet,
+                      ),
+                      keyboardType: TextInputType.number,
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      BauhausSpacing.md,
+                      0,
+                      BauhausSpacing.md,
+                      BauhausSpacing.sm,
+                    ),
+                    child: TextFormField(
+                      controller: _target,
+                      decoration: const InputDecoration(
+                        labelText: StringsSv.targetQuantity,
+                      ),
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      validator: (v) {
+                        if (v == null || v.trim().isEmpty) {
+                          return StringsSv.targetRequired;
+                        }
+                        if (double.tryParse(v.replaceAll(',', '.')) == null) {
+                          return StringsSv.invalidNumber;
+                        }
+                        return null;
+                      },
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      BauhausSpacing.md,
+                      0,
+                      BauhausSpacing.md,
+                      BauhausSpacing.sm,
+                    ),
+                    child: TextFormField(
+                      controller: _sort,
+                      decoration:
+                          const InputDecoration(labelText: StringsSv.sortOrder),
+                      keyboardType: TextInputType.number,
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      BauhausSpacing.md,
+                      0,
+                      BauhausSpacing.md,
+                      BauhausSpacing.md,
+                    ),
+                    child: TextFormField(
+                      controller: _notes,
+                      decoration:
+                          const InputDecoration(labelText: StringsSv.notes),
+                      maxLines: 3,
+                    ),
+                  ),
+                ],
               ),
-              keyboardType: TextInputType.number,
             ),
-            TextFormField(
-              controller: _target,
-              decoration: const InputDecoration(
-                labelText: StringsSv.targetQuantity,
-              ),
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              validator: (v) {
-                if (v == null || v.trim().isEmpty) return StringsSv.targetRequired;
-                if (double.tryParse(v.replaceAll(',', '.')) == null) {
-                  return StringsSv.invalidNumber;
-                }
-                return null;
-              },
-            ),
-            TextFormField(
-              controller: _sort,
-              decoration: const InputDecoration(labelText: StringsSv.sortOrder),
-              keyboardType: TextInputType.number,
-            ),
-            TextFormField(
-              controller: _notes,
-              decoration: const InputDecoration(labelText: StringsSv.notes),
-              maxLines: 3,
-            ),
-            const SizedBox(height: 24),
-            FilledButton(
+            const SizedBox(height: BauhausSpacing.xl),
+          ],
+        ),
+      ),
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          border: Border(
+            top: BorderSide(color: Theme.of(context).dividerColor),
+          ),
+        ),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(BauhausSpacing.lg),
+            child: FilledButton(
               onPressed: _save,
               child: const Text(StringsSv.save),
             ),
-          ],
+          ),
         ),
       ),
     );

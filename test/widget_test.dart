@@ -2,6 +2,7 @@ import 'package:bau_emb/app.dart';
 import 'package:bau_emb/data/article_repository.dart';
 import 'package:bau_emb/data/database/database.dart';
 import 'package:bau_emb/providers/providers.dart';
+import 'package:bau_emb/strings_sv.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,11 +21,15 @@ void main() {
             (ref) => Stream<List<ArticleView>>.value(const []),
           ),
           activeSessionProvider.overrideWith((ref) => Future.value(null)),
+          orderLinesProvider.overrideWith(
+            (ref) => const AsyncData<List<OrderLineView>>([]),
+          ),
         ],
         child: const BauEmbApp(),
       ),
     );
-    await tester.pump();
-    expect(find.text('Packinventering'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text(StringsSv.appTitle), findsOneWidget);
+    expect(find.text(StringsSv.tabArticles), findsOneWidget);
   });
 }

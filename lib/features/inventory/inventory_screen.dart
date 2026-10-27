@@ -6,10 +6,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/article_repository.dart';
 import '../../domain/inventory_math.dart';
+import '../../domain/inventory_status.dart';
 import '../../domain/inventory_unit.dart';
 import '../../providers/providers.dart';
 import '../../strings_sv.dart';
 import '../../theme/bauhaus_app_bar.dart';
+import '../../theme/bauhaus_theme.dart';
+import '../../theme/bauhaus_widgets.dart';
+import '../../theme/stock_status_ui.dart';
 import '../catalog/article_list_empty_states.dart';
 import '../catalog/article_search_field.dart';
 import '../sheet/sheet_table.dart';
@@ -24,7 +28,8 @@ class InventoryScreen extends ConsumerStatefulWidget {
 
 class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   String? _sessionId;
-  bool _starting = true;
+  bool _loading = true;
+  bool _starting = false;
   final Map<String, double> _counts = {};
   final Map<String, FocusNode> _countFocusNodes = {};
   List<String> _lastFocusArticleIds = const [];
@@ -32,7 +37,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   @override
   void initState() {
     super.initState();
-    _initSession();
+    _loadActiveSession();
     ref.listenManual(
       inventoryFilteredArticlesProvider,
       (_, next) {
@@ -48,6 +53,50 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
       node.dispose();
     }
     super.dispose();
+  }
+
+  Future<void> _loadActiveSession() async {
+    setState(() => _loading = true);
+    final invRepo = ref.read(inventoryRepositoryProvider);
+    final session = await invRepo.activeSession();
+    if (!mounted) return;
+    if (session == null) {
+      setState(() {
+        _sessionId = null;
+        _counts.clear();
+        _loading = false;
+      });
+      return;
+    }
+    final lines = await invRepo.linesForSession(session.id);
+    if (!mounted) return;
+    setState(() {
+      _sessionId = session.id;
+      _counts
+        ..clear()
+        ..addAll(lines);
+      _loading = false;
+    });
+  }
+
+  Future<void> _startSession() async {
+    setState(() => _starting = true);
+    try {
+      final session = await ref.read(inventoryRepositoryProvider).startSession();
+      if (!mounted) return;
+      setState(() {
+        _sessionId = session.id;
+        _counts.clear();
+        _starting = false;
+      });
+      ref.invalidate(activeSessionProvider);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _starting = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${StringsSv.syncSaveFailed} $e')),
+      );
+    }
   }
 
   void _syncFocusNodesIfNeeded(List<ArticleView> articles) {
@@ -67,21 +116,6 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
         _countFocusNodes.remove(id)?.dispose();
       }
     }
-  }
-
-  Future<void> _initSession() async {
-    final invRepo = ref.read(inventoryRepositoryProvider);
-    var session = await invRepo.activeSession();
-    session ??= await invRepo.startSession();
-    final lines = await invRepo.linesForSession(session.id);
-    if (!mounted) return;
-    setState(() {
-      _sessionId = session!.id;
-      _counts
-        ..clear()
-        ..addAll(lines);
-      _starting = false;
-    });
   }
 
   Future<void> _clear(String articleId) async {
@@ -157,51 +191,105 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     if (!mounted) return;
     ref.invalidate(activeSessionProvider);
     ref.invalidate(articlesProvider);
-    await Navigator.of(context).pushReplacement(
+    await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => InventorySummaryScreen(sessionId: sessionId),
       ),
     );
+    if (!mounted) return;
+    setState(() {
+      _sessionId = null;
+      _counts.clear();
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_starting) {
+    if (_loading) {
       return const Scaffold(
-        appBar: BauhausAppBar(title: Text(StringsSv.invent)),
+        appBar: BauhausAppBar(
+          title: Text(StringsSv.invent),
+          automaticallyImplyLeading: false,
+        ),
         body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (_sessionId == null) {
+      return Scaffold(
+        appBar: const BauhausAppBar(
+          title: Text(StringsSv.invent),
+          automaticallyImplyLeading: false,
+        ),
+        body: BauhausEmptyState(
+          icon: Icons.checklist,
+          title: StringsSv.invent,
+          message: StringsSv.startInventoryIntro,
+          action: FilledButton(
+            onPressed: _starting ? null : _startSession,
+            child: _starting
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Text(StringsSv.startInventory),
+          ),
+        ),
       );
     }
 
     final articlesAsync = ref.watch(inventoryFilteredArticlesProvider);
     final catalogAsync = ref.watch(articlesProvider);
     final searchQuery = ref.watch(inventorySearchQueryProvider);
+    final totalArticles = catalogAsync.maybeWhen(
+      data: (list) => list.length,
+      orElse: () => 0,
+    );
+    final countedInSession = _counts.length;
 
     return Scaffold(
-      appBar: BauhausAppBar(
-        title: const Text(StringsSv.invent),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 4),
-            child: TextButton(
-              onPressed: _finish,
-              child: const Text(StringsSv.finishInventory),
-            ),
-          ),
-        ],
+      appBar: const BauhausAppBar(
+        title: Text(StringsSv.invent),
+        automaticallyImplyLeading: false,
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (totalArticles > 0)
+            LinearProgressIndicator(
+              value: countedInSession / totalArticles,
+              minHeight: 3,
+              backgroundColor: BauhausColors.canvas,
+            ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            padding: const EdgeInsets.fromLTRB(
+              BauhausSpacing.md,
+              BauhausSpacing.sm,
+              BauhausSpacing.md,
+              0,
+            ),
+            child: Text(
+              StringsSv.countedProgress(countedInSession, totalArticles),
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: BauhausColors.muted,
+                    fontWeight: FontWeight.w600,
+                  ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              BauhausSpacing.md,
+              BauhausSpacing.sm,
+              BauhausSpacing.md,
+              0,
+            ),
             child: ArticleSearchField(query: inventorySearchQueryProvider),
           ),
           Expanded(
             child: articlesAsync.when(
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) =>
-                  Center(child: Text('${StringsSv.errorPrefix}$e')),
+              error: (e, _) => BauhausErrorState(error: e),
               data: (articles) {
                 if (articles.isEmpty) {
                   final catalogEmpty = catalogAsync.maybeWhen(
@@ -220,82 +308,118 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                     const countedWidth = 148.0;
                     const deviationWidth = 108.0;
                     const targetWidth = 76.0;
-                    const fixed = skuWidth + countedWidth + deviationWidth + targetWidth;
+                    const fixed =
+                        skuWidth + countedWidth + deviationWidth + targetWidth;
                     final nameWidth = math.max(
                       120.0,
                       constraints.maxWidth - fixed,
                     );
                     return SheetTable(
-                  rowCount: articles.length,
-                  rowHeight: 64,
-                  frozenLabel: StringsSv.name,
-                  frozenWidth: nameWidth,
-                  columns: const [
-                    SheetColumn(label: StringsSv.sku, width: skuWidth),
-                    SheetColumn(
-                      label: StringsSv.counted,
-                      width: countedWidth,
-                      align: TextAlign.right,
-                    ),
-                    SheetColumn(
-                      label: StringsSv.deviation,
-                      width: deviationWidth,
-                      align: TextAlign.right,
-                    ),
-                    SheetColumn(
-                      label: StringsSv.target,
-                      width: targetWidth,
-                      align: TextAlign.right,
-                    ),
-                  ],
-                  frozenCell: (context, row) =>
-                      SheetText(articles[row].article.name),
-                  cellBuilder: (context, row, column) {
-                    final view = articles[row];
-                    final a = view.article;
-                    final current = _counts[a.id];
-                    final delta = current == null
-                        ? null
-                        : inventoryDelta(
-                            targetQuantity: a.targetQuantity,
-                            countedQuantity: current,
-                          );
-                    return switch (column) {
-                      0 => SheetText(a.sku),
-                      1 => _QuantityField(
-                          key: ValueKey(a.id),
-                          focusNode: _countFocusNodes[a.id],
-                          unit: view.unit,
-                          initial: current,
-                          onChanged: (value) => _onCount(context, a.id, value),
-                          onSubmitted: () => _focusNextCount(articles, row),
-                        ),
-                      2 => SheetText(
-                          delta == null
-                              ? '–'
-                              : '${delta == 0 ? '=' : delta < 0 ? '↓' : '↑'} ${formatDelta(delta, view.unit)}',
-                          align: TextAlign.right,
-                          color: delta == null
-                              ? Colors.grey
-                              : delta == 0
-                                  ? Colors.green.shade700
-                                  : delta < 0
-                                      ? Colors.orange.shade800
-                                      : Colors.blue.shade700,
-                        ),
-                      _ => SheetText(
-                          formatQuantity(a.targetQuantity, view.unit),
+                      rowCount: articles.length,
+                      rowHeight: 64,
+                      frozenLabel: StringsSv.name,
+                      frozenWidth: nameWidth,
+                      rowStatus: (row) {
+                        final view = articles[row];
+                        final current = _counts[view.article.id];
+                        if (current == null) return StockStatus.unknown;
+                        final delta = inventoryDelta(
+                          targetQuantity: view.article.targetQuantity,
+                          countedQuantity: current,
+                        );
+                        return StockStatus.fromDelta(delta);
+                      },
+                      columns: const [
+                        SheetColumn(label: StringsSv.sku, width: skuWidth),
+                        SheetColumn(
+                          label: StringsSv.counted,
+                          width: countedWidth,
                           align: TextAlign.right,
                         ),
-                    };
-                  },
-                );
+                        SheetColumn(
+                          label: StringsSv.deviation,
+                          width: deviationWidth,
+                          align: TextAlign.right,
+                        ),
+                        SheetColumn(
+                          label: StringsSv.target,
+                          width: targetWidth,
+                          align: TextAlign.right,
+                        ),
+                      ],
+                      frozenCell: (context, row) =>
+                          SheetText(articles[row].article.name),
+                      cellBuilder: (context, row, column) {
+                        final view = articles[row];
+                        final a = view.article;
+                        final current = _counts[a.id];
+                        final delta = current == null
+                            ? null
+                            : inventoryDelta(
+                                targetQuantity: a.targetQuantity,
+                                countedQuantity: current,
+                              );
+                        final status = StockStatus.fromDelta(delta);
+                        return switch (column) {
+                          0 => SheetText(a.sku, muted: true),
+                          1 => _QuantityField(
+                              key: ValueKey(a.id),
+                              focusNode: _countFocusNodes[a.id],
+                              unit: view.unit,
+                              initial: current,
+                              onChanged: (value) =>
+                                  _onCount(context, a.id, value),
+                              onSubmitted: () =>
+                                  _focusNextCount(articles, row),
+                            ),
+                          2 => SheetText(
+                              deviationLabel(
+                                counted: current != null,
+                                delta: delta,
+                                unit: view.unit,
+                                status: status,
+                              ),
+                              align: TextAlign.right,
+                              color: stockStatusColor(status),
+                              emphasis: true,
+                              tabular: true,
+                            ),
+                          _ => SheetText(
+                              formatQuantity(a.targetQuantity, view.unit),
+                              align: TextAlign.right,
+                              tabular: true,
+                            ),
+                        };
+                      },
+                    );
                   },
                 );
               },
             ),
           ),
         ],
+      ),
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          border: Border(
+            top: BorderSide(color: Theme.of(context).dividerColor),
+          ),
+        ),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              BauhausSpacing.md,
+              BauhausSpacing.sm,
+              BauhausSpacing.md,
+              BauhausSpacing.md,
+            ),
+            child: FilledButton(
+              onPressed: _finish,
+              child: const Text(StringsSv.finishInventory),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -370,12 +494,21 @@ class _QuantityFieldState extends State<_QuantityField> {
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       textInputAction: TextInputAction.next,
       textAlign: TextAlign.right,
-      style: Theme.of(context).textTheme.bodyLarge,
+      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
       decoration: InputDecoration(
         isDense: true,
         hintText: StringsSv.countedHint,
         suffixText: widget.unit.labelSv,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: BauhausSpacing.sm,
+          vertical: BauhausSpacing.sm,
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BauhausRadius.sm,
+          borderSide: const BorderSide(color: BauhausColors.red, width: 2),
+        ),
       ),
       onSubmitted: (_) => widget.onSubmitted?.call(),
       onChanged: (raw) {

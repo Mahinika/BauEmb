@@ -26,9 +26,9 @@ void main() {
       ),
     );
 
-    expect(find.text(StringsSv.name), findsOneWidget);
-    expect(find.text(StringsSv.sku), findsOneWidget);
-    expect(find.text(StringsSv.target), findsOneWidget);
+    expect(find.text(StringsSv.name.toUpperCase()), findsOneWidget);
+    expect(find.text(StringsSv.sku.toUpperCase()), findsOneWidget);
+    expect(find.text(StringsSv.target.toUpperCase()), findsOneWidget);
     expect(find.text('Artikel 0'), findsOneWidget);
     expect(find.text('SKU1'), findsOneWidget);
   });

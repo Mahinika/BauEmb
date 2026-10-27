@@ -9,11 +9,14 @@ import '../../domain/product_lookup_result.dart';
 import '../../providers/providers.dart';
 import '../../strings_sv.dart';
 import '../../theme/bauhaus_app_bar.dart';
+import '../../theme/bauhaus_theme.dart';
 import '../article/article_detail_screen.dart';
 import '../article/article_edit_screen.dart';
 
 class BoxFinderScreen extends ConsumerStatefulWidget {
-  const BoxFinderScreen({super.key});
+  const BoxFinderScreen({super.key, this.embeddedInShell = false});
+
+  final bool embeddedInShell;
 
   @override
   ConsumerState<BoxFinderScreen> createState() => _BoxFinderScreenState();
@@ -112,9 +115,10 @@ class _BoxFinderScreenState extends ConsumerState<BoxFinderScreen> {
     return Scaffold(
       appBar: BauhausAppBar(
         title: const Text(StringsSv.boxFinderTitle),
+        automaticallyImplyLeading: !widget.embeddedInShell,
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(BauhausSpacing.lg),
         children: [
           Form(
             key: _formKey,

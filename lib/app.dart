@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'features/app_update/app_update_host.dart';
 import 'features/auth/auth_gate.dart';
-import 'features/home/home_screen.dart';
+import 'features/shell/app_shell.dart';
 import 'providers/providers.dart';
 import 'strings_sv.dart';
 import 'theme/bauhaus_theme.dart';
@@ -18,7 +18,7 @@ class BauEmbApp extends ConsumerWidget {
       title: StringsSv.appTitle,
       theme: bauhausTheme(),
       home: AppUpdateHost(
-        child: authRequired ? const AuthGate() : const HomeScreen(),
+        child: authRequired ? const AuthGate() : const AppShell(),
       ),
     );
   }

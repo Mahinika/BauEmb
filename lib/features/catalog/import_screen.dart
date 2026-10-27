@@ -8,6 +8,8 @@ import '../../data/catalog_import.dart';
 import '../../providers/providers.dart';
 import '../../strings_sv.dart';
 import '../../theme/bauhaus_app_bar.dart';
+import '../../theme/bauhaus_theme.dart';
+import '../../theme/bauhaus_widgets.dart';
 
 class ImportScreen extends ConsumerStatefulWidget {
   const ImportScreen({super.key});
@@ -74,15 +76,20 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
     return Scaffold(
       appBar: BauhausAppBar(title: const Text(StringsSv.importCatalog)),
       body: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(BauhausSpacing.xl),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              StringsSv.importBody,
-              style: Theme.of(context).textTheme.bodyLarge,
+            BauhausSection(
+              child: Padding(
+                padding: const EdgeInsets.all(BauhausSpacing.md),
+                child: Text(
+                  StringsSv.importBody,
+                  style: Theme.of(context).textTheme.bodyLarge,
+                ),
+              ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: BauhausSpacing.xl),
             FilledButton.icon(
               onPressed: _busy ? null : _pickAndImport,
               icon: _busy

@@ -4,10 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../domain/inventory_math.dart';
+import '../../domain/inventory_status.dart';
 import '../../providers/providers.dart';
 import '../../strings_sv.dart';
 import '../../theme/bauhaus_app_bar.dart';
 import '../../theme/bauhaus_theme.dart';
+import '../../theme/bauhaus_widgets.dart';
+import '../../theme/stock_status_ui.dart';
 import 'article_edit_screen.dart';
 
 class ArticleDetailScreen extends ConsumerWidget {
@@ -23,20 +26,27 @@ class ArticleDetailScreen extends ConsumerWidget {
       loading: () => const Scaffold(
         body: Center(child: CircularProgressIndicator()),
       ),
-      error: (e, _) =>
-          Scaffold(body: Center(child: Text('${StringsSv.errorPrefix}$e'))),
+      error: (e, _) => Scaffold(
+        body: BauhausErrorState(error: e),
+      ),
       data: (articles) {
         final matches =
             articles.where((view) => view.article.id == articleId).toList();
         if (matches.isEmpty) {
           return Scaffold(
             appBar: const BauhausAppBar(),
-            body: const Center(child: Text(StringsSv.articleNotFound)),
+            body: const BauhausEmptyState(title: StringsSv.articleNotFound),
           );
         }
 
         final view = matches.first;
         final article = view.article;
+        final counted = view.lastCountedQuantity;
+        final delta = inventoryDelta(
+          targetQuantity: article.targetQuantity,
+          countedQuantity: counted,
+        );
+        final status = StockStatus.fromDelta(counted != null ? delta : null);
         final secondaryTarget = secondaryPiecesLabel(
           quantity: article.targetQuantity,
           unit: view.unit,
@@ -63,33 +73,44 @@ class ArticleDetailScreen extends ConsumerWidget {
             ],
           ),
           body: ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(BauhausSpacing.lg),
             children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  border: Border.all(color: BauhausColors.divider),
-                  borderRadius: BorderRadius.circular(4),
+              _StatusStrip(
+                latest: counted == null
+                    ? StringsSv.notCounted
+                    : formatQuantity(counted, view.unit),
+                deviation: deviationLabel(
+                  counted: counted != null,
+                  delta: counted != null ? delta : null,
+                  unit: view.unit,
+                  status: status,
                 ),
+                deviationColor: stockStatusColor(status),
+                target: formatQuantity(article.targetQuantity, view.unit) +
+                    (secondaryTarget != null ? '\n($secondaryTarget)' : ''),
+              ),
+              const SizedBox(height: BauhausSpacing.lg),
+              BauhausSection(
                 child: Column(
                   children: [
-                    _InfoRow(
+                    BauhausInfoRow(
                       label: StringsSv.supplier,
                       value: view.supplier.labelSv,
                     ),
-                    _InfoRow(label: StringsSv.sku, value: article.sku),
-                    _InfoRow(label: StringsSv.name, value: article.name),
-                    _InfoRow(
+                    BauhausInfoRow(label: StringsSv.sku, value: article.sku),
+                    BauhausInfoRow(label: StringsSv.name, value: article.name),
+                    BauhausInfoRow(
                       label: StringsSv.targetQuantity,
                       value: formatQuantity(article.targetQuantity, view.unit) +
                           (secondaryTarget != null ? ' ($secondaryTarget)' : ''),
                     ),
                     if (article.piecesPerPallet != null)
-                      _InfoRow(
+                      BauhausInfoRow(
                         label: StringsSv.piecesPerPallet,
                         value: article.piecesPerPallet.toString(),
                       ),
                     if (article.notes?.isNotEmpty ?? false)
-                      _InfoRow(
+                      BauhausInfoRow(
                         label: StringsSv.notes,
                         value: article.notes!,
                         showDivider: false,
@@ -97,7 +118,7 @@ class ArticleDetailScreen extends ConsumerWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: BauhausSpacing.lg),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text(StringsSv.needsOrder),
@@ -107,32 +128,34 @@ class ArticleDetailScreen extends ConsumerWidget {
                     .read(articleRepositoryProvider)
                     .setManualOrder(article.id, value),
               ),
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: () async {
-                      await Clipboard.setData(ClipboardData(text: article.sku));
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text(StringsSv.skuCopied)),
-                        );
-                      }
-                    },
-                    icon: const Icon(Icons.copy),
-                    label: const Text(StringsSv.copySku),
-                  ),
-                  if (article.productUrl != null &&
-                      article.productUrl!.isNotEmpty)
-                    FilledButton.icon(
-                      onPressed: () => _openUrl(context, article.productUrl!),
-                      icon: const Icon(Icons.open_in_new),
-                      label: const Text(StringsSv.openProductPage),
-                    ),
-                ],
+              const SizedBox(height: BauhausSpacing.lg),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () async {
+                    await Clipboard.setData(ClipboardData(text: article.sku));
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text(StringsSv.skuCopied)),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.copy),
+                  label: const Text(StringsSv.copySku),
+                ),
               ),
+              if (article.productUrl != null &&
+                  article.productUrl!.isNotEmpty) ...[
+                const SizedBox(height: BauhausSpacing.sm),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: () => _openUrl(context, article.productUrl!),
+                    icon: const Icon(Icons.open_in_new),
+                    label: const Text(StringsSv.openProductPage),
+                  ),
+                ),
+              ],
             ],
           ),
         );
@@ -152,40 +175,93 @@ class ArticleDetailScreen extends ConsumerWidget {
   }
 }
 
-class _InfoRow extends StatelessWidget {
-  const _InfoRow({
+class _StatusStrip extends StatelessWidget {
+  const _StatusStrip({
+    required this.latest,
+    required this.deviation,
+    required this.deviationColor,
+    required this.target,
+  });
+
+  final String latest;
+  final String deviation;
+  final Color deviationColor;
+  final String target;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border.all(color: BauhausColors.divider),
+        borderRadius: BauhausRadius.sm,
+        color: BauhausColors.canvas,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: BauhausSpacing.md,
+          vertical: BauhausSpacing.lg,
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: _StatBlock(
+                label: StringsSv.latest,
+                value: latest,
+              ),
+            ),
+            Expanded(
+              child: _StatBlock(
+                label: StringsSv.deviation,
+                value: deviation,
+                valueColor: deviationColor,
+              ),
+            ),
+            Expanded(
+              child: _StatBlock(
+                label: StringsSv.target,
+                value: target,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StatBlock extends StatelessWidget {
+  const _StatBlock({
     required this.label,
     required this.value,
-    this.showDivider = true,
+    this.valueColor,
   });
 
   final String label;
   final String value;
-  final bool showDivider;
+  final Color? valueColor;
 
   @override
   Widget build(BuildContext context) {
-    final labelStyle = Theme.of(context).textTheme.labelMedium?.copyWith(
-          color: BauhausColors.muted,
-          fontWeight: FontWeight.w600,
-        );
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: showDivider
-            ? const Border(bottom: BorderSide(color: BauhausColors.divider))
-            : null,
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: labelStyle),
-            const SizedBox(height: 4),
-            Text(value, style: Theme.of(context).textTheme.bodyLarge),
-          ],
+    return Column(
+      children: [
+        Text(
+          label,
+          style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                color: BauhausColors.muted,
+                fontWeight: FontWeight.w600,
+              ),
+          textAlign: TextAlign.center,
         ),
-      ),
+        const SizedBox(height: BauhausSpacing.xs),
+        Text(
+          value,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: valueColor ?? BauhausColors.ink,
+              ),
+        ),
+      ],
     );
   }
 }

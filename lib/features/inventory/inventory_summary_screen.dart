@@ -7,6 +7,7 @@ import '../../providers/providers.dart';
 import '../../strings_sv.dart';
 import '../../theme/bauhaus_app_bar.dart';
 import '../../theme/bauhaus_theme.dart';
+import '../../theme/bauhaus_widgets.dart';
 import '../order/order_lines_sheet.dart';
 import 'surplus_lines_sheet.dart';
 
@@ -26,7 +27,7 @@ class InventorySummaryScreen extends ConsumerWidget {
       appBar: BauhausAppBar(title: const Text(StringsSv.summary)),
       body: orderAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('${StringsSv.errorPrefix}$e')),
+        error: (e, _) => BauhausErrorState(error: e),
         data: (lines) {
           return FutureBuilder<List<InventoryLineView>>(
             future: surplusFuture,
@@ -38,7 +39,10 @@ class InventorySummaryScreen extends ConsumerWidget {
               final hasSurplus = surplus.isNotEmpty;
 
               if (!hasOrders && !hasSurplus) {
-                return const Center(child: Text(StringsSv.nothingToOrder));
+                return const BauhausEmptyState(
+                  icon: Icons.check_circle_outline,
+                  title: StringsSv.allOk,
+                );
               }
 
               return Column(
@@ -46,7 +50,12 @@ class InventorySummaryScreen extends ConsumerWidget {
                 children: [
                   if (hasOrders) ...[
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                      padding: const EdgeInsets.fromLTRB(
+                        BauhausSpacing.lg,
+                        BauhausSpacing.lg,
+                        BauhausSpacing.lg,
+                        BauhausSpacing.sm,
+                      ),
                       child: Text(
                         StringsSv.toOrder,
                         style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -61,7 +70,7 @@ class InventorySummaryScreen extends ConsumerWidget {
                     ),
                   ] else
                     Padding(
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.all(BauhausSpacing.lg),
                       child: Text(
                         StringsSv.nothingToOrder,
                         style: Theme.of(context).textTheme.titleMedium,
@@ -69,7 +78,12 @@ class InventorySummaryScreen extends ConsumerWidget {
                     ),
                   if (hasSurplus) ...[
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                      padding: const EdgeInsets.fromLTRB(
+                        BauhausSpacing.lg,
+                        BauhausSpacing.sm,
+                        BauhausSpacing.lg,
+                        BauhausSpacing.sm,
+                      ),
                       child: Text(
                         StringsSv.surplus,
                         style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -96,7 +110,7 @@ class InventorySummaryScreen extends ConsumerWidget {
         ),
         child: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(BauhausSpacing.lg),
           child: FilledButton(
             onPressed: () => Navigator.of(context).popUntil((r) => r.isFirst),
             child: const Text(StringsSv.backToOverview),

@@ -5,11 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/providers.dart';
 import '../../strings_sv.dart';
 import '../../theme/bauhaus_app_bar.dart';
-import '../../theme/bauhaus_theme.dart';
+import '../../theme/bauhaus_widgets.dart';
 import 'order_lines_sheet.dart';
 
 class OrderListScreen extends ConsumerWidget {
-  const OrderListScreen({super.key});
+  const OrderListScreen({super.key, this.embeddedInShell = false});
+
+  final bool embeddedInShell;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -18,6 +20,7 @@ class OrderListScreen extends ConsumerWidget {
     return Scaffold(
       appBar: BauhausAppBar(
         title: const Text(StringsSv.toOrder),
+        automaticallyImplyLeading: !embeddedInShell,
         actions: [
           linesAsync.maybeWhen(
             data: (lines) {
@@ -38,29 +41,12 @@ class OrderListScreen extends ConsumerWidget {
       ),
       body: linesAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('${StringsSv.errorPrefix}$e')),
+        error: (e, _) => BauhausErrorState(error: e),
         data: (lines) {
           if (lines.isEmpty) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.shopping_cart_outlined,
-                      size: 48,
-                      color: BauhausColors.muted,
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      StringsSv.nothingToOrder,
-                      style: Theme.of(context).textTheme.titleMedium,
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
-                ),
-              ),
+            return const BauhausEmptyState(
+              icon: Icons.shopping_cart_outlined,
+              title: StringsSv.nothingToOrder,
             );
           }
           return OrderLinesSheet(lines: lines);

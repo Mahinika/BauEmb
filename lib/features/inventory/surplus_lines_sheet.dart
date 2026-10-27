@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../data/inventory_repository.dart';
 import '../../domain/inventory_math.dart';
+import '../../domain/inventory_status.dart';
 import '../../strings_sv.dart';
+import '../../theme/stock_status_ui.dart';
 import '../sheet/sheet_table.dart';
 
 class SurplusLinesSheet extends StatelessWidget {
@@ -27,7 +29,9 @@ class SurplusLinesSheet extends StatelessWidget {
           0 => SheetText(line.article.sku),
           _ => SheetText(
               formatDelta(line.delta, line.unit),
-              color: Colors.blue.shade700,
+              color: stockStatusColor(StockStatus.over),
+              emphasis: true,
+              tabular: true,
             ),
         };
       },

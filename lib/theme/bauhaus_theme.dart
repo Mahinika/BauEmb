@@ -12,9 +12,27 @@ abstract final class BauhausColors {
   static const divider = Color(0xFFD9D9D9);
   static const muted = Color(0xFF595959);
   static const borderSubtle = Color(0xFFB8B8B8);
+
+  /// Lagerstatus (kontrast mot vit och canvas).
+  static const statusOk = Color(0xFF1B6B2E);
+  static const statusUnder = Color(0xFFB45309);
+  static const statusOver = Color(0xFF1D4ED8);
+  static const statusUnknown = Color(0xFF737373);
 }
 
-const _buttonRadius = BorderRadius.all(Radius.circular(4));
+abstract final class BauhausSpacing {
+  static const xs = 4.0;
+  static const sm = 8.0;
+  static const md = 12.0;
+  static const lg = 16.0;
+  static const xl = 24.0;
+}
+
+abstract final class BauhausRadius {
+  static const sm = BorderRadius.all(Radius.circular(4));
+}
+
+const _buttonRadius = BauhausRadius.sm;
 
 ThemeData bauhausTheme() {
   final base = ColorScheme.fromSeed(
@@ -105,7 +123,7 @@ ThemeData bauhausTheme() {
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
       enabledBorder: inputBorder,
       focusedBorder: inputBorder.copyWith(
-        borderSide: const BorderSide(color: BauhausColors.divider),
+        borderSide: const BorderSide(color: BauhausColors.ink, width: 2),
       ),
       border: inputBorder,
       fillColor: WidgetStateColor.resolveWith((states) {
@@ -164,6 +182,79 @@ ThemeData bauhausTheme() {
       }),
     ),
     dropdownMenuTheme: DropdownMenuThemeData(
+      textStyle: GoogleFonts.sourceSans3(color: BauhausColors.ink),
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: Colors.white,
+      indicatorColor: BauhausColors.yellow,
+      surfaceTintColor: Colors.transparent,
+      height: 64,
+      labelTextStyle: WidgetStateProperty.resolveWith((states) {
+        final selected = states.contains(WidgetState.selected);
+        return GoogleFonts.sourceSans3(
+          fontSize: 12,
+          fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+          color: BauhausColors.ink,
+        );
+      }),
+      iconTheme: WidgetStateProperty.resolveWith((states) {
+        final selected = states.contains(WidgetState.selected);
+        return IconThemeData(
+          color: selected ? BauhausColors.ink : BauhausColors.muted,
+          size: 24,
+        );
+      }),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      shape: const RoundedRectangleBorder(borderRadius: _buttonRadius),
+      titleTextStyle: GoogleFonts.sourceSans3(
+        color: BauhausColors.ink,
+        fontSize: 20,
+        fontWeight: FontWeight.w700,
+      ),
+      contentTextStyle: GoogleFonts.sourceSans3(
+        color: BauhausColors.ink,
+        fontSize: 16,
+      ),
+    ),
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(4)),
+      ),
+    ),
+    cardTheme: CardThemeData(
+      color: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: _buttonRadius,
+        side: const BorderSide(color: BauhausColors.divider),
+      ),
+      margin: EdgeInsets.zero,
+    ),
+    listTileTheme: ListTileThemeData(
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: BauhausSpacing.md,
+        vertical: BauhausSpacing.xs,
+      ),
+      titleTextStyle: GoogleFonts.sourceSans3(
+        color: BauhausColors.ink,
+        fontSize: 16,
+        fontWeight: FontWeight.w600,
+      ),
+      subtitleTextStyle: GoogleFonts.sourceSans3(
+        color: BauhausColors.muted,
+        fontSize: 14,
+      ),
+    ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      shape: const RoundedRectangleBorder(borderRadius: _buttonRadius),
       textStyle: GoogleFonts.sourceSans3(color: BauhausColors.ink),
     ),
   );

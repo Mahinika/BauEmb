@@ -1,0 +1,107 @@
+import 'package:bau_emb/data/article_repository.dart';
+import 'package:bau_emb/data/database/database.dart';
+import 'package:bau_emb/features/shell/app_shell.dart';
+import 'package:bau_emb/providers/providers.dart';
+import 'package:bau_emb/strings_sv.dart';
+import 'package:bau_emb/theme/bauhaus_widgets.dart';
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  testWidgets('AppShell visar titel och flikar', (tester) async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: _shellOverrides(db),
+        child: const MaterialApp(home: AppShell()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(StringsSv.appTitle), findsOneWidget);
+    expect(find.text(StringsSv.tabArticles), findsOneWidget);
+    expect(find.text(StringsSv.tabInventory), findsOneWidget);
+    expect(find.text(StringsSv.tabOrder), findsOneWidget);
+    expect(find.text(StringsSv.tabBoxFinder), findsOneWidget);
+  });
+
+  testWidgets('inventeringsflik visar start innan session', (tester) async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: _shellOverrides(db),
+        child: const MaterialApp(home: AppShell()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(StringsSv.finishInventory), findsNothing);
+
+    await tester.tap(find.text(StringsSv.tabInventory));
+    await tester.pumpAndSettle();
+
+    expect(find.text(StringsSv.startInventory), findsOneWidget);
+    expect(find.text(StringsSv.finishInventory), findsNothing);
+
+    await tester.tap(find.text(StringsSv.startInventory));
+    await tester.pumpAndSettle();
+
+    expect(find.text(StringsSv.finishInventory), findsOneWidget);
+  });
+
+  testWidgets('flikbyte till beställ', (tester) async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: _shellOverrides(db),
+        child: const MaterialApp(home: AppShell()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(StringsSv.tabOrder));
+    await tester.pumpAndSettle();
+
+    expect(find.text(StringsSv.toOrder), findsOneWidget);
+    expect(find.text(StringsSv.nothingToOrder), findsOneWidget);
+  });
+
+  testWidgets('BauhausEmptyState renderar titel', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: BauhausEmptyState(
+            icon: Icons.inbox,
+            title: 'Testtitel',
+            message: 'Testmeddelande',
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Testtitel'), findsOneWidget);
+    expect(find.text('Testmeddelande'), findsOneWidget);
+  });
+}
+
+List<Override> _shellOverrides(AppDatabase db) {
+  return [
+    databaseProvider.overrideWithValue(db),
+    bootstrapProvider.overrideWith((ref) async {}),
+    articlesProvider.overrideWith(
+      (ref) => Stream<List<ArticleView>>.value(const []),
+    ),
+    activeSessionProvider.overrideWith((ref) => Future.value(null)),
+    orderLinesProvider.overrideWith(
+      (ref) => const AsyncData<List<OrderLineView>>([]),
+    ),
+  ];
+}
