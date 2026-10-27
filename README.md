@@ -11,6 +11,7 @@ Android-app för snabb inventering av packemballage från **Rajapack** och **Pac
 - Produktlänk, kopiera artikelnr, anteckningar
 - Importera katalog från JSON eller CSV (uppdaterar befintliga rader med samma leverantör + artikelnr)
 - **Hämta info** vid ny artikel: välj leverantör, ange artikelnummer – appen fyller namn, länk och ev. styck/pall (kräver nätverk)
+- **Hitta låda**: ange innermått som `200x200x200` – appen föreslår närmaste wellåda från Rajapack och Pacson (kräver nätverk; bygger på leverantörernas webbsidor)
 
 ### Hämta artikelinfo
 

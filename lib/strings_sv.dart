@@ -113,4 +113,17 @@ abstract final class StringsSv {
       'Kunde inte skicka senaste ändringarna till kontot.';
   static const tryAgain = 'Försök igen';
   static const dismiss = 'Stäng';
+  static const boxFinderTitle = 'Hitta låda';
+  static const boxFinderHint = 't.ex. 200x200x200';
+  static const boxFinderSearch = 'Sök mått';
+  static const boxFinderSearching = 'Söker…';
+  static const boxFinderBest = 'Bästa alternativ';
+  static const boxFinderRajapack = 'Rajapack';
+  static const boxFinderPacson = 'Pacson';
+  static const boxFinderInCatalog = 'I katalogen';
+  static const boxFinderTooSmall = 'För liten';
+  static const boxFinderNoResults = 'Inga träffar för det måttet';
+  static const boxFinderInvalidFormat =
+      'Ange mått som LxBxH i mm, t.ex. 200x200x200';
+  static const boxFinderRequested = 'Önskat innermått';
 }

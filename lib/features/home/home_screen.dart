@@ -16,6 +16,7 @@ import '../article/article_detail_screen.dart';
 import '../article/article_edit_screen.dart';
 import '../catalog/article_list_empty_states.dart';
 import '../catalog/article_search_field.dart';
+import '../catalog/box_finder_screen.dart';
 import '../catalog/import_screen.dart';
 import '../inventory/inventory_screen.dart';
 import '../order/order_list_screen.dart';
@@ -56,6 +57,15 @@ class HomeScreen extends ConsumerWidget {
               isLabelVisible: orderCount > 0,
               label: Text('$orderCount'),
               child: const Icon(Icons.shopping_cart_outlined),
+            ),
+          ),
+          IconButton(
+            tooltip: StringsSv.boxFinderTitle,
+            icon: const Icon(Icons.straighten_outlined),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const BoxFinderScreen(),
+              ),
             ),
           ),
           IconButton(

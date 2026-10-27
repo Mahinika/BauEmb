@@ -7,6 +7,7 @@ import '../data/article_repository.dart';
 import '../data/auth/auth_repository.dart';
 import '../data/database/database.dart';
 import '../data/inventory_repository.dart';
+import '../data/product_lookup/box_finder_service.dart';
 import '../data/product_lookup/product_lookup_service.dart';
 import '../data/sync/cloud_sync.dart';
 import '../domain/order_suggestion.dart';
@@ -62,6 +63,12 @@ final articleRepositoryProvider = Provider<ArticleRepository>((ref) {
 
 final productLookupServiceProvider = Provider<ProductLookupService>((ref) {
   final service = ProductLookupService.shared();
+  ref.onDispose(service.dispose);
+  return service;
+});
+
+final boxFinderServiceProvider = Provider<BoxFinderService>((ref) {
+  final service = BoxFinderService.shared();
   ref.onDispose(service.dispose);
   return service;
 });

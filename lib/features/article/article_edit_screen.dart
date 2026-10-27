@@ -14,9 +14,20 @@ import '../../theme/bauhaus_app_bar.dart';
 const _uuid = Uuid();
 
 class ArticleEditScreen extends ConsumerStatefulWidget {
-  const ArticleEditScreen({super.key, this.articleId});
+  const ArticleEditScreen({
+    super.key,
+    this.articleId,
+    this.initialSupplier,
+    this.initialSku,
+    this.initialName,
+    this.initialProductUrl,
+  });
 
   final String? articleId;
+  final Supplier? initialSupplier;
+  final String? initialSku;
+  final String? initialName;
+  final String? initialProductUrl;
 
   @override
   ConsumerState<ArticleEditScreen> createState() => _ArticleEditScreenState();
@@ -64,6 +75,15 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
         _target.text = _formatNum(article.targetQuantity);
         _sort.text = article.sortOrder.toString();
         _notes.text = article.notes ?? '';
+      }
+    } else if (mounted) {
+      if (widget.initialSupplier != null) {
+        _supplier = widget.initialSupplier!;
+      }
+      if (widget.initialSku != null) _sku.text = widget.initialSku!;
+      if (widget.initialName != null) _name.text = widget.initialName!;
+      if (widget.initialProductUrl != null) {
+        _url.text = widget.initialProductUrl!;
       }
     }
     if (mounted) setState(() => _loading = false);
