@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/article_repository.dart';
 import '../../domain/inventory_math.dart';
 import '../../domain/inventory_status.dart';
+import '../../domain/inventory_unit.dart';
 import '../../providers/providers.dart';
 import '../../strings_sv.dart';
 import '../../theme/bauhaus_app_bar.dart';
@@ -19,6 +20,7 @@ import '../article/article_edit_screen.dart';
 import '../catalog/article_list_empty_states.dart';
 import '../catalog/article_search_field.dart';
 import '../catalog/import_screen.dart';
+import '../catalog/refresh_pieces_per_pallet_screen.dart';
 import '../sheet/sheet_table.dart';
 import 'sync_notice_banner.dart';
 
@@ -58,6 +60,13 @@ class HomeScreen extends ConsumerWidget {
                       builder: (_) => const ImportScreen(),
                     ),
                   );
+                case 'refreshPpp':
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) =>
+                          const RefreshPiecesPerPalletScreen(),
+                    ),
+                  );
                 case 'signout':
                   confirmSignOut(context, ref);
               }
@@ -69,6 +78,15 @@ class HomeScreen extends ConsumerWidget {
                   child: ListTile(
                     leading: Icon(Icons.upload_file),
                     title: Text(StringsSv.importCatalog),
+                    contentPadding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'refreshPpp',
+                  child: ListTile(
+                    leading: const Icon(Icons.layers_outlined),
+                    title: const Text(StringsSv.refreshPiecesPerPalletTitle),
                     contentPadding: EdgeInsets.zero,
                     visualDensity: VisualDensity.compact,
                   ),
@@ -233,19 +251,36 @@ class HomeScreen extends ConsumerWidget {
                           ),
                       ],
                       frozenCell: (context, row) {
-                        final a = articles[row].article;
+                        final view = articles[row];
+                        final a = view.article;
+                        final ppp = a.piecesPerPallet;
+                        final subtitle = ppp != null &&
+                                view.unit == InventoryUnit.pallet
+                            ? StringsSv.piecesPerPalletShort(ppp)
+                            : null;
+                        Widget nameCell;
                         if (!a.manualOrder) {
-                          return SheetText(a.name);
+                          nameCell = SheetText(a.name);
+                        } else {
+                          nameCell = Row(
+                            children: [
+                              Icon(
+                                Icons.shopping_cart_outlined,
+                                size: 16,
+                                color: BauhausColors.statusUnder,
+                              ),
+                              const SizedBox(width: BauhausSpacing.xs),
+                              Expanded(child: SheetText(a.name)),
+                            ],
+                          );
                         }
-                        return Row(
+                        if (subtitle == null) return nameCell;
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(
-                              Icons.shopping_cart_outlined,
-                              size: 16,
-                              color: BauhausColors.statusUnder,
-                            ),
-                            const SizedBox(width: BauhausSpacing.xs),
-                            Expanded(child: SheetText(a.name)),
+                            nameCell,
+                            SheetText(subtitle, muted: true, maxLines: 1),
                           ],
                         );
                       },

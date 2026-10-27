@@ -4,6 +4,8 @@ import '../../domain/inventory_unit.dart';
 import '../../domain/product_lookup_result.dart';
 import 'html_parse_utils.dart';
 import 'lookup_http_client.dart';
+import 'product_lookup_enrich.dart';
+import '../../domain/supplier.dart';
 
 /// Offentlig söknyckel från rajapack.se (Algolia, avsedd för klient-sök).
 const _algoliaAppId = '373CO1NJBF';
@@ -32,7 +34,9 @@ class RajapackLookup {
     for (final hit in hits) {
       final base = rajapackAlgoliaHitToResult(hit, normalized);
       if (base == null) continue;
-      candidates.add(await _enrichFromProductPage(base));
+      candidates.add(
+        await enrichPiecesPerPallet(Supplier.rajapack, _http, base),
+      );
     }
 
     if (candidates.isEmpty) {
@@ -100,8 +104,9 @@ ProductLookupResult? rajapackAlgoliaHitToResult(
     }
 
     final packaging = hit['PackagingLineLegacy']?.toString().toLowerCase() ?? '';
+    final ppp = piecesPerPalletFromRajapackAlgoliaHit(hit);
     InventoryUnit? unitHint;
-    if (packaging.contains('pall')) {
+    if (ppp != null || packaging.contains('pall')) {
       unitHint = InventoryUnit.pallet;
     } else if (packaging.contains('styck') || packaging.contains('st')) {
       unitHint = InventoryUnit.piece;
@@ -111,6 +116,7 @@ ProductLookupResult? rajapackAlgoliaHitToResult(
       sku: resolvedSku,
       name: name,
       productUrl: url,
+      piecesPerPallet: ppp,
       unitHint: unitHint,
       warnings: const [],
     );
@@ -128,24 +134,4 @@ extension on RajapackLookup {
     return list.where((r) => seen.add(normalizeSkuKey(r.sku))).toList();
   }
 
-  Future<ProductLookupResult> _enrichFromProductPage(
-    ProductLookupResult result,
-  ) async {
-    try {
-      final html = await _http.getBody(Uri.parse(result.productUrl));
-      if (htmlLooksLikeBotBlock(html)) return result;
-      final ppp = parsePiecesPerPalletFromText(html);
-      if (ppp == null) return result;
-      return ProductLookupResult(
-        sku: result.sku,
-        name: result.name,
-        productUrl: result.productUrl,
-        piecesPerPallet: ppp,
-        unitHint: InventoryUnit.pallet,
-        warnings: result.warnings,
-      );
-    } catch (_) {
-      return result;
-    }
-  }
 }

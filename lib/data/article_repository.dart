@@ -1,8 +1,12 @@
 import 'package:drift/drift.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
+import '../domain/article_lookup_patch.dart';
 import '../domain/inventory_unit.dart';
+import '../domain/product_lookup_result.dart';
 import '../domain/supplier.dart';
+import 'product_lookup/product_lookup_enrich.dart';
+import 'product_lookup/product_lookup_service.dart';
 import 'catalog_import.dart';
 import 'database/database.dart';
 import 'sync/cloud_sync.dart';
@@ -22,10 +26,15 @@ class ArticleView {
 }
 
 class ArticleRepository {
-  ArticleRepository(this._db, {this.cloud});
+  ArticleRepository(
+    this._db, {
+    this.cloud,
+    this._lookup,
+  });
 
   final AppDatabase _db;
   final CloudSync? cloud;
+  final ProductLookupService? _lookup;
 
   Stream<List<ArticleView>> watchArticlesWithLatestCounts() async* {
     await for (final articles in _db.watchArticlesOrdered()) {
@@ -66,6 +75,44 @@ class ArticleRepository {
   Future<void> deleteById(String id) async {
     await cloud?.deleteArticle(id);
     await (_db.delete(_db.articles)..where((a) => a.id.equals(id))).go();
+  }
+
+  Future<ArticleLookupPatch?> fetchPiecesPerPallet({
+    required Supplier supplier,
+    required String sku,
+    ProductLookupService? lookup,
+  }) async {
+    final service = lookup ?? _lookup ?? ProductLookupService.shared();
+    try {
+      final response = await service.lookup(supplier: supplier, sku: sku);
+      final picked = pickLookupResult(response, sku);
+      final ppp = picked?.piecesPerPallet;
+      if (picked == null || ppp == null) return null;
+      return ArticleLookupPatch(
+        piecesPerPallet: ppp,
+        unitHint: picked.unitHint,
+      );
+    } on ProductLookupException {
+      return null;
+    }
+  }
+
+  Future<void> applyPiecesPerPallet(
+    String id, {
+    required int piecesPerPallet,
+    InventoryUnit? unit,
+  }) async {
+    await (_db.update(_db.articles)..where((a) => a.id.equals(id))).write(
+      ArticlesCompanion(
+        piecesPerPallet: Value(piecesPerPallet),
+        unit: unit == null ? const Value.absent() : Value(unit.storageKey),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+    final sync = cloud;
+    if (sync == null) return;
+    final saved = await getById(id);
+    if (saved != null) await sync.pushArticle(saved);
   }
 
   Future<void> setManualOrder(String id, bool value) async {

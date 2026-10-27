@@ -20,7 +20,11 @@ int? parsePiecesPerPalletFromText(String text) {
   final patterns = [
     RegExp(r'pall\s*\(\s*(\d[\d\s]*)\s*\)', caseSensitive: false),
     RegExp(r'(\d[\d\s]*)\s*st\s*/\s*pall', caseSensitive: false),
+    RegExp(r'(\d[\d\s]*)\s*st\s*per\s*pall', caseSensitive: false),
+    RegExp(r'(\d[\d\s]*)\s*styck\s*per\s*pall', caseSensitive: false),
+    RegExp(r'per\s*pall\s*\(?\s*(\d[\d\s]*)\s*\)?', caseSensitive: false),
     RegExp(r'pall,\s*(\d+)', caseSensitive: false),
+    RegExp(r'(\d[\d\s]*)\s*st/pall', caseSensitive: false),
   ];
   for (final p in patterns) {
     final m = p.firstMatch(text);

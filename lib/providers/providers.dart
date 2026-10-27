@@ -65,6 +65,7 @@ final articleRepositoryProvider = Provider<ArticleRepository>((ref) {
   return ArticleRepository(
     ref.watch(databaseProvider),
     cloud: ref.watch(cloudSyncProvider),
+    lookup: ref.watch(productLookupServiceProvider),
   );
 });
 

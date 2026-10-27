@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../domain/inventory_math.dart';
 import '../../domain/inventory_status.dart';
+import '../../domain/supplier.dart';
 import '../../providers/providers.dart';
 import '../../strings_sv.dart';
 import '../../theme/bauhaus_app_bar.dart';
@@ -13,13 +14,58 @@ import '../../theme/bauhaus_widgets.dart';
 import '../../theme/stock_status_ui.dart';
 import 'article_edit_screen.dart';
 
-class ArticleDetailScreen extends ConsumerWidget {
+class ArticleDetailScreen extends ConsumerStatefulWidget {
   const ArticleDetailScreen({super.key, required this.articleId});
 
   final String articleId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ArticleDetailScreen> createState() =>
+      _ArticleDetailScreenState();
+}
+
+class _ArticleDetailScreenState extends ConsumerState<ArticleDetailScreen> {
+  bool _fetchingPpp = false;
+
+  Future<void> _fetchPiecesPerPallet({
+    required String articleId,
+    required Supplier supplier,
+    required String sku,
+  }) async {
+    setState(() => _fetchingPpp = true);
+    try {
+      final patch = await ref.read(articleRepositoryProvider).fetchPiecesPerPallet(
+            supplier: supplier,
+            sku: sku,
+          );
+      if (!mounted) return;
+      if (patch == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text(StringsSv.piecesPerPalletNotFound)),
+        );
+        return;
+      }
+      await ref.read(articleRepositoryProvider).applyPiecesPerPallet(
+            articleId,
+            piecesPerPallet: patch.piecesPerPallet,
+            unit: patch.unitHint,
+          );
+      ref.invalidate(articlesProvider);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            StringsSv.piecesPerPalletFetched(patch.piecesPerPallet),
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _fetchingPpp = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final articlesAsync = ref.watch(articlesProvider);
 
     return articlesAsync.when(
@@ -31,7 +77,7 @@ class ArticleDetailScreen extends ConsumerWidget {
       ),
       data: (articles) {
         final matches =
-            articles.where((view) => view.article.id == articleId).toList();
+            articles.where((view) => view.article.id == widget.articleId).toList();
         if (matches.isEmpty) {
           return Scaffold(
             appBar: const BauhausAppBar(),
@@ -52,6 +98,7 @@ class ArticleDetailScreen extends ConsumerWidget {
           unit: view.unit,
           piecesPerPallet: article.piecesPerPallet,
         );
+        final pppLabel = article.piecesPerPallet?.toString() ?? '–';
 
         return Scaffold(
           appBar: BauhausAppBar(
@@ -104,11 +151,11 @@ class ArticleDetailScreen extends ConsumerWidget {
                       value: formatQuantity(article.targetQuantity, view.unit) +
                           (secondaryTarget != null ? ' ($secondaryTarget)' : ''),
                     ),
-                    if (article.piecesPerPallet != null)
-                      BauhausInfoRow(
-                        label: StringsSv.piecesPerPallet,
-                        value: article.piecesPerPallet.toString(),
-                      ),
+                    BauhausInfoRow(
+                      label: StringsSv.piecesPerPallet,
+                      value: pppLabel,
+                      showDivider: article.notes?.isNotEmpty ?? false,
+                    ),
                     if (article.notes?.isNotEmpty ?? false)
                       BauhausInfoRow(
                         label: StringsSv.notes,
@@ -129,6 +176,27 @@ class ArticleDetailScreen extends ConsumerWidget {
                     .setManualOrder(article.id, value),
               ),
               const SizedBox(height: BauhausSpacing.lg),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _fetchingPpp
+                      ? null
+                      : () => _fetchPiecesPerPallet(
+                            articleId: article.id,
+                            supplier: view.supplier,
+                            sku: article.sku,
+                          ),
+                  icon: _fetchingPpp
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.cloud_download_outlined),
+                  label: const Text(StringsSv.fetchPiecesPerPallet),
+                ),
+              ),
+              const SizedBox(height: BauhausSpacing.sm),
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton.icon(

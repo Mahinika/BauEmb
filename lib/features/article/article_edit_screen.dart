@@ -151,6 +151,16 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
 
       if (picked != null && mounted) {
         _applyLookupResult(picked);
+        final ppp = picked.piecesPerPallet;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              ppp != null
+                  ? StringsSv.piecesPerPalletFetched(ppp)
+                  : StringsSv.piecesPerPalletNotFound,
+            ),
+          ),
+        );
       }
     } on ProductLookupException catch (e) {
       if (mounted) {

@@ -2,6 +2,7 @@ import '../../domain/product_lookup_result.dart';
 import '../../domain/supplier.dart';
 import 'lookup_http_client.dart';
 import 'pacson_lookup.dart';
+import 'product_lookup_enrich.dart' as enrich;
 import 'rajapack_lookup.dart';
 
 class ProductLookupService {
@@ -15,6 +16,13 @@ class ProductLookupService {
   final LookupHttpClient _http;
   late final RajapackLookup _rajapack;
   late final PacsonLookup _pacson;
+
+  Future<ProductLookupResult> enrichPiecesPerPallet({
+    required Supplier supplier,
+    required ProductLookupResult result,
+  }) {
+    return enrich.enrichPiecesPerPallet(supplier, _http, result);
+  }
 
   Future<ProductLookupResponse> lookup({
     required Supplier supplier,

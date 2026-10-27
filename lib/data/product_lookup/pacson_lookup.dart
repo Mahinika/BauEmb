@@ -1,7 +1,9 @@
 import '../../domain/inventory_unit.dart';
 import '../../domain/product_lookup_result.dart';
+import '../../domain/supplier.dart';
 import 'html_parse_utils.dart';
 import 'lookup_http_client.dart';
+import 'product_lookup_enrich.dart';
 
 class PacsonLookup {
   PacsonLookup(this._http);
@@ -25,10 +27,17 @@ class PacsonLookup {
       );
     }
 
-    final candidates = parsePacsonSearchHtml(html, normalized);
-    if (candidates.isEmpty) {
+    final parsed = parsePacsonSearchHtml(html, normalized);
+    if (parsed.isEmpty) {
       throw ProductLookupException(
         'Ingen Pacson-artikel hittades för "$normalized"',
+      );
+    }
+
+    final candidates = <ProductLookupResult>[];
+    for (final base in parsed) {
+      candidates.add(
+        await enrichPiecesPerPallet(Supplier.pacson, _http, base),
       );
     }
 

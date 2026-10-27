@@ -57,6 +57,26 @@ abstract final class StringsSv {
   static const productUrl = 'Produkt-URL';
   static const unit = 'Inventeringsenhet';
   static const piecesPerPallet = 'Styck per pall';
+  static String piecesPerPalletShort(int n) => '$n st/pall';
+  static String piecesPerPalletFetched(int n) => 'Styck per pall: $n';
+  static const piecesPerPalletNotFound =
+      'Kunde inte hitta styck per pall för artikeln';
+  static const fetchPiecesPerPallet = 'Hämta styck/pall';
+  static const refreshPiecesPerPalletTitle = 'Uppdatera styck/pall';
+  static const refreshPiecesPerPalletIntro =
+      'Hämtar styck per pall från Rajapack och Pacson för artiklar som saknar värde.';
+  static const refreshPiecesPerPalletAll = 'Uppdatera alla';
+  static const refreshPiecesPerPalletCancel = 'Avbryt';
+  static String refreshPiecesPerPalletProgress(int done, int total) =>
+      '$done av $total';
+  static String refreshPiecesPerPalletSummary(
+    int updated,
+    int unchanged,
+    int failed,
+  ) =>
+      'Uppdaterade: $updated · Oförändrade: $unchanged · Misslyckades: $failed';
+  static const refreshPiecesPerPalletNone =
+      'Alla artiklar har redan styck per pall';
   static const targetQuantity = 'Målantal';
   static const sortOrder = 'Sortering (lagret)';
   static const importSuccess = 'Katalog importerad';
