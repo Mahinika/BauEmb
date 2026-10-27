@@ -299,9 +299,16 @@ class _HitCard extends StatelessWidget {
             ),
             Text(hit.sku, style: Theme.of(context).textTheme.titleSmall),
             const SizedBox(height: 4),
-            Text(hit.name),
+            Text(
+              hit.name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
             const SizedBox(height: 4),
-            Text(hit.dimensions.label),
+            Text(
+              hit.dimensions.label,
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
             const SizedBox(height: 12),
             Wrap(
               spacing: 8,

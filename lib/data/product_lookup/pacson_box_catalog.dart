@@ -1,3 +1,5 @@
+import 'package:html/dom.dart';
+
 import '../../domain/box_dimensions.dart';
 import '../../domain/box_finder.dart';
 import '../../domain/product_lookup_result.dart';
@@ -92,44 +94,88 @@ List<BoxFinderCandidate> parsePacsonBoxListHtml(String html) {
   final results = <BoxFinderCandidate>[];
 
   for (final row in doc.querySelectorAll('li.mypage-product-list')) {
-    final text = row.text.replaceAll(RegExp(r'\s+'), ' ').trim();
-    final skuMatch = RegExp(
-      r'Artikelnummer:\s*(\S+)',
-      caseSensitive: false,
-    ).firstMatch(text);
-    if (skuMatch == null) continue;
-    final sku = skuMatch.group(1)!.trim();
-
-    final link = row.querySelector('a[href*="/wellador-kartonger/"]') ??
-        row.querySelector('a[href^="/sortiment/"]');
-    final href = link?.attributes['href']?.trim();
-    if (href == null || href.isEmpty) continue;
-    final url = href.startsWith('http') ? href : '$_pacsonBase$href';
-
-    final nameMatch = RegExp(
-      r'Artikelnummer:\s*\S+\s+(.+?)\s+st\s*\(',
-      caseSensitive: false,
-    ).firstMatch(text);
-    var name = nameMatch?.group(1)?.trim() ?? '';
-    if (name.isEmpty) {
-      name = link?.text.trim() ?? 'Pacson $sku';
-    }
-
-    final dims = parseDimensionsFromText(text) ?? parseDimensionsFromText(name);
-    if (dims == null) continue;
-
-    results.add(
-      BoxFinderCandidate(
-        supplier: Supplier.pacson,
-        sku: sku,
-        name: name,
-        productUrl: url,
-        dimensions: dims,
-        fits: false,
-        score: 0,
-      ),
-    );
+    final hit = _parsePacsonListRow(row);
+    if (hit != null) results.add(hit);
   }
 
   return results;
+}
+
+BoxFinderCandidate? _parsePacsonListRow(Element row) {
+  final buyButton = row.querySelector('buy-button');
+  var sku = buyButton?.attributes['data-article-number']?.trim();
+  if (sku == null || sku.isEmpty) {
+    sku = _firstArticleNumber(row);
+  }
+  if (sku == null || sku.isEmpty) return null;
+
+  final nameBlock = row.querySelector('.product__name');
+  final productLine =
+      nameBlock?.querySelector('.product__name__productname')?.text.trim();
+  final variantLine = nameBlock?.querySelector('p')?.text.trim();
+
+  var name = '';
+  if (productLine != null && productLine.isNotEmpty) {
+    name = productLine;
+    if (variantLine != null && variantLine.isNotEmpty) {
+      name = '$name — $variantLine';
+    }
+  } else if (variantLine != null && variantLine.isNotEmpty) {
+    name = variantLine;
+  } else {
+    name = 'Pacson $sku';
+  }
+
+  final href = buyButton?.attributes['data-href']?.trim() ??
+      row.querySelector('.product__name__container a')?.attributes['href'] ??
+      row.querySelector('a.product__image-link')?.attributes['href'];
+  if (href == null || href.isEmpty) return null;
+  final url = href.startsWith('http') ? href : '$_pacsonBase$href';
+
+  final dims = parseDimensionsFromText(variantLine ?? '') ??
+      parseDimensionsFromText(name) ??
+      parseDimensionsFromText(href);
+  if (dims == null) return null;
+
+  return BoxFinderCandidate(
+    supplier: Supplier.pacson,
+    sku: sku,
+    name: name,
+    productUrl: url,
+    dimensions: dims,
+    fits: false,
+    score: 0,
+  );
+}
+
+String? _firstArticleNumber(Element row) {
+  for (final span in row.querySelectorAll('.grid-article-tags span')) {
+    final text = _visibleText(span);
+    final m = RegExp(
+      r'Artikelnummer:\s*(\S+)',
+      caseSensitive: false,
+    ).firstMatch(text);
+    if (m != null) return m.group(1)!.trim();
+  }
+  return null;
+}
+
+String _visibleText(Node node) {
+  final buffer = StringBuffer();
+  void walk(Node n) {
+    if (n is Element &&
+        (n.localName == 'script' || n.localName == 'style')) {
+      return;
+    }
+    if (n is Text) {
+      buffer.write(n.text);
+    } else if (n is Element) {
+      for (final child in n.nodes) {
+        walk(child);
+      }
+    }
+  }
+
+  walk(node);
+  return buffer.toString().replaceAll(RegExp(r'\s+'), ' ').trim();
 }

@@ -26,6 +26,8 @@ void main() {
     final items = parsePacsonBoxListHtml(html);
     expect(items, hasLength(2));
     expect(items.first.sku, '790060');
+    expect(items.first.name, contains('Wellåda slits'));
+    expect(items.first.name, isNot(contains('dataLayer')));
 
     final need = parseDimensionQuery('200x200x150')!;
     final ranked = rankBoxCandidates(requested: need, items: items);
