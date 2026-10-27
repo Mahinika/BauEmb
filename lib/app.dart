@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'features/app_update/app_update_host.dart';
 import 'features/auth/auth_gate.dart';
 import 'features/home/home_screen.dart';
 import 'providers/providers.dart';
@@ -16,7 +17,9 @@ class BauEmbApp extends ConsumerWidget {
     return MaterialApp(
       title: StringsSv.appTitle,
       theme: bauhausTheme(),
-      home: authRequired ? const AuthGate() : const HomeScreen(),
+      home: AppUpdateHost(
+        child: authRequired ? const AuthGate() : const HomeScreen(),
+      ),
     );
   }
 }

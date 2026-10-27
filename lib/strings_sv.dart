@@ -126,4 +126,14 @@ abstract final class StringsSv {
   static const boxFinderInvalidFormat =
       'Ange mått som LxBxH i mm, t.ex. 200x200x200';
   static const boxFinderRequested = 'Önskat innermått';
+  static const updateAvailableTitle = 'Ny version finns';
+  static String updateAvailableBody(String newVersion, String currentVersion) =>
+      'Version $newVersion finns på GitHub. Du har $currentVersion installerad.';
+  static const updateNow = 'Uppdatera';
+  static const updateLater = 'Senare';
+  static const updateDownloading = 'Laddar ner…';
+  static const updateNeedInstallPermission =
+      'Tillåt installation av appar från den här appen i inställningarna, tryck sedan Uppdatera igen.';
+  static const updateInstallFailed =
+      'Kunde inte starta installationen. Försök igen eller ladda ner APK från GitHub Releases.';
 }

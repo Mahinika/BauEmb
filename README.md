@@ -51,6 +51,10 @@ Alla versioner: [GitHub Releases](https://github.com/Mahinika/BauEmb/releases)
 
 Kopiera till telefonen och installera (tillåt installation från okända källor om det behövs).
 
+### Uppdatering i appen
+
+Vid start jämför appen din version med senaste [GitHub Release](https://github.com/Mahinika/BauEmb/releases). Om en nyare APK finns kan du trycka **Uppdatera** – appen laddar ner filen och öppnar Androids installationsdialog. Installera ovanpå den befintliga appen (avinstallera inte först). På Android 8+ kan du behöva tillåta att appen installerar uppdateringar under inställningarna för okända appar.
+
 ## Bygg APK lokalt
 
 ```bash

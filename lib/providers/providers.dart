@@ -3,6 +3,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/app_update/app_update_service.dart';
 import '../data/article_repository.dart';
 import '../data/auth/auth_repository.dart';
 import '../data/database/database.dart';
@@ -16,6 +17,12 @@ import '../strings_sv.dart';
 
 /// Tests leave this false so the widget tree never talks to Firebase.
 final authRequiredProvider = Provider<bool>((ref) => false);
+
+final appUpdateServiceProvider = Provider<AppUpdateService>((ref) {
+  final service = AppUpdateService();
+  ref.onDispose(service.dispose);
+  return service;
+});
 
 final syncNoticeProvider = Provider<ValueNotifier<String?>>((ref) {
   final notice = ValueNotifier<String?>(null);
