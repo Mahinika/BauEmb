@@ -46,7 +46,7 @@ dart run build_runner build
 
 ## Ladda ner APK (Android)
 
-Senaste release: **[Packinventering 1.0.1 (APK)](https://github.com/Mahinika/BauEmb/releases/download/v1.0.1/packinventering-1.0.1.apk)**  
+Senaste release: **[Packinventering 1.0.2 (APK)](https://github.com/Mahinika/BauEmb/releases/download/v1.0.2/packinventering-1.0.2.apk)**  
 Alla versioner: [GitHub Releases](https://github.com/Mahinika/BauEmb/releases)
 
 Kopiera till telefonen och installera (tillåt installation från okända källor om det behövs).
@@ -100,7 +100,7 @@ Svenska alias stöds (t.ex. `leverantör`, `artikelnr`, `mål`).
 
 ### I appen
 
-Menyn **Importera katalog** (ikon uppe till höger) → välj `.json` eller `.csv`.
+Menyn **Mer** → **Importera katalog** → välj `.json` eller `.csv`.
 
 ## Tester
 
