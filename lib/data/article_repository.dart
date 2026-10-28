@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
+import '../domain/article_price.dart';
 import '../domain/article_lookup_patch.dart';
 import '../domain/article_price_patch.dart';
 import '../domain/inventory_unit.dart';
@@ -111,7 +112,7 @@ class ArticleRepository {
       if (picked == null || price == null) return null;
       return ArticlePricePatch(
         unitPriceExVat: price,
-        priceUnitLabel: picked.priceUnitLabel,
+        priceUnitLabel: canonicalPriceUnitSuffix(picked.priceUnitLabel),
       );
     } on ProductLookupException {
       return null;
@@ -126,7 +127,7 @@ class ArticleRepository {
     await (_db.update(_db.articles)..where((a) => a.id.equals(id))).write(
       ArticlesCompanion(
         unitPriceExVat: Value(unitPriceExVat),
-        priceUnitLabel: Value(priceUnitLabel),
+        priceUnitLabel: Value(canonicalPriceUnitSuffix(priceUnitLabel)),
         updatedAt: Value(DateTime.now()),
       ),
     );

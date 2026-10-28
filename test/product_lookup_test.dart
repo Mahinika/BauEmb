@@ -20,7 +20,7 @@ void main() {
     expect(result.name, contains('Hyllsystem'));
     expect(result.productUrl, contains('rajapack.se'));
     expect(result.unitPriceExVat, 3765.0);
-    expect(result.priceUnitLabel, 'per styck');
+    expect(result.priceUnitLabel, '/ st');
   });
 
   test('parsePacsonSearchHtml finds matching variant', () {

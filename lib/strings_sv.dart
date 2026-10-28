@@ -65,7 +65,7 @@ abstract final class StringsSv {
   static const price = 'Pris';
   static const unitPriceExVat = 'Pris exkl. moms';
   static const priceUnitLabel = 'Prisenhet';
-  static const priceUnitLabelHint = 't.ex. per styck eller / kg';
+  static const priceUnitLabelHint = 't.ex. / st eller / kg';
   static String priceFetched(String formatted) => 'Pris: $formatted';
   static const priceNotFound = 'Kunde inte hitta pris för artikeln';
   static const fetchPrice = 'Hämta pris';

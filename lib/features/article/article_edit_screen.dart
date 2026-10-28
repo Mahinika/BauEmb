@@ -242,7 +242,9 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
         piecesPerPallet: Value(ppp),
         unitPriceExVat: Value(unitPrice),
         priceUnitLabel: Value(
-          priceUnitLabel.isEmpty ? null : priceUnitLabel,
+          canonicalPriceUnitSuffix(
+            priceUnitLabel.isEmpty ? null : priceUnitLabel,
+          ),
         ),
         targetQuantity: target,
         sortOrder: Value(sort),

@@ -26,17 +26,43 @@ String _groupThousands(int n) {
   return buf.toString();
 }
 
+/// Enhetlig prisenhet i listor, t.ex. `/ st` eller `/ kg`.
+String? canonicalPriceUnitSuffix(String? raw) {
+  if (raw == null || raw.trim().isEmpty) return null;
+  var t = raw.trim().toLowerCase();
+  t = t.replaceAll(',', '.');
+  if (t.startsWith('/')) {
+    final unit = t.substring(1).trim();
+    return switch (unit) {
+      'st' || 'styck' || 'st.' => '/ st',
+      'kg' => '/ kg',
+      'pall' => '/ pall',
+      _ => '/ $unit',
+    };
+  }
+  if (RegExp(r'(^|\s)/\s*kg').hasMatch(t) || t.contains('kr / kg')) {
+    return '/ kg';
+  }
+  if (t.contains('pall')) return '/ pall';
+  if (t.contains('styck') || RegExp(r'\bst\b').hasMatch(t)) {
+    return '/ st';
+  }
+  if (t.startsWith('per ')) {
+    return canonicalPriceUnitSuffix('/ ${t.substring(4).trim()}');
+  }
+  return '/ ${raw.trim()}';
+}
+
 String formatPriceExVatLabel({
   required double? unitPriceExVat,
   String? priceUnitLabel,
 }) {
   if (unitPriceExVat == null) return '–';
   final base = formatSekExVat(unitPriceExVat);
-  final unit = priceUnitLabel?.trim();
-  if (unit == null || unit.isEmpty) {
+  final suffix = canonicalPriceUnitSuffix(priceUnitLabel);
+  if (suffix == null) {
     return '$base exkl. moms';
   }
-  final suffix = unit.startsWith('/') ? unit : unit;
   return '$base exkl. moms $suffix';
 }
 
@@ -47,16 +73,14 @@ String formatPriceColumn({
 }) {
   if (unitPriceExVat == null) return '–';
   final base = formatSekExVat(unitPriceExVat);
-  final unit = priceUnitLabel?.trim();
-  if (unit == null || unit.isEmpty) return base;
-  return '$base $unit';
+  final suffix = canonicalPriceUnitSuffix(priceUnitLabel);
+  if (suffix == null) return base;
+  return '$base $suffix';
 }
 
 /// Om priset är per kg (eller liknande viktvolym) går det inte att summera order.
 bool isNonSummablePriceUnit(String? priceUnitLabel) {
-  if (priceUnitLabel == null) return false;
-  final lower = priceUnitLabel.toLowerCase();
-  return lower.contains('/ kg') || lower.contains('/kg');
+  return canonicalPriceUnitSuffix(priceUnitLabel) == '/ kg';
 }
 
 /// Radsumma exkl. moms när enheten är entydig; annars null.
@@ -70,14 +94,13 @@ double? orderLineTotalExVat({
   if (unitPriceExVat == null || unitPriceExVat < 0) return null;
   if (isNonSummablePriceUnit(priceUnitLabel)) return null;
 
-  final label = priceUnitLabel?.toLowerCase() ?? '';
-  final pricePerPiece = label.contains('styck') || label.contains('st');
+  final suffix = canonicalPriceUnitSuffix(priceUnitLabel);
 
-  if (orderUnit == InventoryUnit.piece && (pricePerPiece || label.isEmpty)) {
+  if (orderUnit == InventoryUnit.piece && (suffix == null || suffix == '/ st')) {
     return unitPriceExVat * quantityToOrder;
   }
 
-  if (pricePerPiece) {
+  if (suffix == '/ st') {
     final pieces = quantityToPieces(
       quantity: quantityToOrder,
       unit: orderUnit,
@@ -88,11 +111,11 @@ double? orderLineTotalExVat({
   }
 
   if (orderUnit == InventoryUnit.pallet) {
-    if (label.contains('pall')) {
+    if (suffix == '/ pall') {
       return unitPriceExVat * quantityToOrder;
     }
     final ppp = piecesPerPallet;
-    if (ppp != null && ppp > 0) {
+    if (suffix == '/ st' && ppp != null && ppp > 0) {
       return unitPriceExVat * quantityToOrder * ppp;
     }
   }

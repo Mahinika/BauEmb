@@ -1,6 +1,8 @@
 import 'package:html/dom.dart';
 import 'package:html/parser.dart' show parse;
 
+import '../../domain/article_price.dart';
+
 bool htmlLooksLikeBotBlock(String html) {
   final lower = html.toLowerCase();
   return lower.contains('radware bot manager') ||
@@ -63,11 +65,9 @@ double? parseDecimalPrice(String? raw) {
   return value;
 }
 
-/// Rajapack `PackagingLineLegacy`, t.ex. `per styck`.
+/// Rajapack `PackagingLineLegacy`, t.ex. `per styck` → `/ st`.
 String? rajapackPriceUnitLabel(String? packagingLineLegacy) {
-  final text = packagingLineLegacy?.trim();
-  if (text == null || text.isEmpty) return null;
-  return text;
+  return canonicalPriceUnitSuffix(packagingLineLegacy);
 }
 
 /// Pacson `data-article-price` och ev. enhet från rabatt-/enhetsrad.
@@ -84,7 +84,7 @@ String? rajapackPriceUnitLabel(String? packagingLineLegacy) {
       caseSensitive: false,
     ).firstMatch(line);
     if (m != null) {
-      unitLabel = '/ ${m.group(1)!}';
+      unitLabel = canonicalPriceUnitSuffix('/ ${m.group(1)!}');
     }
   }
   return (price: price, unitLabel: unitLabel);

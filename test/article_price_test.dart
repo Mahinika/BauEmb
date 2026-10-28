@@ -8,6 +8,17 @@ void main() {
     expect(formatSekExVat(40.59), '40,59 kr');
   });
 
+  test('formatPriceColumn normalizes unit suffix', () {
+    expect(
+      formatPriceColumn(unitPriceExVat: 22, priceUnitLabel: 'per styck'),
+      '22 kr / st',
+    );
+    expect(
+      formatPriceColumn(unitPriceExVat: 8.59, priceUnitLabel: '/ st'),
+      '8,59 kr / st',
+    );
+  });
+
   test('orderLineTotalExVat for piece-priced lines', () {
     final total = orderLineTotalExVat(
       unitPriceExVat: 10,
