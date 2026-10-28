@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/foundation.dart';
 
 import '../../strings_sv.dart';
@@ -256,8 +257,18 @@ class CloudSync {
         deletedAt: deletedAt[id],
       )) {
         case MergeChoice.takeRemote:
+          var merged = remote[id]!;
+          final localRow = local[id];
+          if (localRow != null &&
+              localRow.unitPriceExVat != null &&
+              merged.unitPriceExVat == null) {
+            merged = merged.copyWith(
+              unitPriceExVat: Value(localRow.unitPriceExVat),
+              priceUnitLabel: Value(localRow.priceUnitLabel),
+            );
+          }
           await db.into(db.articles).insertOnConflictUpdate(
-                remote[id]!.toCompanion(false),
+                merged.toCompanion(false),
               );
         case MergeChoice.pushLocal:
           final row = local[id];

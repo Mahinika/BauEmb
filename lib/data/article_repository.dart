@@ -133,7 +133,12 @@ class ArticleRepository {
     final sync = cloud;
     if (sync == null) return;
     final saved = await getById(id);
-    if (saved != null) await sync.pushArticle(saved);
+    if (saved == null) return;
+    await sync.pushArticle(saved);
+    final verify = await getById(id);
+    if (verify?.unitPriceExVat == null) {
+      throw StateError('Pris sparades inte lokalt');
+    }
   }
 
   Future<void> applyPiecesPerPallet(

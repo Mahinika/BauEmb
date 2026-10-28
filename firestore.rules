@@ -12,6 +12,8 @@ service cloud.firestore {
     //   productUrl: string http(s) <= 1000, or null (required key)
     //   unit: string, piece|pallet (required)
     //   piecesPerPallet: int 1..1000000, or null (required key)
+    //   unitPriceExVat: number >= 0, or null (required key)
+    //   priceUnitLabel: string <= 120, or null (required key)
     //   targetQuantity: number 0..10000000 (required)
     //   sortOrder: int -1000000..1000000 (required)
     //   notes: string <= 4000, or null (required key)
@@ -79,12 +81,14 @@ service cloud.firestore {
     function isValidArticle(data) {
       return data.keys().hasOnly([
           'supplier', 'sku', 'name', 'productUrl', 'unit',
-          'piecesPerPallet', 'targetQuantity', 'sortOrder', 'notes',
+          'piecesPerPallet', 'unitPriceExVat', 'priceUnitLabel',
+          'targetQuantity', 'sortOrder', 'notes',
           'manualOrder', 'updatedAt'
         ])
         && data.keys().hasAll([
           'supplier', 'sku', 'name', 'productUrl', 'unit',
-          'piecesPerPallet', 'targetQuantity', 'sortOrder', 'notes',
+          'piecesPerPallet', 'unitPriceExVat', 'priceUnitLabel',
+          'targetQuantity', 'sortOrder', 'notes',
           'manualOrder', 'updatedAt'
         ])
         && data.supplier in ['rajapack', 'pacson']
@@ -100,6 +104,11 @@ service cloud.firestore {
             || (data.piecesPerPallet is int
                 && data.piecesPerPallet > 0
                 && data.piecesPerPallet <= 1000000))
+        && (data.unitPriceExVat == null
+            || (data.unitPriceExVat is number
+                && data.unitPriceExVat >= 0
+                && data.unitPriceExVat <= 100000000))
+        && isOptionalText(data.priceUnitLabel, 120)
         && data.targetQuantity is number
         && data.targetQuantity >= 0
         && data.targetQuantity <= 10000000
