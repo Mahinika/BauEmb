@@ -275,8 +275,11 @@ service cloud.firestore {
     }
 
     match /teams/{teamId} {
-      allow read: if isMember(teamId)
-        || (isAuthenticated() && resource.data.ownerUid == request.auth.uid);
+      // Owner read must not call isMember. Otherwise get() while creating
+      // the first member/join code fails because membership does not exist yet.
+      allow read: if isAuthenticated()
+        && resource.data.ownerUid == request.auth.uid;
+      allow read: if isMember(teamId);
       allow create: if isAuthenticated()
         && isSafeId(teamId)
         && isValidTeam(request.resource.data)
@@ -287,6 +290,7 @@ service cloud.firestore {
       allow delete: if false;
 
       match /members/{memberId} {
+        allow read: if isAuthenticated() && request.auth.uid == memberId;
         allow read: if isMember(teamId);
         allow create: if isAuthenticated()
           && isSafeId(memberId)
