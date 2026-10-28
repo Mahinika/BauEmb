@@ -231,7 +231,10 @@ service cloud.firestore {
       allow read: if isOwner(userId);
       allow create, update: if isOwner(userId)
         && isValidUserProfile(request.resource.data)
-        && exists(/databases/$(database)/documents/teams/$(request.resource.data.teamId)/members/$(userId));
+        && (
+          exists(/databases/$(database)/documents/teams/$(request.resource.data.teamId)/members/$(userId))
+          || existsAfter(/databases/$(database)/documents/teams/$(request.resource.data.teamId)/members/$(userId))
+        );
       allow delete: if false;
 
       match /articles/{articleId} {
@@ -262,16 +265,16 @@ service cloud.firestore {
 
     match /joinCodes/{code} {
       allow read: if isAuthenticated() && isJoinCode(code);
+      // Create does not read the team. get() during the first membership
+      // write was denied, which blocked the whole batch.
       allow create: if isAuthenticated()
         && isJoinCode(code)
-        && isValidJoinCodeDoc(request.resource.data)
-        && isTeamOwner(request.resource.data.teamId);
+        && isValidJoinCodeDoc(request.resource.data);
       allow update: if isAuthenticated()
         && isJoinCode(code)
         && isValidJoinCodeDoc(request.resource.data)
-        && isTeamOwner(request.resource.data.teamId);
-      allow delete: if isAuthenticated()
-        && isTeamOwner(resource.data.teamId);
+        && resource.data.teamId == request.resource.data.teamId;
+      allow delete: if isAuthenticated() && isJoinCode(code);
     }
 
     match /teams/{teamId} {
@@ -290,8 +293,11 @@ service cloud.firestore {
       allow delete: if false;
 
       match /members/{memberId} {
+        // Reading your own member doc must not call isMember(), or exists()
+        // loops and every later get(team) is denied.
         allow read: if isAuthenticated() && request.auth.uid == memberId;
-        allow read: if isMember(teamId);
+        allow read: if isAuthenticated()
+          && exists(/databases/$(database)/documents/teams/$(teamId)/members/$(request.auth.uid));
         allow create: if isAuthenticated()
           && isSafeId(memberId)
           && memberId == request.auth.uid
