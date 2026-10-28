@@ -52,7 +52,7 @@ dart run build_runner build
 
 ## Ladda ner APK (Android)
 
-Senaste release: **[Packinventering 1.0.2 (APK)](https://github.com/Mahinika/BauEmb/releases/download/v1.0.2/packinventering-1.0.2.apk)**  
+Senaste release: **[Packinventering 1.0.3 (APK)](https://github.com/Mahinika/BauEmb/releases/download/v1.0.3/packinventering-1.0.3.apk)**  
 Alla versioner: [GitHub Releases](https://github.com/Mahinika/BauEmb/releases)
 
 Kopiera till telefonen och installera (tillåt installation från okända källor om det behövs).
