@@ -99,6 +99,12 @@ class TeamRepository {
         .join();
   }
 
+  Future<bool> isMember(String teamId, String uid) async {
+    final snap =
+        await _teamDoc(teamId).collection('members').doc(uid).get();
+    return snap.exists;
+  }
+
   Future<String> createTeam({
     required String uid,
     required String displayName,
@@ -107,13 +113,13 @@ class TeamRepository {
     final teamId = _uuid.v4();
     final joinCode = _randomJoinCode();
     final now = FieldValue.serverTimestamp();
-    final batch = _firestore.batch();
-    batch.set(_teamDoc(teamId), {
+    await _teamDoc(teamId).set({
       'name': teamName.trim().isEmpty ? 'Packlager' : teamName.trim(),
       'ownerUid': uid,
       'joinCode': joinCode,
       'updatedAt': now,
     });
+    final batch = _firestore.batch();
     batch.set(_firestore.collection('joinCodes').doc(joinCode), {
       'teamId': teamId,
     });

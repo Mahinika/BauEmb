@@ -275,7 +275,8 @@ service cloud.firestore {
     }
 
     match /teams/{teamId} {
-      allow read: if isMember(teamId);
+      allow read: if isMember(teamId)
+        || (isAuthenticated() && resource.data.ownerUid == request.auth.uid);
       allow create: if isAuthenticated()
         && isSafeId(teamId)
         && isValidTeam(request.resource.data)
@@ -293,7 +294,10 @@ service cloud.firestore {
           && isValidMember(request.resource.data)
           && (
             teamDoc(teamId).data.ownerUid == request.auth.uid
-            || request.resource.data.joinCode == teamDoc(teamId).data.joinCode
+            || (
+              'joinCode' in request.resource.data
+              && request.resource.data.joinCode == teamDoc(teamId).data.joinCode
+            )
           );
         allow update: if false;
         allow delete: if isTeamOwner(teamId) && memberId != request.auth.uid;

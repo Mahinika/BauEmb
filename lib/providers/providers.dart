@@ -66,7 +66,10 @@ final teamBootstrapProvider = FutureProvider<String?>((ref) async {
   if (user == null) return null;
   final repo = ref.watch(teamRepositoryProvider);
   var teamId = await repo.readTeamId(user.uid);
-  if (teamId != null) return teamId;
+  if (teamId != null) {
+    if (await repo.isMember(teamId, user.uid)) return teamId;
+    teamId = null;
+  }
   teamId = await repo.migrateLegacyPersonalData(
     uid: user.uid,
     displayName: user.email?.split('@').first ?? 'Användare',
