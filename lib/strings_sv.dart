@@ -43,6 +43,7 @@ abstract final class StringsSv {
   static const save = 'Spara';
   static const delete = 'Ta bort';
   static const cancel = 'Avbryt';
+  static const ok = 'OK';
   static const finishInventory = 'Avsluta inventering';
   static const startInventory = 'Starta inventering';
   static const summary = 'Sammanfattning';
@@ -221,6 +222,17 @@ abstract final class StringsSv {
   static const finishInventoryUncountedBody =
       'Det finns artiklar utan räknat värde. Avsluta inventeringen ändå?';
   static const finishAnyway = 'Avsluta ändå';
+  static const cancelInventory = 'Avbryt inventering';
+  static const cancelInventoryConfirmTitle = 'Avbryt inventering?';
+  static const cancelInventoryConfirmBody =
+      'Pågående räkningar sparas inte. Du kan starta en ny inventering senare.';
+  static const finishInventoryEmptyTitle = 'Inga räkningar';
+  static const finishInventoryEmptyBody =
+      'Du måste räkna minst en artikel, eller avbryta inventeringen utan att spara.';
+  static const searchArticlesLabel = 'Sök artiklar';
+  static const increaseCount = 'Öka antal';
+  static const decreaseCount = 'Minska antal';
+  static const editArticleAction = 'Redigera artikel';
   static const reorderArticles = 'Ändra hyllordning';
   static const reorderDone = 'Ordning sparad';
   static const sameAsLastCount = 'Samma som förra';
@@ -232,6 +244,8 @@ abstract final class StringsSv {
   static const shareOrderPerSupplier = 'Dela per leverantör';
   static String weeksOfCoverLabel(int weeks) => 'Räcker ca $weeks v';
   static const suggestTargetFromUsage = 'Föreslå mål (8 v)';
+  static const suggestTargetNeedsHistory =
+      'Behöver minst två inventeringar med minskande saldo.';
   static const articleHistory = 'Historik';
   static String consumptionPerWeekLabel(double value) =>
       'Förbrukning ca ${value.toStringAsFixed(1)} / vecka';

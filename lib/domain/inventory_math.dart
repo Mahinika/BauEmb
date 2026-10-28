@@ -40,6 +40,23 @@ String? secondaryPiecesLabel({
   return '${_formatNum(pieces)} st';
 }
 
+String formatOrderQuantityLabel({
+  required double quantity,
+  required InventoryUnit unit,
+  required int? piecesPerPallet,
+}) {
+  final base = formatQuantity(quantity, unit);
+  if (unit == InventoryUnit.piece &&
+      piecesPerPallet != null &&
+      piecesPerPallet > 0 &&
+      quantity >= piecesPerPallet * 0.5) {
+    final pallets = quantity / piecesPerPallet;
+    final pallStr = _formatNum(pallets).replaceAll('.', ',');
+    return '$base · ca $pallStr pall';
+  }
+  return base;
+}
+
 String formatQuantity(double value, InventoryUnit unit) {
   return '${_formatNum(value)} ${unit.labelSvPlural}';
 }

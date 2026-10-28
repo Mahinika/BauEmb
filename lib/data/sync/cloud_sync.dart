@@ -107,6 +107,14 @@ class CloudSync {
         ]));
   }
 
+  Future<void> deleteSession(String sessionId) {
+    return _deleteRemote(
+      operations: [
+        (batch) => batch.delete(_sessions.doc(sessionId)),
+      ],
+    );
+  }
+
   Future<void> deleteLine({
     required String sessionId,
     required String articleId,

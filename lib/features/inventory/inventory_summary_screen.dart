@@ -121,7 +121,13 @@ class InventorySummaryScreen extends ConsumerWidget {
           child: Padding(
             padding: const EdgeInsets.all(BauhausSpacing.lg),
             child: FilledButton(
-              onPressed: () => Navigator.of(context).popUntil((r) => r.isFirst),
+              onPressed: () {
+                if (historical) {
+                  Navigator.of(context).pop();
+                } else {
+                  Navigator.of(context).popUntil((r) => r.isFirst);
+                }
+              },
               child: const Text(StringsSv.backToOverview),
             ),
           ),

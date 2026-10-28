@@ -38,12 +38,15 @@ class _ArticleSearchFieldState extends ConsumerState<ArticleSearchField> {
       }
     });
 
-    return TextField(
-      controller: _controller,
-      textInputAction: TextInputAction.search,
-      decoration: InputDecoration(
-        isDense: true,
-        hintText: StringsSv.searchArticles,
+    return Semantics(
+      label: StringsSv.searchArticlesLabel,
+      child: TextField(
+        controller: _controller,
+        textInputAction: TextInputAction.search,
+        decoration: InputDecoration(
+          isDense: true,
+          labelText: StringsSv.searchArticlesLabel,
+          hintText: StringsSv.searchArticles,
         prefixIcon: const Icon(Icons.search),
         suffixIcon: _controller.text.isEmpty
             ? null
@@ -60,6 +63,7 @@ class _ArticleSearchFieldState extends ConsumerState<ArticleSearchField> {
         ref.read(widget.query.notifier).state = value;
         setState(() {});
       },
+      ),
     );
   }
 }

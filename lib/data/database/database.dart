@@ -207,6 +207,30 @@ class AppDatabase extends _$AppDatabase {
         .getSingleOrNull();
   }
 
+  /// Senaste räknade antal per artikel (från senaste avslutade session som har rad).
+  Future<Map<String, double>> latestCountedQuantitiesByArticle() async {
+    const query = '''
+SELECT il.article_id AS article_id, il.counted_quantity AS counted_quantity
+FROM inventory_lines il
+INNER JOIN inventory_sessions s ON s.id = il.session_id
+WHERE s.completed_at IS NOT NULL
+AND s.completed_at = (
+  SELECT MAX(s2.completed_at)
+  FROM inventory_lines il2
+  INNER JOIN inventory_sessions s2 ON s2.id = il2.session_id
+  WHERE il2.article_id = il.article_id AND s2.completed_at IS NOT NULL
+)
+''';
+    final rows = await customSelect(
+      query,
+      readsFrom: {inventoryLines, inventorySessions},
+    ).get();
+    return {
+      for (final row in rows)
+        row.read<String>('article_id'): row.read<double>('counted_quantity'),
+    };
+  }
+
   Stream<List<Article>> watchArticlesOrdered() {
     return (select(articles)
           ..orderBy([

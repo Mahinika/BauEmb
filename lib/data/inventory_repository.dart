@@ -55,8 +55,8 @@ class InventoryRepository {
         .watch();
   }
 
-  Future<List<InventorySession>> completedSessions() {
-    return (_db.select(_db.inventorySessions)
+  Future<List<InventorySession>> completedSessions() async {
+    final sessions = await (_db.select(_db.inventorySessions)
           ..where((s) => s.completedAt.isNotNull())
           ..orderBy([
             (s) => OrderingTerm(
@@ -65,6 +65,16 @@ class InventoryRepository {
                 ),
           ]))
         .get();
+    final withLines = <InventorySession>[];
+    for (final session in sessions) {
+      final lineCount = await (_db.selectOnly(_db.inventoryLines)
+            ..addColumns([_db.inventoryLines.sessionId.count()])
+            ..where(_db.inventoryLines.sessionId.equals(session.id)))
+          .getSingle();
+      final n = lineCount.read(_db.inventoryLines.sessionId.count()) ?? 0;
+      if (n > 0) withLines.add(session);
+    }
+    return withLines;
   }
 
   Future<InventorySession> startSession({String? note}) async {
@@ -138,7 +148,30 @@ class InventoryRepository {
     );
   }
 
+  Future<void> cancelSession(String sessionId) async {
+    final lines = await (_db.select(_db.inventoryLines)
+          ..where((l) => l.sessionId.equals(sessionId)))
+        .get();
+    for (final line in lines) {
+      await cloud?.deleteLine(
+        sessionId: sessionId,
+        articleId: line.articleId,
+      );
+    }
+    await cloud?.deleteSession(sessionId);
+    await (_db.delete(_db.inventoryLines)
+          ..where((l) => l.sessionId.equals(sessionId)))
+        .go();
+    await (_db.delete(_db.inventorySessions)
+          ..where((s) => s.id.equals(sessionId)))
+        .go();
+  }
+
   Future<void> completeSession(String sessionId) async {
+    final counts = await linesForSession(sessionId);
+    if (counts.isEmpty) {
+      throw StateError('Cannot complete inventory without counts');
+    }
     final now = DateTime.now();
     await (_db.update(_db.inventorySessions)
           ..where((s) => s.id.equals(sessionId)))
@@ -149,7 +182,6 @@ class InventoryRepository {
         updatedAt: Value(now),
       ),
     );
-    final counts = await linesForSession(sessionId);
     final articles = await _db.select(_db.articles).get();
     final changed = <Article>[];
     for (final article in articles) {

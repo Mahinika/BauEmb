@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
@@ -48,25 +50,45 @@ class ArticleRepository {
   final CloudSync? cloud;
   final ProductLookupService? _lookup;
 
-  Stream<List<ArticleView>> watchArticlesWithLatestCounts() async* {
-    await for (final articles in _db.watchArticlesOrdered()) {
-      final session = await _db.latestCompletedSession();
-      Map<String, double> counts = {};
-      if (session != null) {
-        final lines = await (_db.select(_db.inventoryLines)
-              ..where((l) => l.sessionId.equals(session.id)))
-            .get();
-        counts = {for (final l in lines) l.articleId: l.countedQuantity};
-      }
-      yield articles
-          .map(
-            (a) => ArticleView(
-              article: a,
-              lastCountedQuantity: counts[a.id],
-            ),
-          )
-          .toList();
+  Stream<List<ArticleView>> watchArticlesWithLatestCounts() {
+    Future<List<ArticleView>> snapshot() async {
+      final articles = await (_db.select(_db.articles)
+            ..orderBy([
+              (t) => OrderingTerm(expression: t.sortOrder),
+              (t) => OrderingTerm(expression: t.name),
+            ]))
+          .get();
+      final counts = await _db.latestCountedQuantitiesByArticle();
+      return [
+        for (final a in articles)
+          ArticleView(
+            article: a,
+            lastCountedQuantity: counts[a.id],
+          ),
+      ];
     }
+
+    return Stream.multi((controller) async {
+      Future<void> emit() async {
+        if (controller.isClosed) return;
+        controller.add(await snapshot());
+      }
+
+      final subs = <StreamSubscription<dynamic>>[];
+      subs.add(_db.watchArticlesOrdered().listen((_) => emit()));
+      subs.add(
+        (_db.select(_db.inventoryLines)).watch().listen((_) => emit()),
+      );
+      subs.add(
+        (_db.select(_db.inventorySessions)).watch().listen((_) => emit()),
+      );
+      await emit();
+      controller.onCancel = () {
+        for (final sub in subs) {
+          sub.cancel();
+        }
+      };
+    });
   }
 
   Future<Article?> getById(String id) {

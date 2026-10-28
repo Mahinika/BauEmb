@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../data/article_repository.dart';
 import '../../domain/article_price.dart';
+import '../../domain/consumption.dart';
 import '../../domain/inventory_math.dart';
 import '../../domain/inventory_status.dart';
 import '../../domain/supplier.dart';
@@ -150,6 +152,7 @@ class _ArticleDetailScreenState extends ConsumerState<ArticleDetailScreen> {
             actions: [
               IconButton(
                 icon: const Icon(Icons.edit),
+                tooltip: StringsSv.editArticleAction,
                 onPressed: () async {
                   await Navigator.of(context).push(
                     MaterialPageRoute<void>(
@@ -191,6 +194,8 @@ class _ArticleDetailScreenState extends ConsumerState<ArticleDetailScreen> {
                       color: BauhausColors.ink,
                     ),
               ),
+              const SizedBox(height: BauhausSpacing.lg),
+              _ArticleUsageSection(articleId: article.id, view: view),
               const SizedBox(height: BauhausSpacing.lg),
               BauhausSection(
                 child: Column(
@@ -317,6 +322,88 @@ class _ArticleDetailScreenState extends ConsumerState<ArticleDetailScreen> {
       );
     }
   }
+}
+
+class _ArticleUsageSection extends ConsumerWidget {
+  const _ArticleUsageSection({
+    required this.articleId,
+    required this.view,
+  });
+
+  final String articleId;
+  final ArticleView view;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final future = ref.read(articleRepositoryProvider).countHistory(articleId);
+    return FutureBuilder<List<ArticleCountSnapshot>>(
+      future: future,
+      builder: (context, snapshot) {
+        final history = snapshot.data ?? const [];
+        if (history.isEmpty) {
+          return const SizedBox.shrink();
+        }
+        final samples = [
+          for (final row in history)
+            ConsumptionSample(at: row.countedAt, quantity: row.quantity),
+        ];
+        final rate = consumptionPerWeek(samples);
+        final latest = history.first.quantity;
+        final cover = weeksOfCover(
+          consumptionPerWeek: rate,
+          currentQuantity: latest,
+        );
+        return BauhausSection(
+          title: StringsSv.articleHistory,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (rate != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    BauhausSpacing.md,
+                    BauhausSpacing.sm,
+                    BauhausSpacing.md,
+                    BauhausSpacing.xs,
+                  ),
+                  child: Text(
+                    StringsSv.consumptionPerWeekLabel(rate),
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ),
+              if (cover != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    BauhausSpacing.md,
+                    0,
+                    BauhausSpacing.md,
+                    BauhausSpacing.sm,
+                  ),
+                  child: Text(
+                    StringsSv.weeksOfCoverLabel(cover),
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                  ),
+                ),
+              for (var i = 0; i < history.length && i < 6; i++)
+                BauhausInfoRow(
+                  label: _formatDateTime(history[i].countedAt),
+                  value: formatQuantity(history[i].quantity, view.unit),
+                  showDivider: i < history.length - 1 && i < 5,
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+String _formatDateTime(DateTime value) {
+  final local = value.toLocal();
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${local.year}-${two(local.month)}-${two(local.day)}';
 }
 
 class _StatusStrip extends StatelessWidget {

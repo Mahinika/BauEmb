@@ -198,6 +198,16 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   Future<void> _finish() async {
     final sessionId = _sessionId;
     if (sessionId == null) return;
+    if (_counts.isEmpty) {
+      await showBauhausConfirmDialog(
+        context: context,
+        title: StringsSv.finishInventoryEmptyTitle,
+        message: StringsSv.finishInventoryEmptyBody,
+        confirmLabel: StringsSv.ok,
+        cancelLabel: StringsSv.cancel,
+      );
+      return;
+    }
     final total = ref.read(articlesProvider).asData?.value.length ?? 0;
     if (_counts.length < total) {
       final confirmed = await showBauhausConfirmDialog(
@@ -209,7 +219,15 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
       );
       if (confirmed != true || !mounted) return;
     }
-    await ref.read(inventoryRepositoryProvider).completeSession(sessionId);
+    try {
+      await ref.read(inventoryRepositoryProvider).completeSession(sessionId);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${StringsSv.syncSaveFailed} $e')),
+      );
+      return;
+    }
     if (!mounted) return;
     ref.invalidate(activeSessionProvider);
     ref.invalidate(articlesProvider);
@@ -219,6 +237,36 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
       ),
     );
     if (!mounted) return;
+    setState(() {
+      _sessionId = null;
+      _counts.clear();
+    });
+  }
+
+  Future<void> _cancelSession() async {
+    final sessionId = _sessionId;
+    if (sessionId == null) return;
+    final confirmed = await showBauhausConfirmDialog(
+      context: context,
+      title: StringsSv.cancelInventoryConfirmTitle,
+      message: StringsSv.cancelInventoryConfirmBody,
+      confirmLabel: StringsSv.cancelInventory,
+      cancelLabel: StringsSv.cancel,
+      destructive: true,
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await ref.read(inventoryRepositoryProvider).cancelSession(sessionId);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${StringsSv.syncSaveFailed} $e')),
+      );
+      return;
+    }
+    if (!mounted) return;
+    ref.invalidate(activeSessionProvider);
+    ref.invalidate(articlesProvider);
     setState(() {
       _sessionId = null;
       _counts.clear();
@@ -453,9 +501,22 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
               BauhausSpacing.md,
               BauhausSpacing.md,
             ),
-            child: FilledButton(
-              onPressed: _finish,
-              child: const Text(StringsSv.finishInventory),
+            child: Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: _cancelSession,
+                    child: const Text(StringsSv.cancelInventory),
+                  ),
+                ),
+                const SizedBox(width: BauhausSpacing.sm),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: _finish,
+                    child: const Text(StringsSv.finishInventory),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -536,6 +597,7 @@ class _QuantityFieldState extends State<_QuantityField> {
           padding: EdgeInsets.zero,
           constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
           icon: const Icon(Icons.remove, size: 18),
+          tooltip: StringsSv.decreaseCount,
           onPressed: () => _bump(-1),
         ),
         Expanded(
@@ -583,6 +645,7 @@ class _QuantityFieldState extends State<_QuantityField> {
           padding: EdgeInsets.zero,
           constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
           icon: const Icon(Icons.add, size: 18),
+          tooltip: StringsSv.increaseCount,
           onPressed: () => _bump(1),
         ),
       ],

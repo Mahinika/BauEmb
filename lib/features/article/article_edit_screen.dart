@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../data/database/database.dart';
 import '../../domain/article_price.dart';
+import '../../domain/consumption.dart';
 import '../../domain/inventory_unit.dart';
 import '../../domain/product_lookup_result.dart';
 import '../../domain/supplier.dart';
@@ -214,6 +215,35 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
         _unit = result.unitHint!;
       }
     });
+  }
+
+  Future<void> _suggestTargetFromUsage() async {
+    final id = widget.articleId;
+    if (id == null) return;
+    final history =
+        await ref.read(articleRepositoryProvider).countHistory(id);
+    if (!mounted) return;
+    if (history.length < 2) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text(StringsSv.suggestTargetNeedsHistory)),
+      );
+      return;
+    }
+    final samples = [
+      for (final row in history)
+        ConsumptionSample(at: row.countedAt, quantity: row.quantity),
+    ];
+    final rate = consumptionPerWeek(samples);
+    if (rate == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text(StringsSv.suggestTargetNeedsHistory)),
+      );
+      return;
+    }
+    final latest = history.first.quantity;
+    const coverWeeks = 8;
+    final suggested = latest + rate * coverWeeks;
+    setState(() => _target.text = _formatNum(suggested.ceilToDouble()));
   }
 
   Future<void> _save() async {
@@ -490,6 +520,22 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
                       },
                     ),
                   ),
+                  if (widget.articleId != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        BauhausSpacing.md,
+                        0,
+                        BauhausSpacing.md,
+                        BauhausSpacing.sm,
+                      ),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: OutlinedButton(
+                          onPressed: _suggestTargetFromUsage,
+                          child: const Text(StringsSv.suggestTargetFromUsage),
+                        ),
+                      ),
+                    ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(
                       BauhausSpacing.md,

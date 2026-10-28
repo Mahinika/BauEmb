@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../providers/providers.dart';
 import '../../domain/article_price.dart';
 import '../../domain/inventory_math.dart';
+import '../../providers/providers.dart';
 import '../../strings_sv.dart';
 import '../sheet/sheet_table.dart';
 
@@ -24,18 +24,56 @@ class OrderLinesSheet extends ConsumerWidget {
 
     return SheetTable(
       rowCount: lines.length,
+      rowHeight: readOnly ? 56 : 72,
       frozenLabel: StringsSv.name,
       frozenWidth: 168,
       columns: const [
-        SheetColumn(label: StringsSv.sku, width: 112),
-        SheetColumn(label: StringsSv.supplier, width: 96),
-        SheetColumn(label: StringsSv.quantity, width: 88, align: TextAlign.right),
-        SheetColumn(label: StringsSv.price, width: 100, align: TextAlign.right),
-        SheetColumn(label: StringsSv.lineTotal, width: 100, align: TextAlign.right),
-        SheetColumn(label: StringsSv.copyColumn, width: 120),
+        SheetColumn(label: StringsSv.sku, width: 96),
+        SheetColumn(label: StringsSv.quantity, width: 132, align: TextAlign.right),
+        SheetColumn(label: StringsSv.lineTotal, width: 96, align: TextAlign.right),
       ],
-      frozenCell: (context, row) =>
-          SheetText(lines[row].article.article.name),
+      frozenCell: (context, row) {
+        final line = lines[row];
+        final article = line.article.article;
+        if (readOnly) {
+          return SheetText(article.name);
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            SheetText(article.name, maxLines: 1),
+            TextButton(
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              onPressed: () async {
+                final uid =
+                    ref.read(authUserProvider).asData?.value?.uid ?? '';
+                await ref.read(articleRepositoryProvider).markOrdered(
+                      article.id,
+                      orderedBy: uid,
+                    );
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      StringsSv.orderedByLabel(
+                        memberNames[uid] ?? uid,
+                        _shortDate(DateTime.now()),
+                      ),
+                    ),
+                  ),
+                );
+              },
+              child: const Text(StringsSv.markOrdered),
+            ),
+          ],
+        );
+      },
       cellBuilder: (context, row, column) {
         final line = lines[row];
         final article = line.article.article;
@@ -49,55 +87,38 @@ class OrderLinesSheet extends ConsumerWidget {
           piecesPerPallet: article.piecesPerPallet,
         );
         return switch (column) {
-          0 => SheetText(article.sku),
-          1 => SheetText(line.article.supplier.labelSv),
-          2 => SheetText(
-              formatQuantity(qty, unit),
-              align: TextAlign.right,
-              tabular: true,
-            ),
-          3 => SheetText(
-              formatPriceColumn(
-                unitPriceExVat: article.unitPriceExVat,
-                priceUnitLabel: article.priceUnitLabel,
+          0 => SheetText(article.sku, muted: true),
+          1 => SheetText(
+              formatOrderQuantityLabel(
+                quantity: qty,
+                unit: unit,
+                piecesPerPallet: article.piecesPerPallet,
               ),
               align: TextAlign.right,
               tabular: true,
-              maxLines: 2,
+              maxLines: 3,
             ),
-          4 => SheetText(
-              lineTotal == null ? '–' : formatSekExVat(lineTotal),
-              align: TextAlign.right,
-              tabular: true,
-            ),
-          _ => readOnly
-              ? const SizedBox.shrink()
-              : TextButton(
-                  style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    padding: EdgeInsets.zero,
-                  ),
-                  onPressed: () async {
-                    final uid =
-                        ref.read(authUserProvider).asData?.value?.uid ?? '';
-                    await ref.read(articleRepositoryProvider).markOrdered(
-                          article.id,
-                          orderedBy: uid,
-                        );
-                    if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          StringsSv.orderedByLabel(
-                            memberNames[uid] ?? uid,
-                            _shortDate(DateTime.now()),
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                  child: const Text(StringsSv.markOrdered),
+          _ => Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                SheetText(
+                  lineTotal == null ? '–' : formatSekExVat(lineTotal),
+                  align: TextAlign.right,
+                  tabular: true,
                 ),
+                SheetText(
+                  formatPriceColumn(
+                    unitPriceExVat: article.unitPriceExVat,
+                    priceUnitLabel: article.priceUnitLabel,
+                  ),
+                  align: TextAlign.right,
+                  tabular: true,
+                  muted: true,
+                  maxLines: 2,
+                ),
+              ],
+            ),
         };
       },
     );

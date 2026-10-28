@@ -25,4 +25,15 @@ void main() {
     expect(formatDelta(3, InventoryUnit.piece), '+3 styck');
     expect(formatDelta(-1, InventoryUnit.pallet), '-1 pall');
   });
+
+  test('formatOrderQuantityLabel adds pallet hint for large piece orders', () {
+    expect(
+      formatOrderQuantityLabel(
+        quantity: 5778,
+        unit: InventoryUnit.piece,
+        piecesPerPallet: 3840,
+      ),
+      '5778 styck · ca 1,5 pall',
+    );
+  });
 }
