@@ -62,6 +62,26 @@ abstract final class StringsSv {
   static const piecesPerPalletNotFound =
       'Kunde inte hitta styck per pall för artikeln';
   static const fetchPiecesPerPallet = 'Hämta styck/pall';
+  static const price = 'Pris';
+  static const unitPriceExVat = 'Pris exkl. moms';
+  static const priceUnitLabel = 'Prisenhet';
+  static const priceUnitLabelHint = 't.ex. per styck eller / kg';
+  static String priceFetched(String formatted) => 'Pris: $formatted';
+  static const priceNotFound = 'Kunde inte hitta pris för artikeln';
+  static const fetchPrice = 'Hämta pris';
+  static const refreshPricesTitle = 'Hämta priser';
+  static const refreshPricesIntro =
+      'Hämtar listpris exkl. moms från Rajapack och Pacson för artiklar som saknar pris.';
+  static const refreshPricesAll = 'Hämta alla';
+  static const refreshPricesCancel = 'Avbryt';
+  static String refreshPricesProgress(int done, int total) => '$done av $total';
+  static String refreshPricesSummary(int updated, int unchanged, int failed) =>
+      'Uppdaterade: $updated · Oförändrade: $unchanged · Misslyckades: $failed';
+  static const refreshPricesNone = 'Alla artiklar har redan pris';
+  static const orderTotalExVat = 'Summa exkl. moms';
+  static const lineTotal = 'Radsumma';
+  static String orderPriceSkipped(int count) =>
+      '$count rader utan summerbart pris';
   static const refreshPiecesPerPalletTitle = 'Uppdatera styck/pall';
   static const refreshPiecesPerPalletIntro =
       'Hämtar styck per pall från Rajapack och Pacson för artiklar som saknar värde.';

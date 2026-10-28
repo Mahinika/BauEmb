@@ -77,6 +77,28 @@ class $ArticlesTable extends Articles with TableInfo<$ArticlesTable, Article> {
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _unitPriceExVatMeta = const VerificationMeta(
+    'unitPriceExVat',
+  );
+  @override
+  late final GeneratedColumn<double> unitPriceExVat = GeneratedColumn<double>(
+    'unit_price_ex_vat',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _priceUnitLabelMeta = const VerificationMeta(
+    'priceUnitLabel',
+  );
+  @override
+  late final GeneratedColumn<String> priceUnitLabel = GeneratedColumn<String>(
+    'price_unit_label',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _targetQuantityMeta = const VerificationMeta(
     'targetQuantity',
   );
@@ -145,6 +167,8 @@ class $ArticlesTable extends Articles with TableInfo<$ArticlesTable, Article> {
     productUrl,
     unit,
     piecesPerPallet,
+    unitPriceExVat,
+    priceUnitLabel,
     targetQuantity,
     sortOrder,
     notes,
@@ -212,6 +236,24 @@ class $ArticlesTable extends Articles with TableInfo<$ArticlesTable, Article> {
         piecesPerPallet.isAcceptableOrUnknown(
           data['pieces_per_pallet']!,
           _piecesPerPalletMeta,
+        ),
+      );
+    }
+    if (data.containsKey('unit_price_ex_vat')) {
+      context.handle(
+        _unitPriceExVatMeta,
+        unitPriceExVat.isAcceptableOrUnknown(
+          data['unit_price_ex_vat']!,
+          _unitPriceExVatMeta,
+        ),
+      );
+    }
+    if (data.containsKey('price_unit_label')) {
+      context.handle(
+        _priceUnitLabelMeta,
+        priceUnitLabel.isAcceptableOrUnknown(
+          data['price_unit_label']!,
+          _priceUnitLabelMeta,
         ),
       );
     }
@@ -290,6 +332,14 @@ class $ArticlesTable extends Articles with TableInfo<$ArticlesTable, Article> {
         DriftSqlType.int,
         data['${effectivePrefix}pieces_per_pallet'],
       ),
+      unitPriceExVat: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}unit_price_ex_vat'],
+      ),
+      priceUnitLabel: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}price_unit_label'],
+      ),
       targetQuantity: attachedDatabase.typeMapping.read(
         DriftSqlType.double,
         data['${effectivePrefix}target_quantity'],
@@ -327,6 +377,8 @@ class Article extends DataClass implements Insertable<Article> {
   final String? productUrl;
   final String unit;
   final int? piecesPerPallet;
+  final double? unitPriceExVat;
+  final String? priceUnitLabel;
   final double targetQuantity;
   final int sortOrder;
   final String? notes;
@@ -340,6 +392,8 @@ class Article extends DataClass implements Insertable<Article> {
     this.productUrl,
     required this.unit,
     this.piecesPerPallet,
+    this.unitPriceExVat,
+    this.priceUnitLabel,
     required this.targetQuantity,
     required this.sortOrder,
     this.notes,
@@ -359,6 +413,12 @@ class Article extends DataClass implements Insertable<Article> {
     map['unit'] = Variable<String>(unit);
     if (!nullToAbsent || piecesPerPallet != null) {
       map['pieces_per_pallet'] = Variable<int>(piecesPerPallet);
+    }
+    if (!nullToAbsent || unitPriceExVat != null) {
+      map['unit_price_ex_vat'] = Variable<double>(unitPriceExVat);
+    }
+    if (!nullToAbsent || priceUnitLabel != null) {
+      map['price_unit_label'] = Variable<String>(priceUnitLabel);
     }
     map['target_quantity'] = Variable<double>(targetQuantity);
     map['sort_order'] = Variable<int>(sortOrder);
@@ -383,6 +443,12 @@ class Article extends DataClass implements Insertable<Article> {
       piecesPerPallet: piecesPerPallet == null && nullToAbsent
           ? const Value.absent()
           : Value(piecesPerPallet),
+      unitPriceExVat: unitPriceExVat == null && nullToAbsent
+          ? const Value.absent()
+          : Value(unitPriceExVat),
+      priceUnitLabel: priceUnitLabel == null && nullToAbsent
+          ? const Value.absent()
+          : Value(priceUnitLabel),
       targetQuantity: Value(targetQuantity),
       sortOrder: Value(sortOrder),
       notes: notes == null && nullToAbsent
@@ -406,6 +472,8 @@ class Article extends DataClass implements Insertable<Article> {
       productUrl: serializer.fromJson<String?>(json['productUrl']),
       unit: serializer.fromJson<String>(json['unit']),
       piecesPerPallet: serializer.fromJson<int?>(json['piecesPerPallet']),
+      unitPriceExVat: serializer.fromJson<double?>(json['unitPriceExVat']),
+      priceUnitLabel: serializer.fromJson<String?>(json['priceUnitLabel']),
       targetQuantity: serializer.fromJson<double>(json['targetQuantity']),
       sortOrder: serializer.fromJson<int>(json['sortOrder']),
       notes: serializer.fromJson<String?>(json['notes']),
@@ -424,6 +492,8 @@ class Article extends DataClass implements Insertable<Article> {
       'productUrl': serializer.toJson<String?>(productUrl),
       'unit': serializer.toJson<String>(unit),
       'piecesPerPallet': serializer.toJson<int?>(piecesPerPallet),
+      'unitPriceExVat': serializer.toJson<double?>(unitPriceExVat),
+      'priceUnitLabel': serializer.toJson<String?>(priceUnitLabel),
       'targetQuantity': serializer.toJson<double>(targetQuantity),
       'sortOrder': serializer.toJson<int>(sortOrder),
       'notes': serializer.toJson<String?>(notes),
@@ -440,6 +510,8 @@ class Article extends DataClass implements Insertable<Article> {
     Value<String?> productUrl = const Value.absent(),
     String? unit,
     Value<int?> piecesPerPallet = const Value.absent(),
+    Value<double?> unitPriceExVat = const Value.absent(),
+    Value<String?> priceUnitLabel = const Value.absent(),
     double? targetQuantity,
     int? sortOrder,
     Value<String?> notes = const Value.absent(),
@@ -455,6 +527,12 @@ class Article extends DataClass implements Insertable<Article> {
     piecesPerPallet: piecesPerPallet.present
         ? piecesPerPallet.value
         : this.piecesPerPallet,
+    unitPriceExVat: unitPriceExVat.present
+        ? unitPriceExVat.value
+        : this.unitPriceExVat,
+    priceUnitLabel: priceUnitLabel.present
+        ? priceUnitLabel.value
+        : this.priceUnitLabel,
     targetQuantity: targetQuantity ?? this.targetQuantity,
     sortOrder: sortOrder ?? this.sortOrder,
     notes: notes.present ? notes.value : this.notes,
@@ -474,6 +552,12 @@ class Article extends DataClass implements Insertable<Article> {
       piecesPerPallet: data.piecesPerPallet.present
           ? data.piecesPerPallet.value
           : this.piecesPerPallet,
+      unitPriceExVat: data.unitPriceExVat.present
+          ? data.unitPriceExVat.value
+          : this.unitPriceExVat,
+      priceUnitLabel: data.priceUnitLabel.present
+          ? data.priceUnitLabel.value
+          : this.priceUnitLabel,
       targetQuantity: data.targetQuantity.present
           ? data.targetQuantity.value
           : this.targetQuantity,
@@ -496,6 +580,8 @@ class Article extends DataClass implements Insertable<Article> {
           ..write('productUrl: $productUrl, ')
           ..write('unit: $unit, ')
           ..write('piecesPerPallet: $piecesPerPallet, ')
+          ..write('unitPriceExVat: $unitPriceExVat, ')
+          ..write('priceUnitLabel: $priceUnitLabel, ')
           ..write('targetQuantity: $targetQuantity, ')
           ..write('sortOrder: $sortOrder, ')
           ..write('notes: $notes, ')
@@ -514,6 +600,8 @@ class Article extends DataClass implements Insertable<Article> {
     productUrl,
     unit,
     piecesPerPallet,
+    unitPriceExVat,
+    priceUnitLabel,
     targetQuantity,
     sortOrder,
     notes,
@@ -531,6 +619,8 @@ class Article extends DataClass implements Insertable<Article> {
           other.productUrl == this.productUrl &&
           other.unit == this.unit &&
           other.piecesPerPallet == this.piecesPerPallet &&
+          other.unitPriceExVat == this.unitPriceExVat &&
+          other.priceUnitLabel == this.priceUnitLabel &&
           other.targetQuantity == this.targetQuantity &&
           other.sortOrder == this.sortOrder &&
           other.notes == this.notes &&
@@ -546,6 +636,8 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
   final Value<String?> productUrl;
   final Value<String> unit;
   final Value<int?> piecesPerPallet;
+  final Value<double?> unitPriceExVat;
+  final Value<String?> priceUnitLabel;
   final Value<double> targetQuantity;
   final Value<int> sortOrder;
   final Value<String?> notes;
@@ -560,6 +652,8 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
     this.productUrl = const Value.absent(),
     this.unit = const Value.absent(),
     this.piecesPerPallet = const Value.absent(),
+    this.unitPriceExVat = const Value.absent(),
+    this.priceUnitLabel = const Value.absent(),
     this.targetQuantity = const Value.absent(),
     this.sortOrder = const Value.absent(),
     this.notes = const Value.absent(),
@@ -575,6 +669,8 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
     this.productUrl = const Value.absent(),
     required String unit,
     this.piecesPerPallet = const Value.absent(),
+    this.unitPriceExVat = const Value.absent(),
+    this.priceUnitLabel = const Value.absent(),
     required double targetQuantity,
     this.sortOrder = const Value.absent(),
     this.notes = const Value.absent(),
@@ -595,6 +691,8 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
     Expression<String>? productUrl,
     Expression<String>? unit,
     Expression<int>? piecesPerPallet,
+    Expression<double>? unitPriceExVat,
+    Expression<String>? priceUnitLabel,
     Expression<double>? targetQuantity,
     Expression<int>? sortOrder,
     Expression<String>? notes,
@@ -610,6 +708,8 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
       if (productUrl != null) 'product_url': productUrl,
       if (unit != null) 'unit': unit,
       if (piecesPerPallet != null) 'pieces_per_pallet': piecesPerPallet,
+      if (unitPriceExVat != null) 'unit_price_ex_vat': unitPriceExVat,
+      if (priceUnitLabel != null) 'price_unit_label': priceUnitLabel,
       if (targetQuantity != null) 'target_quantity': targetQuantity,
       if (sortOrder != null) 'sort_order': sortOrder,
       if (notes != null) 'notes': notes,
@@ -627,6 +727,8 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
     Value<String?>? productUrl,
     Value<String>? unit,
     Value<int?>? piecesPerPallet,
+    Value<double?>? unitPriceExVat,
+    Value<String?>? priceUnitLabel,
     Value<double>? targetQuantity,
     Value<int>? sortOrder,
     Value<String?>? notes,
@@ -642,6 +744,8 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
       productUrl: productUrl ?? this.productUrl,
       unit: unit ?? this.unit,
       piecesPerPallet: piecesPerPallet ?? this.piecesPerPallet,
+      unitPriceExVat: unitPriceExVat ?? this.unitPriceExVat,
+      priceUnitLabel: priceUnitLabel ?? this.priceUnitLabel,
       targetQuantity: targetQuantity ?? this.targetQuantity,
       sortOrder: sortOrder ?? this.sortOrder,
       notes: notes ?? this.notes,
@@ -675,6 +779,12 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
     if (piecesPerPallet.present) {
       map['pieces_per_pallet'] = Variable<int>(piecesPerPallet.value);
     }
+    if (unitPriceExVat.present) {
+      map['unit_price_ex_vat'] = Variable<double>(unitPriceExVat.value);
+    }
+    if (priceUnitLabel.present) {
+      map['price_unit_label'] = Variable<String>(priceUnitLabel.value);
+    }
     if (targetQuantity.present) {
       map['target_quantity'] = Variable<double>(targetQuantity.value);
     }
@@ -706,6 +816,8 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
           ..write('productUrl: $productUrl, ')
           ..write('unit: $unit, ')
           ..write('piecesPerPallet: $piecesPerPallet, ')
+          ..write('unitPriceExVat: $unitPriceExVat, ')
+          ..write('priceUnitLabel: $priceUnitLabel, ')
           ..write('targetQuantity: $targetQuantity, ')
           ..write('sortOrder: $sortOrder, ')
           ..write('notes: $notes, ')
@@ -1642,6 +1754,8 @@ typedef $$ArticlesTableCreateCompanionBuilder =
       Value<String?> productUrl,
       required String unit,
       Value<int?> piecesPerPallet,
+      Value<double?> unitPriceExVat,
+      Value<String?> priceUnitLabel,
       required double targetQuantity,
       Value<int> sortOrder,
       Value<String?> notes,
@@ -1658,6 +1772,8 @@ typedef $$ArticlesTableUpdateCompanionBuilder =
       Value<String?> productUrl,
       Value<String> unit,
       Value<int?> piecesPerPallet,
+      Value<double?> unitPriceExVat,
+      Value<String?> priceUnitLabel,
       Value<double> targetQuantity,
       Value<int> sortOrder,
       Value<String?> notes,
@@ -1707,6 +1823,16 @@ class $$ArticlesTableFilterComposer
 
   ColumnFilters<int> get piecesPerPallet => $composableBuilder(
     column: $table.piecesPerPallet,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get unitPriceExVat => $composableBuilder(
+    column: $table.unitPriceExVat,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get priceUnitLabel => $composableBuilder(
+    column: $table.priceUnitLabel,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -1780,6 +1906,16 @@ class $$ArticlesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<double> get unitPriceExVat => $composableBuilder(
+    column: $table.unitPriceExVat,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get priceUnitLabel => $composableBuilder(
+    column: $table.priceUnitLabel,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<double> get targetQuantity => $composableBuilder(
     column: $table.targetQuantity,
     builder: (column) => ColumnOrderings(column),
@@ -1840,6 +1976,16 @@ class $$ArticlesTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<double> get unitPriceExVat => $composableBuilder(
+    column: $table.unitPriceExVat,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get priceUnitLabel => $composableBuilder(
+    column: $table.priceUnitLabel,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<double> get targetQuantity => $composableBuilder(
     column: $table.targetQuantity,
     builder: (column) => column,
@@ -1895,6 +2041,8 @@ class $$ArticlesTableTableManager
                 Value<String?> productUrl = const Value.absent(),
                 Value<String> unit = const Value.absent(),
                 Value<int?> piecesPerPallet = const Value.absent(),
+                Value<double?> unitPriceExVat = const Value.absent(),
+                Value<String?> priceUnitLabel = const Value.absent(),
                 Value<double> targetQuantity = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
                 Value<String?> notes = const Value.absent(),
@@ -1909,6 +2057,8 @@ class $$ArticlesTableTableManager
                 productUrl: productUrl,
                 unit: unit,
                 piecesPerPallet: piecesPerPallet,
+                unitPriceExVat: unitPriceExVat,
+                priceUnitLabel: priceUnitLabel,
                 targetQuantity: targetQuantity,
                 sortOrder: sortOrder,
                 notes: notes,
@@ -1925,6 +2075,8 @@ class $$ArticlesTableTableManager
                 Value<String?> productUrl = const Value.absent(),
                 required String unit,
                 Value<int?> piecesPerPallet = const Value.absent(),
+                Value<double?> unitPriceExVat = const Value.absent(),
+                Value<String?> priceUnitLabel = const Value.absent(),
                 required double targetQuantity,
                 Value<int> sortOrder = const Value.absent(),
                 Value<String?> notes = const Value.absent(),
@@ -1939,6 +2091,8 @@ class $$ArticlesTableTableManager
                 productUrl: productUrl,
                 unit: unit,
                 piecesPerPallet: piecesPerPallet,
+                unitPriceExVat: unitPriceExVat,
+                priceUnitLabel: priceUnitLabel,
                 targetQuantity: targetQuantity,
                 sortOrder: sortOrder,
                 notes: notes,

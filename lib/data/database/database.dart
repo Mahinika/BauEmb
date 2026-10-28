@@ -11,6 +11,8 @@ class Articles extends Table {
   TextColumn get productUrl => text().nullable()();
   TextColumn get unit => text()();
   IntColumn get piecesPerPallet => integer().nullable()();
+  RealColumn get unitPriceExVat => real().nullable()();
+  TextColumn get priceUnitLabel => text().nullable()();
   RealColumn get targetQuantity => real()();
   IntColumn get sortOrder => integer().withDefault(const Constant(0))();
   TextColumn get notes => text().nullable()();
@@ -63,7 +65,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -82,6 +84,20 @@ class AppDatabase extends _$AppDatabase {
             await _addUpdatedAt(inventoryLines.actualTableName);
             if (!await _hasTable(syncMeta.actualTableName)) {
               await m.createTable(syncMeta);
+            }
+          }
+          if (from < 4) {
+            if (!await _hasColumn(
+              articles.actualTableName,
+              articles.unitPriceExVat.name,
+            )) {
+              await m.addColumn(articles, articles.unitPriceExVat);
+            }
+            if (!await _hasColumn(
+              articles.actualTableName,
+              articles.priceUnitLabel.name,
+            )) {
+              await m.addColumn(articles, articles.priceUnitLabel);
             }
           }
         },

@@ -19,6 +19,8 @@ void main() {
     expect(result!.sku, '5300132');
     expect(result.name, contains('Hyllsystem'));
     expect(result.productUrl, contains('rajapack.se'));
+    expect(result.unitPriceExVat, 3765.0);
+    expect(result.priceUnitLabel, 'per styck');
   });
 
   test('parsePacsonSearchHtml finds matching variant', () {
@@ -30,6 +32,8 @@ void main() {
     expect(list.first.piecesPerPallet, 480);
     expect(list.first.productUrl, contains('pacson.se'));
     expect(list.first.unitHint, InventoryUnit.pallet);
+    expect(list.first.unitPriceExVat, 40.59);
+    expect(list.first.priceUnitLabel, '/ kg');
   });
 
   test('parsePacsonUnitCodes reads pall quantity', () {

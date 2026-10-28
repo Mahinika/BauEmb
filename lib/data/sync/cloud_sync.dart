@@ -385,6 +385,8 @@ class CloudSync {
       'productUrl': article.productUrl,
       'unit': article.unit,
       'piecesPerPallet': article.piecesPerPallet,
+      'unitPriceExVat': article.unitPriceExVat,
+      'priceUnitLabel': article.priceUnitLabel,
       'targetQuantity': article.targetQuantity,
       'sortOrder': article.sortOrder,
       'notes': article.notes,
@@ -432,6 +434,8 @@ class CloudSync {
       return null;
     }
     final ppp = data['piecesPerPallet'];
+    final price = data['unitPriceExVat'];
+    final priceLabel = data['priceUnitLabel'];
     return Article(
       id: doc.id,
       supplier: supplier,
@@ -440,6 +444,8 @@ class CloudSync {
       productUrl: data['productUrl'] as String?,
       unit: unit,
       piecesPerPallet: ppp is num ? ppp.toInt() : null,
+      unitPriceExVat: price is num ? price.toDouble() : null,
+      priceUnitLabel: priceLabel is String ? priceLabel : null,
       targetQuantity: target.toDouble(),
       sortOrder: sort.toInt(),
       notes: data['notes'] as String?,

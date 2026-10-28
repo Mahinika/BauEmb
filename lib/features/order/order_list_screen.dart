@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../domain/article_price.dart';
 import '../../providers/providers.dart';
+import '../../theme/bauhaus_theme.dart';
 import '../../strings_sv.dart';
 import '../../theme/bauhaus_app_bar.dart';
 import '../../theme/bauhaus_widgets.dart';
@@ -49,7 +51,51 @@ class OrderListScreen extends ConsumerWidget {
               title: StringsSv.nothingToOrder,
             );
           }
-          return OrderLinesSheet(lines: lines);
+          final summary = summarizeOrderLinePrices(
+            lines
+                .map(
+                  (line) => OrderLinePriceInput(
+                    unitPriceExVat: line.article.article.unitPriceExVat,
+                    priceUnitLabel: line.article.article.priceUnitLabel,
+                    quantityToOrder: line.suggestion.quantityToOrder,
+                    orderUnit: line.article.unit,
+                    piecesPerPallet: line.article.article.piecesPerPallet,
+                  ),
+                )
+                .toList(),
+          );
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  BauhausSpacing.lg,
+                  BauhausSpacing.lg,
+                  BauhausSpacing.lg,
+                  BauhausSpacing.sm,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${StringsSv.orderTotalExVat}: ${formatSekExVat(summary.totalExVat)}',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                    ),
+                    if (summary.skippedLineCount > 0)
+                      Text(
+                        StringsSv.orderPriceSkipped(summary.skippedLineCount),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: BauhausColors.muted,
+                            ),
+                      ),
+                  ],
+                ),
+              ),
+              Expanded(child: OrderLinesSheet(lines: lines)),
+            ],
+          );
         },
       ),
     );

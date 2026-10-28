@@ -17,6 +17,8 @@ class CatalogImportRow {
     this.productUrl,
     required this.unit,
     this.piecesPerPallet,
+    this.unitPriceExVat,
+    this.priceUnitLabel,
     required this.targetQuantity,
     this.sortOrder = 0,
     this.notes,
@@ -30,6 +32,8 @@ class CatalogImportRow {
   final String? productUrl;
   final InventoryUnit unit;
   final int? piecesPerPallet;
+  final double? unitPriceExVat;
+  final String? priceUnitLabel;
   final double targetQuantity;
   final int sortOrder;
   final String? notes;
@@ -43,6 +47,10 @@ class CatalogImportRow {
       productUrl: Value(productUrl?.trim().isEmpty ?? true ? null : productUrl!.trim()),
       unit: unit.storageKey,
       piecesPerPallet: Value(piecesPerPallet),
+      unitPriceExVat: Value(unitPriceExVat),
+      priceUnitLabel: Value(
+        priceUnitLabel?.trim().isEmpty ?? true ? null : priceUnitLabel?.trim(),
+      ),
       targetQuantity: targetQuantity,
       sortOrder: Value(sortOrder),
       notes: Value(notes?.trim().isEmpty ?? true ? null : notes?.trim()),
@@ -137,6 +145,8 @@ CatalogImportResult parseCatalogCsv(String source) {
   final urlIdx = col('producturl', aliases: ['url', 'länk', 'lank']);
   final unitIdx = col('unit', aliases: ['enhet']);
   final pppIdx = col('piecesperpallet', aliases: ['styckperpall', 'st_per_pall']);
+  final priceIdx = col('unitpriceexvat', aliases: ['pris', 'price']);
+  final priceUnitIdx = col('priceunitlabel', aliases: ['prisenhet', 'priceunit']);
   final targetIdx = col('targetquantity', aliases: ['mål', 'mal', 'target']);
   final sortIdx = col('sortorder', aliases: ['sortering']);
   final notesIdx = col('notes', aliases: ['anteckning', 'anteckningar']);
@@ -156,6 +166,8 @@ CatalogImportResult parseCatalogCsv(String source) {
       if (urlIdx >= 0) 'productUrl': cell(urlIdx),
       if (unitIdx >= 0) 'unit': cell(unitIdx),
       if (pppIdx >= 0) 'piecesPerPallet': cell(pppIdx),
+      if (priceIdx >= 0) 'unitPriceExVat': cell(priceIdx),
+      if (priceUnitIdx >= 0) 'priceUnitLabel': cell(priceUnitIdx),
       if (targetIdx >= 0) 'targetQuantity': cell(targetIdx),
       if (sortIdx >= 0) 'sortOrder': cell(sortIdx),
       if (notesIdx >= 0) 'notes': cell(notesIdx),
@@ -211,6 +223,20 @@ CatalogImportResult parseCatalogCsv(String source) {
 
   final sortOrder = int.tryParse(map['sortOrder']?.toString() ?? '') ?? 0;
 
+  double? unitPrice;
+  final priceRaw = map['unitPriceExVat'] ?? map['pris'];
+  if (priceRaw != null && priceRaw.toString().trim().isNotEmpty) {
+    unitPrice = _parseDouble(priceRaw);
+    if (unitPrice == null || unitPrice < 0) {
+      return (
+        row: null,
+        error: '$lineLabel: pris/unitPriceExVat ogiltigt',
+      );
+    }
+  }
+
+  final priceUnitLabel = map['priceUnitLabel']?.toString().trim();
+
   return (
     row: CatalogImportRow(
       id: map['id']?.toString(),
@@ -220,6 +246,8 @@ CatalogImportResult parseCatalogCsv(String source) {
       productUrl: map['productUrl']?.toString(),
       unit: unit,
       piecesPerPallet: ppp,
+      unitPriceExVat: unitPrice,
+      priceUnitLabel: priceUnitLabel?.isEmpty ?? true ? null : priceUnitLabel,
       targetQuantity: target,
       sortOrder: sortOrder,
       notes: map['notes']?.toString(),

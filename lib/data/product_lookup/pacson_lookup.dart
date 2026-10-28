@@ -49,6 +49,7 @@ class PacsonLookup {
 List<ProductLookupResult> parsePacsonSearchHtml(String html, String requestedSku) {
   final doc = parseHtmlDocument(html);
   final results = <ProductLookupResult>[];
+  final discountLine = parsePacsonDiscountPriceLine(doc);
 
   String? pageTitle;
   final h1Name = doc.querySelector('.product-page__title__product_name');
@@ -74,6 +75,10 @@ List<ProductLookupResult> parsePacsonSearchHtml(String html, String requestedSku
     final ppp = parsePacsonUnitCodes(
       el.attributes['data-article-unitcodes'],
     );
+    final priceInfo = parsePacsonVariantPriceAttributes(
+      dataArticlePrice: el.attributes['data-article-price'],
+      discountPriceLine: discountLine,
+    );
 
     var name = pageTitle ?? '';
     if (description != null && description.isNotEmpty) {
@@ -87,6 +92,8 @@ List<ProductLookupResult> parsePacsonSearchHtml(String html, String requestedSku
         name: name,
         productUrl: url,
         piecesPerPallet: ppp,
+        unitPriceExVat: priceInfo.price,
+        priceUnitLabel: priceInfo.unitLabel,
         unitHint: ppp != null ? InventoryUnit.pallet : InventoryUnit.piece,
       ),
     );

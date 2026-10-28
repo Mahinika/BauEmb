@@ -6,6 +6,8 @@ class ProductLookupResult {
     required this.name,
     required this.productUrl,
     this.piecesPerPallet,
+    this.unitPriceExVat,
+    this.priceUnitLabel,
     this.unitHint,
     this.warnings = const [],
   });
@@ -14,6 +16,8 @@ class ProductLookupResult {
   final String name;
   final String productUrl;
   final int? piecesPerPallet;
+  final double? unitPriceExVat;
+  final String? priceUnitLabel;
   final InventoryUnit? unitHint;
   final List<String> warnings;
 }

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../data/database/database.dart';
+import '../../domain/article_price.dart';
 import '../../domain/inventory_unit.dart';
 import '../../domain/product_lookup_result.dart';
 import '../../domain/supplier.dart';
@@ -41,6 +42,8 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
   late final TextEditingController _name;
   late final TextEditingController _url;
   late final TextEditingController _ppp;
+  late final TextEditingController _price;
+  late final TextEditingController _priceUnit;
   late final TextEditingController _target;
   late final TextEditingController _sort;
   late final TextEditingController _notes;
@@ -57,6 +60,8 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
     _name = TextEditingController();
     _url = TextEditingController();
     _ppp = TextEditingController();
+    _price = TextEditingController();
+    _priceUnit = TextEditingController();
     _target = TextEditingController(text: '0');
     _sort = TextEditingController(text: '0');
     _notes = TextEditingController();
@@ -74,6 +79,10 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
         _name.text = article.name;
         _url.text = article.productUrl ?? '';
         _ppp.text = article.piecesPerPallet?.toString() ?? '';
+        _price.text = article.unitPriceExVat == null
+            ? ''
+            : _formatNum(article.unitPriceExVat!);
+        _priceUnit.text = article.priceUnitLabel ?? '';
         _target.text = _formatNum(article.targetQuantity);
         _sort.text = article.sortOrder.toString();
         _notes.text = article.notes ?? '';
@@ -97,6 +106,8 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
     _name.dispose();
     _url.dispose();
     _ppp.dispose();
+    _price.dispose();
+    _priceUnit.dispose();
     _target.dispose();
     _sort.dispose();
     _notes.dispose();
@@ -151,15 +162,26 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
 
       if (picked != null && mounted) {
         _applyLookupResult(picked);
+        final messages = <String>[];
         final ppp = picked.piecesPerPallet;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              ppp != null
-                  ? StringsSv.piecesPerPalletFetched(ppp)
-                  : StringsSv.piecesPerPalletNotFound,
+        if (ppp != null) {
+          messages.add(StringsSv.piecesPerPalletFetched(ppp));
+        }
+        if (picked.unitPriceExVat != null) {
+          messages.add(
+            StringsSv.priceFetched(
+              formatPriceExVatLabel(
+                unitPriceExVat: picked.unitPriceExVat,
+                priceUnitLabel: picked.priceUnitLabel,
+              ),
             ),
-          ),
+          );
+        }
+        if (messages.isEmpty) {
+          messages.add(StringsSv.piecesPerPalletNotFound);
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(messages.join('\n'))),
         );
       }
     } on ProductLookupException catch (e) {
@@ -181,6 +203,13 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
       if (result.piecesPerPallet != null) {
         _ppp.text = result.piecesPerPallet.toString();
       }
+      if (result.unitPriceExVat != null) {
+        _price.text = _formatNum(result.unitPriceExVat!);
+      }
+      if (result.priceUnitLabel != null &&
+          result.priceUnitLabel!.trim().isNotEmpty) {
+        _priceUnit.text = result.priceUnitLabel!.trim();
+      }
       if (result.unitHint != null) {
         _unit = result.unitHint!;
       }
@@ -192,6 +221,11 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
     final repo = ref.read(articleRepositoryProvider);
     final id = widget.articleId ?? _uuid.v4();
     final ppp = int.tryParse(_ppp.text.trim());
+    final priceRaw = _price.text.trim();
+    final unitPrice = priceRaw.isEmpty
+        ? null
+        : double.tryParse(priceRaw.replaceAll(',', '.'));
+    final priceUnitLabel = _priceUnit.text.trim();
     final target = double.parse(_target.text.trim().replaceAll(',', '.'));
     final sort = int.tryParse(_sort.text.trim()) ?? 0;
 
@@ -206,6 +240,10 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
         ),
         unit: _unit.storageKey,
         piecesPerPallet: Value(ppp),
+        unitPriceExVat: Value(unitPrice),
+        priceUnitLabel: Value(
+          priceUnitLabel.isEmpty ? null : priceUnitLabel,
+        ),
         targetQuantity: target,
         sortOrder: Value(sort),
         notes: Value(_notes.text.trim().isEmpty ? null : _notes.text.trim()),
@@ -390,6 +428,38 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
                         labelText: StringsSv.piecesPerPallet,
                       ),
                       keyboardType: TextInputType.number,
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      BauhausSpacing.md,
+                      0,
+                      BauhausSpacing.md,
+                      BauhausSpacing.sm,
+                    ),
+                    child: TextFormField(
+                      controller: _price,
+                      decoration: const InputDecoration(
+                        labelText: StringsSv.unitPriceExVat,
+                      ),
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      BauhausSpacing.md,
+                      0,
+                      BauhausSpacing.md,
+                      BauhausSpacing.sm,
+                    ),
+                    child: TextFormField(
+                      controller: _priceUnit,
+                      decoration: const InputDecoration(
+                        labelText: StringsSv.priceUnitLabel,
+                        hintText: StringsSv.priceUnitLabelHint,
+                      ),
                     ),
                   ),
                   Padding(

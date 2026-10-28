@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../domain/article_price.dart';
 import '../../domain/inventory_math.dart';
 import '../../domain/inventory_status.dart';
 import '../../domain/supplier.dart';
@@ -26,6 +27,49 @@ class ArticleDetailScreen extends ConsumerStatefulWidget {
 
 class _ArticleDetailScreenState extends ConsumerState<ArticleDetailScreen> {
   bool _fetchingPpp = false;
+  bool _fetchingPrice = false;
+
+  Future<void> _fetchPrice({
+    required String articleId,
+    required Supplier supplier,
+    required String sku,
+  }) async {
+    setState(() => _fetchingPrice = true);
+    try {
+      final patch = await ref.read(articleRepositoryProvider).fetchUnitPrice(
+            supplier: supplier,
+            sku: sku,
+          );
+      if (!mounted) return;
+      if (patch == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text(StringsSv.priceNotFound)),
+        );
+        return;
+      }
+      await ref.read(articleRepositoryProvider).applyUnitPrice(
+            articleId,
+            unitPriceExVat: patch.unitPriceExVat,
+            priceUnitLabel: patch.priceUnitLabel,
+          );
+      ref.invalidate(articlesProvider);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            StringsSv.priceFetched(
+              formatPriceExVatLabel(
+                unitPriceExVat: patch.unitPriceExVat,
+                priceUnitLabel: patch.priceUnitLabel,
+              ),
+            ),
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _fetchingPrice = false);
+    }
+  }
 
   Future<void> _fetchPiecesPerPallet({
     required String articleId,
@@ -136,6 +180,17 @@ class _ArticleDetailScreenState extends ConsumerState<ArticleDetailScreen> {
                 target: formatQuantity(article.targetQuantity, view.unit) +
                     (secondaryTarget != null ? '\n($secondaryTarget)' : ''),
               ),
+              const SizedBox(height: BauhausSpacing.md),
+              Text(
+                formatPriceExVatLabel(
+                  unitPriceExVat: article.unitPriceExVat,
+                  priceUnitLabel: article.priceUnitLabel,
+                ),
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: BauhausColors.ink,
+                    ),
+              ),
               const SizedBox(height: BauhausSpacing.lg),
               BauhausSection(
                 child: Column(
@@ -176,6 +231,27 @@ class _ArticleDetailScreenState extends ConsumerState<ArticleDetailScreen> {
                     .setManualOrder(article.id, value),
               ),
               const SizedBox(height: BauhausSpacing.lg),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _fetchingPrice
+                      ? null
+                      : () => _fetchPrice(
+                            articleId: article.id,
+                            supplier: view.supplier,
+                            sku: article.sku,
+                          ),
+                  icon: _fetchingPrice
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.payments_outlined),
+                  label: const Text(StringsSv.fetchPrice),
+                ),
+              ),
+              const SizedBox(height: BauhausSpacing.sm),
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton.icon(

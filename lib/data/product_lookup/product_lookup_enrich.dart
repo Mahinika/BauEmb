@@ -25,6 +25,8 @@ Future<ProductLookupResult> enrichPiecesPerPallet(
       name: result.name,
       productUrl: result.productUrl,
       piecesPerPallet: ppp,
+      unitPriceExVat: result.unitPriceExVat,
+      priceUnitLabel: result.priceUnitLabel,
       unitHint: InventoryUnit.pallet,
       warnings: result.warnings,
     );

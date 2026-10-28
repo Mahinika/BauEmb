@@ -48,6 +48,31 @@ class RajapackLookup {
     return ProductLookupResponse(candidates: _dedupe(candidates));
   }
 
+  /// Nettopris per SKU (ett Algolia-anrop per unikt artikelnr).
+  Future<Map<String, ProductLookupResult>> lookupPricesBySkus(
+    Iterable<String> skus,
+  ) async {
+    final seen = <String>{};
+    final out = <String, ProductLookupResult>{};
+    for (final raw in skus) {
+      final key = normalizeSkuKey(raw);
+      if (key.isEmpty || !seen.add(key)) continue;
+      try {
+        final hits = await _searchAlgolia(raw.trim());
+        for (final hit in hits) {
+          final result = rajapackAlgoliaHitToResult(hit, raw);
+          if (result?.unitPriceExVat != null) {
+            out[key] = result!;
+            break;
+          }
+        }
+      } catch (_) {
+        // Nästa SKU.
+      }
+    }
+    return out;
+  }
+
   Future<List<Map<String, dynamic>>> _searchAlgolia(String sku) async {
     final uri = Uri.https(
       '$_algoliaAppId-dsn.algolia.net',
@@ -112,11 +137,17 @@ ProductLookupResult? rajapackAlgoliaHitToResult(
       unitHint = InventoryUnit.piece;
     }
 
+    final packagingLine = hit['PackagingLineLegacy']?.toString();
+    final net = hit['StandardPriceNet'];
+    final unitPrice = net is num ? net.toDouble() : null;
+
     return ProductLookupResult(
       sku: resolvedSku,
       name: name,
       productUrl: url,
       piecesPerPallet: ppp,
+      unitPriceExVat: unitPrice,
+      priceUnitLabel: rajapackPriceUnitLabel(packagingLine),
       unitHint: unitHint,
       warnings: const [],
     );

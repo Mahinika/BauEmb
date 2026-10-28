@@ -54,3 +54,43 @@ String normalizeSkuKey(String sku) =>
     sku.trim().toUpperCase().replaceAll(RegExp(r'\s+'), '');
 
 bool skuMatches(String a, String b) => normalizeSkuKey(a) == normalizeSkuKey(b);
+
+double? parseDecimalPrice(String? raw) {
+  if (raw == null || raw.trim().isEmpty) return null;
+  final normalized = raw.trim().replaceAll(' ', '').replaceAll(',', '.');
+  final value = double.tryParse(normalized);
+  if (value == null || value < 0) return null;
+  return value;
+}
+
+/// Rajapack `PackagingLineLegacy`, t.ex. `per styck`.
+String? rajapackPriceUnitLabel(String? packagingLineLegacy) {
+  final text = packagingLineLegacy?.trim();
+  if (text == null || text.isEmpty) return null;
+  return text;
+}
+
+/// Pacson `data-article-price` och ev. enhet från rabatt-/enhetsrad.
+({double? price, String? unitLabel}) parsePacsonVariantPriceAttributes({
+  required String? dataArticlePrice,
+  String? discountPriceLine,
+}) {
+  final price = parseDecimalPrice(dataArticlePrice);
+  String? unitLabel;
+  final line = discountPriceLine?.trim();
+  if (line != null && line.isNotEmpty) {
+    final m = RegExp(
+      r'kr\s*/\s*(\S+)',
+      caseSensitive: false,
+    ).firstMatch(line);
+    if (m != null) {
+      unitLabel = '/ ${m.group(1)!}';
+    }
+  }
+  return (price: price, unitLabel: unitLabel);
+}
+
+String? parsePacsonDiscountPriceLine(Document doc) {
+  final el = doc.querySelector('.product-detail__price-info.discount-price');
+  return el?.text.trim();
+}

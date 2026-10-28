@@ -13,6 +13,8 @@ class BoxFinderCandidate {
     required this.fits,
     required this.score,
     this.fitKind = BoxFitKind.exactFit,
+    this.unitPriceExVat,
+    this.priceUnitLabel,
   });
 
   final Supplier supplier;
@@ -23,6 +25,26 @@ class BoxFinderCandidate {
   final bool fits;
   final int score;
   final BoxFitKind fitKind;
+  final double? unitPriceExVat;
+  final String? priceUnitLabel;
+
+  BoxFinderCandidate copyWithPrice({
+    double? unitPriceExVat,
+    String? priceUnitLabel,
+  }) {
+    return BoxFinderCandidate(
+      supplier: supplier,
+      sku: sku,
+      name: name,
+      productUrl: productUrl,
+      dimensions: dimensions,
+      fits: fits,
+      score: score,
+      fitKind: fitKind,
+      unitPriceExVat: unitPriceExVat ?? this.unitPriceExVat,
+      priceUnitLabel: priceUnitLabel ?? this.priceUnitLabel,
+    );
+  }
 
   bool get isTooSmall => fitKind == BoxFitKind.tooSmall;
 }

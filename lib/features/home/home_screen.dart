@@ -21,10 +21,12 @@ import '../catalog/article_list_empty_states.dart';
 import '../catalog/article_search_field.dart';
 import '../catalog/import_screen.dart';
 import '../catalog/refresh_pieces_per_pallet_screen.dart';
+import '../catalog/refresh_prices_screen.dart';
+import '../../domain/article_price.dart';
 import '../sheet/sheet_table.dart';
 import 'sync_notice_banner.dart';
 
-enum _HomeCol { sku, deviation, target, latest, supplier }
+enum _HomeCol { sku, deviation, target, latest, price, supplier }
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -67,6 +69,12 @@ class HomeScreen extends ConsumerWidget {
                           const RefreshPiecesPerPalletScreen(),
                     ),
                   );
+                case 'refreshPrices':
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const RefreshPricesScreen(),
+                    ),
+                  );
                 case 'signout':
                   confirmSignOut(context, ref);
               }
@@ -87,6 +95,15 @@ class HomeScreen extends ConsumerWidget {
                   child: ListTile(
                     leading: const Icon(Icons.layers_outlined),
                     title: const Text(StringsSv.refreshPiecesPerPalletTitle),
+                    contentPadding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'refreshPrices',
+                  child: ListTile(
+                    leading: const Icon(Icons.payments_outlined),
+                    title: const Text(StringsSv.refreshPricesTitle),
                     contentPadding: EdgeInsets.zero,
                     visualDensity: VisualDensity.compact,
                   ),
@@ -209,6 +226,7 @@ class HomeScreen extends ConsumerWidget {
                       _HomeCol.deviation,
                       _HomeCol.target,
                       _HomeCol.latest,
+                      _HomeCol.price,
                       if (showSupplier) _HomeCol.supplier,
                     ];
                     final fixed = kinds.fold<double>(
@@ -304,6 +322,7 @@ double _colWidth(_HomeCol kind) => switch (kind) {
       _HomeCol.deviation => 108,
       _HomeCol.target => 76,
       _HomeCol.latest => 76,
+      _HomeCol.price => 108,
       _HomeCol.supplier => 92,
     };
 
@@ -312,11 +331,15 @@ String _colLabel(_HomeCol kind) => switch (kind) {
       _HomeCol.deviation => StringsSv.deviation,
       _HomeCol.target => StringsSv.target,
       _HomeCol.latest => StringsSv.latest,
+      _HomeCol.price => StringsSv.price,
       _HomeCol.supplier => StringsSv.supplier,
     };
 
 TextAlign _colAlign(_HomeCol kind) => switch (kind) {
-      _HomeCol.target || _HomeCol.latest || _HomeCol.deviation =>
+      _HomeCol.target ||
+      _HomeCol.latest ||
+      _HomeCol.deviation ||
+      _HomeCol.price =>
         TextAlign.right,
       _ => TextAlign.left,
     };
@@ -353,6 +376,16 @@ Widget _homeCell(ArticleView view, _HomeCol kind) {
         color: stockStatusColor(status),
         emphasis: true,
         tabular: true,
+      ),
+    _HomeCol.price => SheetText(
+        formatPriceColumn(
+          unitPriceExVat: a.unitPriceExVat,
+          priceUnitLabel: a.priceUnitLabel,
+        ),
+        align: TextAlign.right,
+        muted: a.unitPriceExVat == null,
+        tabular: true,
+        maxLines: 2,
       ),
   };
 }

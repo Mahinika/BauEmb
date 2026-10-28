@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
 import '../domain/article_lookup_patch.dart';
+import '../domain/article_price_patch.dart';
 import '../domain/inventory_unit.dart';
 import '../domain/product_lookup_result.dart';
 import '../domain/supplier.dart';
@@ -95,6 +96,44 @@ class ArticleRepository {
     } on ProductLookupException {
       return null;
     }
+  }
+
+  Future<ArticlePricePatch?> fetchUnitPrice({
+    required Supplier supplier,
+    required String sku,
+    ProductLookupService? lookup,
+  }) async {
+    final service = lookup ?? _lookup ?? ProductLookupService.shared();
+    try {
+      final response = await service.lookup(supplier: supplier, sku: sku);
+      final picked = pickLookupResult(response, sku);
+      final price = picked?.unitPriceExVat;
+      if (picked == null || price == null) return null;
+      return ArticlePricePatch(
+        unitPriceExVat: price,
+        priceUnitLabel: picked.priceUnitLabel,
+      );
+    } on ProductLookupException {
+      return null;
+    }
+  }
+
+  Future<void> applyUnitPrice(
+    String id, {
+    required double unitPriceExVat,
+    String? priceUnitLabel,
+  }) async {
+    await (_db.update(_db.articles)..where((a) => a.id.equals(id))).write(
+      ArticlesCompanion(
+        unitPriceExVat: Value(unitPriceExVat),
+        priceUnitLabel: Value(priceUnitLabel),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+    final sync = cloud;
+    if (sync == null) return;
+    final saved = await getById(id);
+    if (saved != null) await sync.pushArticle(saved);
   }
 
   Future<void> applyPiecesPerPallet(

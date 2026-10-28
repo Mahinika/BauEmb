@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/product_lookup/html_parse_utils.dart';
+import '../../domain/article_price.dart';
 import '../../domain/box_dimensions.dart';
 import '../../domain/box_finder.dart';
 import '../../domain/product_lookup_result.dart';
@@ -312,6 +313,16 @@ class _HitCard extends StatelessWidget {
             Text(
               hit.dimensions.label,
               style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              formatPriceExVatLabel(
+                unitPriceExVat: hit.unitPriceExVat,
+                priceUnitLabel: hit.priceUnitLabel,
+              ),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
             ),
             const SizedBox(height: 12),
             Wrap(
