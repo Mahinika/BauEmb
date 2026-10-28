@@ -10,6 +10,7 @@ import '../data/database/database.dart';
 import '../data/inventory_repository.dart';
 import '../data/product_lookup/box_finder_service.dart';
 import '../data/product_lookup/product_lookup_service.dart';
+import '../data/team/team_repository.dart';
 import '../data/sync/cloud_sync.dart';
 import '../domain/order_suggestion.dart';
 import '../domain/supplier.dart';
@@ -41,11 +42,111 @@ final authUserProvider = StreamProvider<AppUser?>((ref) {
   return ref.watch(authRepositoryProvider).watchUser();
 });
 
-final cloudSyncProvider = Provider<CloudSync?>((ref) {
+final teamRepositoryProvider = Provider<TeamRepository>((ref) {
+  return TeamRepository(
+    FirebaseFirestore.instanceFor(
+      app: Firebase.app(),
+      databaseId: firestoreDatabaseId,
+    ),
+  );
+});
+
+final teamIdProvider = StreamProvider<String?>((ref) {
+  if (!ref.watch(authRequiredProvider)) {
+    return Stream<String?>.value(null);
+  }
+  final user = ref.watch(authUserProvider).asData?.value;
+  if (user == null) return Stream<String?>.value(null);
+  return ref.watch(teamRepositoryProvider).watchTeamId(user.uid);
+});
+
+final teamBootstrapProvider = FutureProvider<String?>((ref) async {
   if (!ref.watch(authRequiredProvider)) return null;
   final user = ref.watch(authUserProvider).asData?.value;
   if (user == null) return null;
+  final repo = ref.watch(teamRepositoryProvider);
+  var teamId = await repo.readTeamId(user.uid);
+  if (teamId != null) return teamId;
+  teamId = await repo.migrateLegacyPersonalData(
+    uid: user.uid,
+    displayName: user.email?.split('@').first ?? 'Användare',
+    teamName: StringsSv.defaultTeamName,
+  );
+  return teamId;
+});
+
+final currentTeamProvider = FutureProvider<TeamInfo?>((ref) async {
+  final teamId = await ref.watch(teamBootstrapProvider.future);
+  if (teamId == null) return null;
+  return ref.watch(teamRepositoryProvider).readTeam(teamId);
+});
+
+final teamMembersProvider = FutureProvider<List<TeamMember>>((ref) async {
+  final teamId = await ref.watch(teamBootstrapProvider.future);
+  if (teamId == null) return const [];
+  return ref.watch(teamRepositoryProvider).listMembers(teamId);
+});
+
+class TeamActions {
+  TeamActions(this._ref);
+
+  final Ref _ref;
+
+  Future<void> createTeamForCurrentUser({required String teamName}) async {
+    final user = _ref.read(authUserProvider).asData?.value;
+    if (user == null) throw StateError(StringsSv.authRequiredForTeam);
+    await _ref.read(teamRepositoryProvider).createTeam(
+          uid: user.uid,
+          displayName: user.email?.split('@').first ?? 'Användare',
+          teamName: teamName,
+        );
+  }
+
+  Future<void> joinTeamForCurrentUser({required String joinCode}) async {
+    final user = _ref.read(authUserProvider).asData?.value;
+    if (user == null) throw StateError(StringsSv.authRequiredForTeam);
+    await _ref.read(teamRepositoryProvider).joinTeam(
+          uid: user.uid,
+          displayName: user.email?.split('@').first ?? 'Användare',
+          joinCode: joinCode,
+        );
+  }
+
+  Future<void> rotateJoinCodeForCurrentUser() async {
+    final user = _ref.read(authUserProvider).asData?.value;
+    final teamId = await _ref.read(teamBootstrapProvider.future);
+    if (user == null || teamId == null) {
+      throw StateError(StringsSv.authRequiredForTeam);
+    }
+    await _ref.read(teamRepositoryProvider).rotateJoinCode(
+          teamId: teamId,
+          ownerUid: user.uid,
+        );
+  }
+
+  Future<void> removeMemberForCurrentUser({required String memberUid}) async {
+    final user = _ref.read(authUserProvider).asData?.value;
+    final teamId = await _ref.read(teamBootstrapProvider.future);
+    if (user == null || teamId == null) {
+      throw StateError(StringsSv.authRequiredForTeam);
+    }
+    await _ref.read(teamRepositoryProvider).removeMember(
+          teamId: teamId,
+          ownerUid: user.uid,
+          memberUid: memberUid,
+        );
+  }
+}
+
+final teamActionsProvider = Provider<TeamActions>((ref) => TeamActions(ref));
+
+final cloudSyncProvider = Provider<CloudSync?>((ref) {
+  if (!ref.watch(authRequiredProvider)) return null;
+  final user = ref.watch(authUserProvider).asData?.value;
+  final teamId = ref.watch(teamBootstrapProvider).asData?.value;
+  if (user == null || teamId == null) return null;
   return CloudSync(
+    teamId: teamId,
     uid: user.uid,
     firestore: FirebaseFirestore.instanceFor(
       app: Firebase.app(),
@@ -53,6 +154,21 @@ final cloudSyncProvider = Provider<CloudSync?>((ref) {
     ),
     notice: ref.watch(syncNoticeProvider),
   );
+});
+
+final realtimeSyncProvider = Provider<void>((ref) {
+  final cloud = ref.watch(cloudSyncProvider);
+  final db = ref.watch(databaseProvider);
+  if (cloud == null) return;
+  cloud.startRealtimeSync(db);
+  ref.onDispose(cloud.stopRealtimeSync);
+});
+
+final manualSyncProvider = FutureProvider<void>((ref) async {
+  final cloud = ref.read(cloudSyncProvider);
+  if (cloud == null) return;
+  await cloud.pullAndMerge(ref.read(databaseProvider));
+  ref.invalidate(bootstrapProvider);
 });
 
 final databaseProvider = Provider<AppDatabase>((ref) {
@@ -82,9 +198,11 @@ final boxFinderServiceProvider = Provider<BoxFinderService>((ref) {
 });
 
 final inventoryRepositoryProvider = Provider<InventoryRepository>((ref) {
+  final user = ref.watch(authUserProvider).asData?.value;
   return InventoryRepository(
     ref.watch(databaseProvider),
     cloud: ref.watch(cloudSyncProvider),
+    actorUid: user?.uid,
   );
 });
 
@@ -137,11 +255,15 @@ void clearArticleListFilters(WidgetRef ref) {
   ref.read(onlyToOrderFilterProvider.notifier).state = false;
 }
 
+final onlyUncountedFilterProvider = StateProvider<bool>((ref) => false);
+
 List<ArticleView> filterArticleList(
   List<ArticleView> list, {
   required SupplierFilter supplierFilter,
   required String searchQuery,
   required bool onlyToOrder,
+  bool onlyUncounted = false,
+  Map<String, double>? sessionCounts,
 }) {
   final query = searchQuery.trim().toLowerCase();
   var result = list.where((a) => supplierFilter.matches(a.supplier));
@@ -158,9 +280,13 @@ List<ArticleView> filterArticleList(
         targetQuantity: a.article.targetQuantity,
         countedQuantity: a.lastCountedQuantity,
         manualOrder: a.article.manualOrder,
+        orderedAt: a.article.orderedAt,
       );
       return suggestion != null;
     });
+  }
+  if (onlyUncounted && sessionCounts != null) {
+    result = result.where((a) => !sessionCounts.containsKey(a.article.id));
   }
   return result.toList();
 }
@@ -194,21 +320,37 @@ final homeFilteredArticlesProvider = Provider<AsyncValue<List<ArticleView>>>((re
       );
 });
 
+final activeSessionProvider = StreamProvider<InventorySession?>((ref) {
+  ref.watch(bootstrapProvider);
+  return ref.watch(inventoryRepositoryProvider).watchActiveSession();
+});
+
+final activeSessionCountsProvider = StreamProvider<Map<String, double>>((ref) {
+  final session = ref.watch(activeSessionProvider).asData?.value;
+  if (session == null) {
+    return Stream<Map<String, double>>.value(const {});
+  }
+  return ref
+      .watch(inventoryRepositoryProvider)
+      .watchLinesForSession(session.id)
+      .map((lines) => {for (final l in lines) l.articleId: l.countedQuantity});
+});
+
 final inventoryFilteredArticlesProvider =
     Provider<AsyncValue<List<ArticleView>>>((ref) {
   final query = ref.watch(inventorySearchQueryProvider);
+  final onlyUncounted = ref.watch(onlyUncountedFilterProvider);
+  final counts = ref.watch(activeSessionCountsProvider).asData?.value ?? const {};
   return ref.watch(articlesProvider).whenData(
         (list) => filterArticleList(
           list,
           supplierFilter: SupplierFilter.all,
           searchQuery: query,
           onlyToOrder: false,
+          onlyUncounted: onlyUncounted,
+          sessionCounts: counts,
         ),
       );
-});
-
-final activeSessionProvider = FutureProvider<InventorySession?>((ref) {
-  return ref.watch(inventoryRepositoryProvider).activeSession();
 });
 
 class OrderLineView {
@@ -225,10 +367,12 @@ final orderLinesProvider = Provider<AsyncValue<List<OrderLineView>>>((ref) {
   return ref.watch(articlesProvider).whenData((views) {
     final lines = <OrderLineView>[];
     for (final view in views) {
+      if (view.article.orderedAt != null) continue;
       final suggestion = suggestOrder(
         targetQuantity: view.article.targetQuantity,
         countedQuantity: view.lastCountedQuantity,
         manualOrder: view.article.manualOrder,
+        orderedAt: view.article.orderedAt,
       );
       if (suggestion != null) {
         lines.add(OrderLineView(article: view, suggestion: suggestion));
@@ -236,4 +380,17 @@ final orderLinesProvider = Provider<AsyncValue<List<OrderLineView>>>((ref) {
     }
     return lines;
   });
+});
+
+final onTheWayLinesProvider = Provider<AsyncValue<List<ArticleView>>>((ref) {
+  return ref.watch(articlesProvider).whenData(
+        (views) => views
+            .where((view) => view.article.orderedAt != null)
+            .toList(growable: false),
+      );
+});
+
+final completedSessionsProvider = FutureProvider<List<InventorySession>>((ref) {
+  ref.watch(bootstrapProvider);
+  return ref.watch(inventoryRepositoryProvider).completedSessions();
 });

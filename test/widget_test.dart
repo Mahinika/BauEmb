@@ -20,7 +20,12 @@ void main() {
           articlesProvider.overrideWith(
             (ref) => Stream<List<ArticleView>>.value(const []),
           ),
-          activeSessionProvider.overrideWith((ref) => Future.value(null)),
+          activeSessionProvider.overrideWith(
+            (ref) => Stream<InventorySession?>.value(null),
+          ),
+          activeSessionCountsProvider.overrideWith(
+            (ref) => Stream<Map<String, double>>.value(const {}),
+          ),
           orderLinesProvider.overrideWith(
             (ref) => const AsyncData<List<OrderLineView>>([]),
           ),

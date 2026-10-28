@@ -37,7 +37,42 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   @override
   void initState() {
     super.initState();
-    _loadActiveSession();
+    ref.listenManual(activeSessionProvider, (previous, next) {
+      final session = next.asData?.value;
+      final prevSession = previous?.asData?.value;
+      if (session == null) {
+        if (prevSession != null) {
+          setState(() {
+            _sessionId = null;
+            _counts.clear();
+            _loading = false;
+          });
+        } else {
+          setState(() => _loading = false);
+        }
+        return;
+      }
+      if (_sessionId != session.id) {
+        setState(() {
+          _sessionId = session.id;
+          _loading = false;
+        });
+      }
+    }, fireImmediately: true);
+    ref.listenManual(activeSessionCountsProvider, (previous, next) {
+      final remote = next.asData?.value;
+      if (remote == null || !mounted) return;
+      setState(() {
+        for (final entry in remote.entries) {
+          final focused = _countFocusNodes[entry.key]?.hasFocus ?? false;
+          if (focused) continue;
+          _counts[entry.key] = entry.value;
+        }
+        for (final id in _counts.keys.toList()) {
+          if (!remote.containsKey(id)) _counts.remove(id);
+        }
+      });
+    }, fireImmediately: true);
     ref.listenManual(
       inventoryFilteredArticlesProvider,
       (_, next) {
@@ -53,30 +88,6 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
       node.dispose();
     }
     super.dispose();
-  }
-
-  Future<void> _loadActiveSession() async {
-    setState(() => _loading = true);
-    final invRepo = ref.read(inventoryRepositoryProvider);
-    final session = await invRepo.activeSession();
-    if (!mounted) return;
-    if (session == null) {
-      setState(() {
-        _sessionId = null;
-        _counts.clear();
-        _loading = false;
-      });
-      return;
-    }
-    final lines = await invRepo.linesForSession(session.id);
-    if (!mounted) return;
-    setState(() {
-      _sessionId = session.id;
-      _counts
-        ..clear()
-        ..addAll(lines);
-      _loading = false;
-    });
   }
 
   Future<void> _startSession() async {
@@ -187,6 +198,17 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   Future<void> _finish() async {
     final sessionId = _sessionId;
     if (sessionId == null) return;
+    final total = ref.read(articlesProvider).asData?.value.length ?? 0;
+    if (_counts.length < total) {
+      final confirmed = await showBauhausConfirmDialog(
+        context: context,
+        title: StringsSv.finishInventoryUncountedTitle,
+        message: StringsSv.finishInventoryUncountedBody,
+        confirmLabel: StringsSv.finishAnyway,
+        cancelLabel: StringsSv.cancel,
+      );
+      if (confirmed != true || !mounted) return;
+    }
     await ref.read(inventoryRepositoryProvider).completeSession(sessionId);
     if (!mounted) return;
     ref.invalidate(activeSessionProvider);
@@ -286,6 +308,22 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
             ),
             child: ArticleSearchField(query: inventorySearchQueryProvider),
           ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              BauhausSpacing.md,
+              BauhausSpacing.sm,
+              BauhausSpacing.md,
+              0,
+            ),
+            child: FilterChip(
+              label: const Text(StringsSv.filterUncounted),
+              selected: ref.watch(onlyUncountedFilterProvider),
+              showCheckmark: false,
+              onSelected: (selected) => ref
+                  .read(onlyUncountedFilterProvider.notifier)
+                  .state = selected,
+            ),
+          ),
           Expanded(
             child: articlesAsync.when(
               loading: () => const Center(child: CircularProgressIndicator()),
@@ -367,6 +405,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                               focusNode: _countFocusNodes[a.id],
                               unit: view.unit,
                               initial: current,
+                              lastCount: view.lastCountedQuantity,
                               onChanged: (value) =>
                                   _onCount(context, a.id, value),
                               onSubmitted: () =>
@@ -431,12 +470,14 @@ class _QuantityField extends StatefulWidget {
     required this.unit,
     required this.initial,
     required this.onChanged,
+    this.lastCount,
     this.focusNode,
     this.onSubmitted,
   });
 
   final InventoryUnit unit;
   final double? initial;
+  final double? lastCount;
   final ValueChanged<double?> onChanged;
   final FocusNode? focusNode;
   final VoidCallback? onSubmitted;
@@ -488,40 +529,76 @@ class _QuantityFieldState extends State<_QuantityField> {
 
   @override
   Widget build(BuildContext context) {
-    return TextField(
-      controller: _controller,
-      focusNode: widget.focusNode,
-      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      textInputAction: TextInputAction.next,
-      textAlign: TextAlign.right,
-      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-            fontFeatures: const [FontFeature.tabularFigures()],
+    return Row(
+      children: [
+        IconButton(
+          visualDensity: VisualDensity.compact,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+          icon: const Icon(Icons.remove, size: 18),
+          onPressed: () => _bump(-1),
+        ),
+        Expanded(
+          child: TextField(
+            controller: _controller,
+            focusNode: widget.focusNode,
+            keyboardType:
+                const TextInputType.numberWithOptions(decimal: true),
+            textInputAction: TextInputAction.next,
+            textAlign: TextAlign.right,
+            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+            decoration: InputDecoration(
+              isDense: true,
+              hintText: widget.lastCount == null
+                  ? StringsSv.countedHint
+                  : _format(widget.lastCount),
+              suffixText: widget.unit.labelSv,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: BauhausSpacing.sm,
+                vertical: BauhausSpacing.sm,
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BauhausRadius.sm,
+                borderSide:
+                    const BorderSide(color: BauhausColors.red, width: 2),
+              ),
+            ),
+            onSubmitted: (_) => widget.onSubmitted?.call(),
+            onChanged: (raw) {
+              final trimmed = raw.trim();
+              if (trimmed.isEmpty) {
+                widget.onChanged(null);
+                return;
+              }
+              final value = double.tryParse(trimmed.replaceAll(',', '.'));
+              if (value == null || value < 0) return;
+              widget.onChanged(value);
+            },
           ),
-      decoration: InputDecoration(
-        isDense: true,
-        hintText: StringsSv.countedHint,
-        suffixText: widget.unit.labelSv,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: BauhausSpacing.sm,
-          vertical: BauhausSpacing.sm,
         ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BauhausRadius.sm,
-          borderSide: const BorderSide(color: BauhausColors.red, width: 2),
+        IconButton(
+          visualDensity: VisualDensity.compact,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+          icon: const Icon(Icons.add, size: 18),
+          onPressed: () => _bump(1),
         ),
-      ),
-      onSubmitted: (_) => widget.onSubmitted?.call(),
-      onChanged: (raw) {
-        final trimmed = raw.trim();
-        if (trimmed.isEmpty) {
-          widget.onChanged(null);
-          return;
-        }
-        final value = double.tryParse(trimmed.replaceAll(',', '.'));
-        if (value == null || value < 0) return;
-        widget.onChanged(value);
-      },
+      ],
     );
+  }
+
+  void _bump(num delta) {
+    final current =
+        double.tryParse(_controller.text.replaceAll(',', '.')) ??
+            widget.initial ??
+            widget.lastCount ??
+            0;
+    final next = (current + delta).clamp(0, double.infinity);
+    final asDouble = next.toDouble();
+    _controller.text = _format(asDouble);
+    widget.onChanged(asDouble);
   }
 
   String _format(double? value) {

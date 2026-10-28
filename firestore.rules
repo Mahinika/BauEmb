@@ -2,47 +2,29 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     // ===============================================================
-    // Assumed Data Model
+    // Team model (shared inventory)
     // ===============================================================
     //
-    // users/{userId}/articles/{articleId}
-    //   supplier: string, rajapack|pacson (required)
-    //   sku: string, 1..120 (required)
-    //   name: string, 1..300 (required)
-    //   productUrl: string http(s) <= 1000, or null (required key)
-    //   unit: string, piece|pallet (required)
-    //   piecesPerPallet: int 1..1000000, or null (required key)
-    //   unitPriceExVat: number >= 0, or null (required key)
-    //   priceUnitLabel: string <= 120, or null (required key)
-    //   targetQuantity: number 0..10000000 (required)
-    //   sortOrder: int -1000000..1000000 (required)
-    //   notes: string <= 4000, or null (required key)
-    //   manualOrder: bool (required)
-    //   updatedAt: timestamp, at most one day ahead (required)
+    // users/{userId}
+    //   teamId: safe id (required)
     //
-    // users/{userId}/sessions/{sessionId}
-    //   startedAt: timestamp (required)
-    //   completedAt: timestamp >= startedAt, or null (required key)
-    //   note: string <= 2000, or null (required key)
+    // joinCodes/{code}
+    //   teamId: safe id (required)
+    //
+    // teams/{teamId}
+    //   name: string 1..120 (required)
+    //   ownerUid: auth uid (required)
+    //   joinCode: string 4..32 (required)
     //   updatedAt: timestamp (required)
     //
-    // users/{userId}/lines/{lineId}
-    //   lineId must equal sessionId + '_' + articleId
-    //   sessionId: safe id (required)
-    //   articleId: safe id (required)
-    //   countedQuantity: number 0..10000000 (required)
-    //   updatedAt: timestamp (required)
+    // teams/{teamId}/members/{memberId}
+    //   displayName: string 1..120 (required)
+    //   joinedAt: timestamp (required)
     //
-    // users/{userId}/tombstones/{articleId}
-    //   kind: 'article' (required)
-    //   deletedAt: timestamp (required)
+    // teams/{teamId}/articles|sessions|lines|tombstones|lineTombstones
+    //   Same fields as legacy users/{userId}/... paths.
     //
-    // users/{userId}/lineTombstones/{lineId}
-    //   kind: 'line' (required)
-    //   deletedAt: timestamp (required)
-    //   lineId is sessionId + '_' + articleId
-    //
-    // Ownership is the path userId. Documents do not store email or a role.
+    // Legacy users/{userId}/... remains readable by owner for migration.
     // ===============================================================
 
     function isAuthenticated() {
@@ -58,6 +40,13 @@ service cloud.firestore {
         && id.size() > 0
         && id.size() <= 80
         && id.matches('^[A-Za-z0-9_-]+$');
+    }
+
+    function isJoinCode(code) {
+      return code is string
+        && code.size() >= 4
+        && code.size() <= 32
+        && code.matches('^[A-Za-z0-9]+$');
     }
 
     function isPlausibleTime(value) {
@@ -78,12 +67,63 @@ service cloud.firestore {
             && (value.matches('^https://.+') || value.matches('^http://.+')));
     }
 
+    function teamDoc(teamId) {
+      return get(/databases/$(database)/documents/teams/$(teamId));
+    }
+
+    function isMember(teamId) {
+      return isAuthenticated()
+        && exists(/databases/$(database)/documents/teams/$(teamId)/members/$(request.auth.uid));
+    }
+
+    function isTeamOwner(teamId) {
+      return isAuthenticated()
+        && teamDoc(teamId).data.ownerUid == request.auth.uid;
+    }
+
+    function isValidTeam(data) {
+      return data.keys().hasOnly(['name', 'ownerUid', 'joinCode', 'updatedAt'])
+        && data.keys().hasAll(['name', 'ownerUid', 'joinCode', 'updatedAt'])
+        && data.name is string
+        && data.name.size() > 0
+        && data.name.size() <= 120
+        && data.ownerUid is string
+        && data.ownerUid.size() > 0
+        && data.ownerUid.size() <= 128
+        && isJoinCode(data.joinCode)
+        && isPlausibleTime(data.updatedAt);
+    }
+
+    function isValidMember(data) {
+      return (data.keys().hasOnly(['displayName', 'joinedAt'])
+          || data.keys().hasOnly(['displayName', 'joinedAt', 'joinCode']))
+        && data.keys().hasAll(['displayName', 'joinedAt'])
+        && data.displayName is string
+        && data.displayName.size() > 0
+        && data.displayName.size() <= 120
+        && isPlausibleTime(data.joinedAt)
+        && (!('joinCode' in data) || isJoinCode(data.joinCode));
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasOnly(['teamId'])
+        && data.keys().hasAll(['teamId'])
+        && isSafeId(data.teamId);
+    }
+
+    function isValidJoinCodeDoc(data) {
+      return data.keys().hasOnly(['teamId'])
+        && data.keys().hasAll(['teamId'])
+        && isSafeId(data.teamId);
+    }
+
     function isValidArticle(data) {
       return data.keys().hasOnly([
           'supplier', 'sku', 'name', 'productUrl', 'unit',
           'piecesPerPallet', 'unitPriceExVat', 'priceUnitLabel',
           'targetQuantity', 'sortOrder', 'notes',
-          'manualOrder', 'updatedAt'
+          'manualOrder', 'updatedAt',
+          'orderedAt', 'orderedBy'
         ])
         && data.keys().hasAll([
           'supplier', 'sku', 'name', 'productUrl', 'unit',
@@ -117,17 +157,27 @@ service cloud.firestore {
         && data.sortOrder <= 1000000
         && isOptionalText(data.notes, 4000)
         && data.manualOrder is bool
-        && isPlausibleTime(data.updatedAt);
+        && isPlausibleTime(data.updatedAt)
+        && (!('orderedAt' in data) || data.orderedAt == null || isPlausibleTime(data.orderedAt))
+        && (!('orderedBy' in data) || data.orderedBy == null
+            || (data.orderedBy is string && data.orderedBy.size() <= 128));
     }
 
     function isValidSession(data) {
-      return data.keys().hasOnly(['startedAt', 'completedAt', 'note', 'updatedAt'])
+      return data.keys().hasOnly([
+          'startedAt', 'completedAt', 'note', 'updatedAt',
+          'startedBy', 'completedBy'
+        ])
         && data.keys().hasAll(['startedAt', 'completedAt', 'note', 'updatedAt'])
         && isPlausibleTime(data.startedAt)
         && (data.completedAt == null
             || (isPlausibleTime(data.completedAt) && data.completedAt >= data.startedAt))
         && isOptionalText(data.note, 2000)
-        && isPlausibleTime(data.updatedAt);
+        && isPlausibleTime(data.updatedAt)
+        && (!('startedBy' in data) || data.startedBy == null
+            || (data.startedBy is string && data.startedBy.size() <= 128))
+        && (!('completedBy' in data) || data.completedBy == null
+            || (data.completedBy is string && data.completedBy.size() <= 128));
     }
 
     function isValidLineId(lineId) {
@@ -138,7 +188,9 @@ service cloud.firestore {
     }
 
     function isValidLine(lineId, data) {
-      return data.keys().hasOnly(['sessionId', 'articleId', 'countedQuantity', 'updatedAt'])
+      return data.keys().hasOnly([
+          'sessionId', 'articleId', 'countedQuantity', 'updatedAt', 'countedBy'
+        ])
         && data.keys().hasAll(['sessionId', 'articleId', 'countedQuantity', 'updatedAt'])
         && isSafeId(data.sessionId)
         && isSafeId(data.articleId)
@@ -147,7 +199,9 @@ service cloud.firestore {
         && data.countedQuantity is number
         && data.countedQuantity >= 0
         && data.countedQuantity <= 10000000
-        && isPlausibleTime(data.updatedAt);
+        && isPlausibleTime(data.updatedAt)
+        && (!('countedBy' in data) || data.countedBy == null
+            || (data.countedBy is string && data.countedBy.size() <= 128));
     }
 
     function isValidArticleTombstone(articleId, data) {
@@ -174,41 +228,110 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      allow read, write: if false;
+      allow read: if isOwner(userId);
+      allow create, update: if isOwner(userId)
+        && isValidUserProfile(request.resource.data)
+        && exists(/databases/$(database)/documents/teams/$(request.resource.data.teamId)/members/$(userId));
+      allow delete: if false;
 
       match /articles/{articleId} {
         allow read: if isOwner(userId);
-        allow create, update: if isOwner(userId)
-          && isSafeId(articleId)
-          && isValidArticle(request.resource.data);
-        allow delete: if isOwner(userId) && isSafeId(articleId);
+        allow create, update, delete: if false;
       }
 
       match /sessions/{sessionId} {
         allow read: if isOwner(userId);
-        allow create, update: if isOwner(userId)
+        allow create, update, delete: if false;
+      }
+
+      match /lines/{lineId} {
+        allow read: if isOwner(userId);
+        allow create, update, delete: if false;
+      }
+
+      match /tombstones/{articleId} {
+        allow read: if isOwner(userId);
+        allow create, update, delete: if false;
+      }
+
+      match /lineTombstones/{lineId} {
+        allow read: if isOwner(userId);
+        allow create, update, delete: if false;
+      }
+    }
+
+    match /joinCodes/{code} {
+      allow read: if isAuthenticated() && isJoinCode(code);
+      allow create: if isAuthenticated()
+        && isJoinCode(code)
+        && isValidJoinCodeDoc(request.resource.data)
+        && isTeamOwner(request.resource.data.teamId);
+      allow update: if isAuthenticated()
+        && isJoinCode(code)
+        && isValidJoinCodeDoc(request.resource.data)
+        && isTeamOwner(request.resource.data.teamId);
+      allow delete: if isAuthenticated()
+        && isTeamOwner(resource.data.teamId);
+    }
+
+    match /teams/{teamId} {
+      allow read: if isMember(teamId);
+      allow create: if isAuthenticated()
+        && isSafeId(teamId)
+        && isValidTeam(request.resource.data)
+        && request.resource.data.ownerUid == request.auth.uid;
+      allow update: if isTeamOwner(teamId)
+        && isValidTeam(request.resource.data)
+        && request.resource.data.ownerUid == resource.data.ownerUid;
+      allow delete: if false;
+
+      match /members/{memberId} {
+        allow read: if isMember(teamId);
+        allow create: if isAuthenticated()
+          && isSafeId(memberId)
+          && memberId == request.auth.uid
+          && isValidMember(request.resource.data)
+          && (
+            teamDoc(teamId).data.ownerUid == request.auth.uid
+            || request.resource.data.joinCode == teamDoc(teamId).data.joinCode
+          );
+        allow update: if false;
+        allow delete: if isTeamOwner(teamId) && memberId != request.auth.uid;
+      }
+
+      match /articles/{articleId} {
+        allow read: if isMember(teamId);
+        allow create, update: if isMember(teamId)
+          && isSafeId(articleId)
+          && isValidArticle(request.resource.data);
+        allow delete: if isMember(teamId) && isSafeId(articleId);
+      }
+
+      match /sessions/{sessionId} {
+        allow read: if isMember(teamId);
+        allow create, update: if isMember(teamId)
           && isSafeId(sessionId)
           && isValidSession(request.resource.data);
         allow delete: if false;
       }
 
       match /lines/{lineId} {
-        allow read: if isOwner(userId);
-        allow create, update: if isOwner(userId)
+        allow read: if isMember(teamId);
+        allow create, update: if isMember(teamId)
           && isValidLine(lineId, request.resource.data);
-        allow delete: if isOwner(userId) && isValidLineId(lineId);
+        allow delete: if isMember(teamId) && isValidLineId(lineId);
       }
 
       match /tombstones/{articleId} {
-        allow read: if isOwner(userId);
-        allow create, update: if isOwner(userId)
+        allow read: if isMember(teamId);
+        allow create, update: if isMember(teamId)
           && isValidArticleTombstone(articleId, request.resource.data);
         allow delete: if false;
       }
 
       match /lineTombstones/{lineId} {
-        allow read: if isOwner(userId);
-        allow create, update: if isOwner(userId)
+        allow read: if isMember(teamId);
+        allow create, update: if isMember(teamId)
           && isValidLineTombstone(lineId, request.resource.data);
         allow delete: if false;
       }

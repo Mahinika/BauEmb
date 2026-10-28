@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/article_repository.dart';
+import '../../data/backup/backup_export.dart';
 import '../../domain/inventory_math.dart';
 import '../../domain/inventory_status.dart';
 import '../../domain/inventory_unit.dart';
@@ -22,6 +23,9 @@ import '../catalog/article_search_field.dart';
 import '../catalog/import_screen.dart';
 import '../catalog/refresh_pieces_per_pallet_screen.dart';
 import '../catalog/refresh_prices_screen.dart';
+import '../history/history_screen.dart';
+import '../team/team_setup_screen.dart';
+import 'article_reorder_screen.dart';
 import '../../domain/article_price.dart';
 import '../sheet/sheet_table.dart';
 import 'sync_notice_banner.dart';
@@ -75,6 +79,28 @@ class HomeScreen extends ConsumerWidget {
                       builder: (_) => const RefreshPricesScreen(),
                     ),
                   );
+                case 'team':
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const TeamScreen(),
+                    ),
+                  );
+                case 'history':
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const HistoryScreen(),
+                    ),
+                  );
+                case 'reorder':
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const ArticleReorderScreen(),
+                    ),
+                  );
+                case 'sync':
+                  _runManualSync(context, ref);
+                case 'export':
+                  _exportBackup(context, ref);
                 case 'signout':
                   confirmSignOut(context, ref);
               }
@@ -104,6 +130,51 @@ class HomeScreen extends ConsumerWidget {
                   child: ListTile(
                     leading: const Icon(Icons.payments_outlined),
                     title: const Text(StringsSv.refreshPricesTitle),
+                    contentPadding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'team',
+                  child: ListTile(
+                    leading: const Icon(Icons.groups_outlined),
+                    title: const Text(StringsSv.teamMenu),
+                    contentPadding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'history',
+                  child: ListTile(
+                    leading: const Icon(Icons.history),
+                    title: const Text(StringsSv.historyTitle),
+                    contentPadding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'reorder',
+                  child: ListTile(
+                    leading: const Icon(Icons.reorder),
+                    title: const Text(StringsSv.reorderArticles),
+                    contentPadding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'sync',
+                  child: ListTile(
+                    leading: const Icon(Icons.sync),
+                    title: const Text(StringsSv.syncNow),
+                    contentPadding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'export',
+                  child: ListTile(
+                    leading: const Icon(Icons.backup_outlined),
+                    title: const Text(StringsSv.exportBackup),
                     contentPadding: EdgeInsets.zero,
                     visualDensity: VisualDensity.compact,
                   ),
@@ -388,4 +459,34 @@ Widget _homeCell(ArticleView view, _HomeCol kind) {
         maxLines: 2,
       ),
   };
+}
+
+Future<void> _runManualSync(BuildContext context, WidgetRef ref) async {
+  try {
+    await ref.read(manualSyncProvider.future);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text(StringsSv.syncSuccess)),
+    );
+  } catch (e) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('${StringsSv.syncSaveFailed} $e')),
+    );
+  }
+}
+
+Future<void> _exportBackup(BuildContext context, WidgetRef ref) async {
+  try {
+    await BackupExportService(ref.read(databaseProvider)).shareJsonBackup();
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text(StringsSv.exportBackupDone)),
+    );
+  } catch (e) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('$e')),
+    );
+  }
 }

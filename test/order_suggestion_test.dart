@@ -63,6 +63,18 @@ void main() {
     expect(line.manual, isTrue);
   });
 
+  test('beställd artikel syns inte på listan', () {
+    expect(
+      suggestOrder(
+        targetQuantity: 10,
+        countedQuantity: 2,
+        manualOrder: false,
+        orderedAt: DateTime(2026),
+      ),
+      isNull,
+    );
+  });
+
   test('tillräcklig räkning rensar manuell flagga', () {
     expect(
       shouldClearManualOrder(

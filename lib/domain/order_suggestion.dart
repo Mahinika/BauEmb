@@ -18,7 +18,10 @@ OrderSuggestion? suggestOrder({
   required double targetQuantity,
   required double? countedQuantity,
   required bool manualOrder,
+  DateTime? orderedAt,
 }) {
+  if (orderedAt != null) return null;
+
   final shortage = countedQuantity != null && countedQuantity < targetQuantity
       ? targetQuantity - countedQuantity
       : null;
@@ -49,5 +52,14 @@ bool shouldClearManualOrder({
   required double? countedQuantity,
 }) {
   if (!manualOrder || countedQuantity == null) return false;
+  return countedQuantity >= targetQuantity;
+}
+
+bool shouldClearOrdered({
+  required DateTime? orderedAt,
+  required double targetQuantity,
+  required double? countedQuantity,
+}) {
+  if (orderedAt == null || countedQuantity == null) return false;
   return countedQuantity >= targetQuantity;
 }

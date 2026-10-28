@@ -18,6 +18,8 @@ class Articles extends Table {
   TextColumn get notes => text().nullable()();
   BoolColumn get manualOrder =>
       boolean().withDefault(const Constant(false))();
+  DateTimeColumn get orderedAt => dateTime().nullable()();
+  TextColumn get orderedBy => text().nullable()();
   DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
 
   @override
@@ -29,6 +31,8 @@ class InventorySessions extends Table {
   DateTimeColumn get startedAt => dateTime()();
   DateTimeColumn get completedAt => dateTime().nullable()();
   TextColumn get note => text().nullable()();
+  TextColumn get startedBy => text().nullable()();
+  TextColumn get completedBy => text().nullable()();
   DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
 
   @override
@@ -39,6 +43,7 @@ class InventoryLines extends Table {
   TextColumn get sessionId => text().references(InventorySessions, #id)();
   TextColumn get articleId => text().references(Articles, #id)();
   RealColumn get countedQuantity => real()();
+  TextColumn get countedBy => text().nullable()();
   DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
 
   @override
@@ -65,7 +70,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -98,6 +103,41 @@ class AppDatabase extends _$AppDatabase {
               articles.priceUnitLabel.name,
             )) {
               await m.addColumn(articles, articles.priceUnitLabel);
+            }
+          }
+          if (from < 5) {
+            if (!await _hasColumn(
+              articles.actualTableName,
+              articles.orderedAt.name,
+            )) {
+              await m.addColumn(articles, articles.orderedAt);
+            }
+            if (!await _hasColumn(
+              articles.actualTableName,
+              articles.orderedBy.name,
+            )) {
+              await m.addColumn(articles, articles.orderedBy);
+            }
+            if (!await _hasColumn(
+              inventorySessions.actualTableName,
+              inventorySessions.startedBy.name,
+            )) {
+              await m.addColumn(inventorySessions, inventorySessions.startedBy);
+            }
+            if (!await _hasColumn(
+              inventorySessions.actualTableName,
+              inventorySessions.completedBy.name,
+            )) {
+              await m.addColumn(
+                inventorySessions,
+                inventorySessions.completedBy,
+              );
+            }
+            if (!await _hasColumn(
+              inventoryLines.actualTableName,
+              inventoryLines.countedBy.name,
+            )) {
+              await m.addColumn(inventoryLines, inventoryLines.countedBy);
             }
           }
         },

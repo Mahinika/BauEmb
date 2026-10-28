@@ -187,4 +187,57 @@ abstract final class StringsSv {
       'Tillåt installation av appar från den här appen i inställningarna, tryck sedan Uppdatera igen.';
   static const updateInstallFailed =
       'Kunde inte starta installationen. Försök igen eller ladda ner APK från GitHub Releases.';
+  static const defaultTeamName = 'Packlager';
+  static const authRequiredForTeam = 'Logga in för att hantera lagret.';
+  static const teamSetupTitle = 'Delat lager';
+  static const teamSetupIntro =
+      'Skapa ett lager för er grupp eller gå med med en kod från en kollega.';
+  static const teamCreate = 'Skapa';
+  static const teamJoin = 'Gå med';
+  static const teamName = 'Lagrets namn';
+  static const teamJoinCode = 'Inbjudningskod';
+  static const teamCreateAction = 'Skapa lager';
+  static const teamJoinAction = 'Gå med i lager';
+  static const teamTitle = 'Team';
+  static const teamMissing = 'Inget lager valt';
+  static const teamInviteHint =
+      'Dela koden med kollegor som ska se samma katalog och inventering.';
+  static const teamCodeCopied = 'Kod kopierad';
+  static const teamRotateCode = 'Byt inbjudningskod';
+  static const teamMembers = 'Medlemmar';
+  static const teamOwner = 'Ägare';
+  static const teamRemoveMemberTitle = 'Ta bort medlem?';
+  static const teamRemoveMemberBody =
+      'Personen kan inte längre se lagret förrän hen går med igen med koden.';
+  static const teamMenu = 'Team och kod';
+  static const historyTitle = 'Inventeringshistorik';
+  static const historyEmpty = 'Inga avslutade inventeringar ännu';
+  static String historyLine(int counted, int underTarget) =>
+      '$counted räknade · $underTarget under mål';
+  static const exportBackup = 'Exportera backup (JSON)';
+  static const exportBackupDone = 'Backup delad';
+  static const filterUncounted = 'Ej räknade';
+  static const finishInventoryUncountedTitle = 'Oräknade artiklar';
+  static const finishInventoryUncountedBody =
+      'Det finns artiklar utan räknat värde. Avsluta inventeringen ändå?';
+  static const finishAnyway = 'Avsluta ändå';
+  static const reorderArticles = 'Ändra hyllordning';
+  static const reorderDone = 'Ordning sparad';
+  static const sameAsLastCount = 'Samma som förra';
+  static String lastSynced(String time) => 'Senast synkat $time';
+  static const onTheWay = 'På väg';
+  static String orderedByLabel(String name, String date) =>
+      'Beställd av $name · $date';
+  static const shareOrder = 'Dela beställning';
+  static const shareOrderPerSupplier = 'Dela per leverantör';
+  static String weeksOfCoverLabel(int weeks) => 'Räcker ca $weeks v';
+  static const suggestTargetFromUsage = 'Föreslå mål (8 v)';
+  static const articleHistory = 'Historik';
+  static String consumptionPerWeekLabel(double value) =>
+      'Förbrukning ca ${value.toStringAsFixed(1)} / vecka';
+  static const undo = 'Ångra';
+  static const articleDeleted = 'Artikel borttagen';
+  static const reorderHint = 'Dra för att sortera som i lagret';
+  static const colleaguesReadmeHint =
+      'Kollegor: ladda ner APK, skapa konto och ange inbjudningskoden.';
 }

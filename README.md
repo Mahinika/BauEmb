@@ -22,11 +22,17 @@ Android-app för snabb inventering av packemballage från **Rajapack** och **Pac
 
 Rajapack använder samma Algolia-sök som webbshoppen. Pacson söker via `pacson.se/sokresultat`. Om leverantören blockerar trafik eller sidlayout ändras kan du fylla i fälten manuellt.
 
-## Konto
+## Konto och delat lager
 
-Första starten visar inloggning. Skapa ett konto med e-post och ett lösenord på minst 8 tecken. Samma e-post efter en ominstallation hämtar tillbaka artiklarna och inventeringshistoriken.
+Varje person loggar in med eget konto. **Skapa lager** eller **Gå med** med inbjudningskod under första starten. Alla i samma lager ser samma katalog, inventering och beställningslista; ändringar synkas live.
 
-Logga ut tar bort kopian på telefonen efter att den skickats till kontot. En annan användare på samma telefon ser inte den förra användarens data.
+**Kollegor:** ladda ner APK från [GitHub Releases](https://github.com/Mahinika/BauEmb/releases), skapa konto i appen och ange koden under **Mer → Team och kod**.
+
+Första gången du uppdaterar från äldre versioner migreras din befintliga data automatiskt till ett nytt team som du äger.
+
+Första starten visar inloggning. Skapa ett konto med e-post och ett lösenord på minst 8 tecken.
+
+Logga ut tar bort kopian på telefonen efter att den skickats till lagret i molnet. Logga in igen med samma konto så hämtas datan tillbaka.
 
 Firebase-projekt: `bauemb-pack`. Databasen heter `bauemb`.
 

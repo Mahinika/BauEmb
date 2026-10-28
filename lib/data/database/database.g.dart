@@ -146,6 +146,28 @@ class $ArticlesTable extends Articles with TableInfo<$ArticlesTable, Article> {
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _orderedAtMeta = const VerificationMeta(
+    'orderedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> orderedAt = GeneratedColumn<DateTime>(
+    'ordered_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _orderedByMeta = const VerificationMeta(
+    'orderedBy',
+  );
+  @override
+  late final GeneratedColumn<String> orderedBy = GeneratedColumn<String>(
+    'ordered_by',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _updatedAtMeta = const VerificationMeta(
     'updatedAt',
   );
@@ -173,6 +195,8 @@ class $ArticlesTable extends Articles with TableInfo<$ArticlesTable, Article> {
     sortOrder,
     notes,
     manualOrder,
+    orderedAt,
+    orderedBy,
     updatedAt,
   ];
   @override
@@ -289,6 +313,18 @@ class $ArticlesTable extends Articles with TableInfo<$ArticlesTable, Article> {
         ),
       );
     }
+    if (data.containsKey('ordered_at')) {
+      context.handle(
+        _orderedAtMeta,
+        orderedAt.isAcceptableOrUnknown(data['ordered_at']!, _orderedAtMeta),
+      );
+    }
+    if (data.containsKey('ordered_by')) {
+      context.handle(
+        _orderedByMeta,
+        orderedBy.isAcceptableOrUnknown(data['ordered_by']!, _orderedByMeta),
+      );
+    }
     if (data.containsKey('updated_at')) {
       context.handle(
         _updatedAtMeta,
@@ -356,6 +392,14 @@ class $ArticlesTable extends Articles with TableInfo<$ArticlesTable, Article> {
         DriftSqlType.bool,
         data['${effectivePrefix}manual_order'],
       )!,
+      orderedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}ordered_at'],
+      ),
+      orderedBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}ordered_by'],
+      ),
       updatedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}updated_at'],
@@ -383,6 +427,8 @@ class Article extends DataClass implements Insertable<Article> {
   final int sortOrder;
   final String? notes;
   final bool manualOrder;
+  final DateTime? orderedAt;
+  final String? orderedBy;
   final DateTime updatedAt;
   const Article({
     required this.id,
@@ -398,6 +444,8 @@ class Article extends DataClass implements Insertable<Article> {
     required this.sortOrder,
     this.notes,
     required this.manualOrder,
+    this.orderedAt,
+    this.orderedBy,
     required this.updatedAt,
   });
   @override
@@ -426,6 +474,12 @@ class Article extends DataClass implements Insertable<Article> {
       map['notes'] = Variable<String>(notes);
     }
     map['manual_order'] = Variable<bool>(manualOrder);
+    if (!nullToAbsent || orderedAt != null) {
+      map['ordered_at'] = Variable<DateTime>(orderedAt);
+    }
+    if (!nullToAbsent || orderedBy != null) {
+      map['ordered_by'] = Variable<String>(orderedBy);
+    }
     map['updated_at'] = Variable<DateTime>(updatedAt);
     return map;
   }
@@ -455,6 +509,12 @@ class Article extends DataClass implements Insertable<Article> {
           ? const Value.absent()
           : Value(notes),
       manualOrder: Value(manualOrder),
+      orderedAt: orderedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(orderedAt),
+      orderedBy: orderedBy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(orderedBy),
       updatedAt: Value(updatedAt),
     );
   }
@@ -478,6 +538,8 @@ class Article extends DataClass implements Insertable<Article> {
       sortOrder: serializer.fromJson<int>(json['sortOrder']),
       notes: serializer.fromJson<String?>(json['notes']),
       manualOrder: serializer.fromJson<bool>(json['manualOrder']),
+      orderedAt: serializer.fromJson<DateTime?>(json['orderedAt']),
+      orderedBy: serializer.fromJson<String?>(json['orderedBy']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
   }
@@ -498,6 +560,8 @@ class Article extends DataClass implements Insertable<Article> {
       'sortOrder': serializer.toJson<int>(sortOrder),
       'notes': serializer.toJson<String?>(notes),
       'manualOrder': serializer.toJson<bool>(manualOrder),
+      'orderedAt': serializer.toJson<DateTime?>(orderedAt),
+      'orderedBy': serializer.toJson<String?>(orderedBy),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
   }
@@ -516,6 +580,8 @@ class Article extends DataClass implements Insertable<Article> {
     int? sortOrder,
     Value<String?> notes = const Value.absent(),
     bool? manualOrder,
+    Value<DateTime?> orderedAt = const Value.absent(),
+    Value<String?> orderedBy = const Value.absent(),
     DateTime? updatedAt,
   }) => Article(
     id: id ?? this.id,
@@ -537,6 +603,8 @@ class Article extends DataClass implements Insertable<Article> {
     sortOrder: sortOrder ?? this.sortOrder,
     notes: notes.present ? notes.value : this.notes,
     manualOrder: manualOrder ?? this.manualOrder,
+    orderedAt: orderedAt.present ? orderedAt.value : this.orderedAt,
+    orderedBy: orderedBy.present ? orderedBy.value : this.orderedBy,
     updatedAt: updatedAt ?? this.updatedAt,
   );
   Article copyWithCompanion(ArticlesCompanion data) {
@@ -566,6 +634,8 @@ class Article extends DataClass implements Insertable<Article> {
       manualOrder: data.manualOrder.present
           ? data.manualOrder.value
           : this.manualOrder,
+      orderedAt: data.orderedAt.present ? data.orderedAt.value : this.orderedAt,
+      orderedBy: data.orderedBy.present ? data.orderedBy.value : this.orderedBy,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
   }
@@ -586,6 +656,8 @@ class Article extends DataClass implements Insertable<Article> {
           ..write('sortOrder: $sortOrder, ')
           ..write('notes: $notes, ')
           ..write('manualOrder: $manualOrder, ')
+          ..write('orderedAt: $orderedAt, ')
+          ..write('orderedBy: $orderedBy, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
@@ -606,6 +678,8 @@ class Article extends DataClass implements Insertable<Article> {
     sortOrder,
     notes,
     manualOrder,
+    orderedAt,
+    orderedBy,
     updatedAt,
   );
   @override
@@ -625,6 +699,8 @@ class Article extends DataClass implements Insertable<Article> {
           other.sortOrder == this.sortOrder &&
           other.notes == this.notes &&
           other.manualOrder == this.manualOrder &&
+          other.orderedAt == this.orderedAt &&
+          other.orderedBy == this.orderedBy &&
           other.updatedAt == this.updatedAt);
 }
 
@@ -642,6 +718,8 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
   final Value<int> sortOrder;
   final Value<String?> notes;
   final Value<bool> manualOrder;
+  final Value<DateTime?> orderedAt;
+  final Value<String?> orderedBy;
   final Value<DateTime> updatedAt;
   final Value<int> rowid;
   const ArticlesCompanion({
@@ -658,6 +736,8 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
     this.sortOrder = const Value.absent(),
     this.notes = const Value.absent(),
     this.manualOrder = const Value.absent(),
+    this.orderedAt = const Value.absent(),
+    this.orderedBy = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -675,6 +755,8 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
     this.sortOrder = const Value.absent(),
     this.notes = const Value.absent(),
     this.manualOrder = const Value.absent(),
+    this.orderedAt = const Value.absent(),
+    this.orderedBy = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
@@ -697,6 +779,8 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
     Expression<int>? sortOrder,
     Expression<String>? notes,
     Expression<bool>? manualOrder,
+    Expression<DateTime>? orderedAt,
+    Expression<String>? orderedBy,
     Expression<DateTime>? updatedAt,
     Expression<int>? rowid,
   }) {
@@ -714,6 +798,8 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
       if (sortOrder != null) 'sort_order': sortOrder,
       if (notes != null) 'notes': notes,
       if (manualOrder != null) 'manual_order': manualOrder,
+      if (orderedAt != null) 'ordered_at': orderedAt,
+      if (orderedBy != null) 'ordered_by': orderedBy,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (rowid != null) 'rowid': rowid,
     });
@@ -733,6 +819,8 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
     Value<int>? sortOrder,
     Value<String?>? notes,
     Value<bool>? manualOrder,
+    Value<DateTime?>? orderedAt,
+    Value<String?>? orderedBy,
     Value<DateTime>? updatedAt,
     Value<int>? rowid,
   }) {
@@ -750,6 +838,8 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
       sortOrder: sortOrder ?? this.sortOrder,
       notes: notes ?? this.notes,
       manualOrder: manualOrder ?? this.manualOrder,
+      orderedAt: orderedAt ?? this.orderedAt,
+      orderedBy: orderedBy ?? this.orderedBy,
       updatedAt: updatedAt ?? this.updatedAt,
       rowid: rowid ?? this.rowid,
     );
@@ -797,6 +887,12 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
     if (manualOrder.present) {
       map['manual_order'] = Variable<bool>(manualOrder.value);
     }
+    if (orderedAt.present) {
+      map['ordered_at'] = Variable<DateTime>(orderedAt.value);
+    }
+    if (orderedBy.present) {
+      map['ordered_by'] = Variable<String>(orderedBy.value);
+    }
     if (updatedAt.present) {
       map['updated_at'] = Variable<DateTime>(updatedAt.value);
     }
@@ -822,6 +918,8 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
           ..write('sortOrder: $sortOrder, ')
           ..write('notes: $notes, ')
           ..write('manualOrder: $manualOrder, ')
+          ..write('orderedAt: $orderedAt, ')
+          ..write('orderedBy: $orderedBy, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -875,6 +973,28 @@ class $InventorySessionsTable extends InventorySessions
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _startedByMeta = const VerificationMeta(
+    'startedBy',
+  );
+  @override
+  late final GeneratedColumn<String> startedBy = GeneratedColumn<String>(
+    'started_by',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _completedByMeta = const VerificationMeta(
+    'completedBy',
+  );
+  @override
+  late final GeneratedColumn<String> completedBy = GeneratedColumn<String>(
+    'completed_by',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _updatedAtMeta = const VerificationMeta(
     'updatedAt',
   );
@@ -893,6 +1013,8 @@ class $InventorySessionsTable extends InventorySessions
     startedAt,
     completedAt,
     note,
+    startedBy,
+    completedBy,
     updatedAt,
   ];
   @override
@@ -935,6 +1057,21 @@ class $InventorySessionsTable extends InventorySessions
         note.isAcceptableOrUnknown(data['note']!, _noteMeta),
       );
     }
+    if (data.containsKey('started_by')) {
+      context.handle(
+        _startedByMeta,
+        startedBy.isAcceptableOrUnknown(data['started_by']!, _startedByMeta),
+      );
+    }
+    if (data.containsKey('completed_by')) {
+      context.handle(
+        _completedByMeta,
+        completedBy.isAcceptableOrUnknown(
+          data['completed_by']!,
+          _completedByMeta,
+        ),
+      );
+    }
     if (data.containsKey('updated_at')) {
       context.handle(
         _updatedAtMeta,
@@ -966,6 +1103,14 @@ class $InventorySessionsTable extends InventorySessions
         DriftSqlType.string,
         data['${effectivePrefix}note'],
       ),
+      startedBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}started_by'],
+      ),
+      completedBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}completed_by'],
+      ),
       updatedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}updated_at'],
@@ -985,12 +1130,16 @@ class InventorySession extends DataClass
   final DateTime startedAt;
   final DateTime? completedAt;
   final String? note;
+  final String? startedBy;
+  final String? completedBy;
   final DateTime updatedAt;
   const InventorySession({
     required this.id,
     required this.startedAt,
     this.completedAt,
     this.note,
+    this.startedBy,
+    this.completedBy,
     required this.updatedAt,
   });
   @override
@@ -1004,6 +1153,12 @@ class InventorySession extends DataClass
     if (!nullToAbsent || note != null) {
       map['note'] = Variable<String>(note);
     }
+    if (!nullToAbsent || startedBy != null) {
+      map['started_by'] = Variable<String>(startedBy);
+    }
+    if (!nullToAbsent || completedBy != null) {
+      map['completed_by'] = Variable<String>(completedBy);
+    }
     map['updated_at'] = Variable<DateTime>(updatedAt);
     return map;
   }
@@ -1016,6 +1171,12 @@ class InventorySession extends DataClass
           ? const Value.absent()
           : Value(completedAt),
       note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+      startedBy: startedBy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(startedBy),
+      completedBy: completedBy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(completedBy),
       updatedAt: Value(updatedAt),
     );
   }
@@ -1030,6 +1191,8 @@ class InventorySession extends DataClass
       startedAt: serializer.fromJson<DateTime>(json['startedAt']),
       completedAt: serializer.fromJson<DateTime?>(json['completedAt']),
       note: serializer.fromJson<String?>(json['note']),
+      startedBy: serializer.fromJson<String?>(json['startedBy']),
+      completedBy: serializer.fromJson<String?>(json['completedBy']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
   }
@@ -1041,6 +1204,8 @@ class InventorySession extends DataClass
       'startedAt': serializer.toJson<DateTime>(startedAt),
       'completedAt': serializer.toJson<DateTime?>(completedAt),
       'note': serializer.toJson<String?>(note),
+      'startedBy': serializer.toJson<String?>(startedBy),
+      'completedBy': serializer.toJson<String?>(completedBy),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
   }
@@ -1050,12 +1215,16 @@ class InventorySession extends DataClass
     DateTime? startedAt,
     Value<DateTime?> completedAt = const Value.absent(),
     Value<String?> note = const Value.absent(),
+    Value<String?> startedBy = const Value.absent(),
+    Value<String?> completedBy = const Value.absent(),
     DateTime? updatedAt,
   }) => InventorySession(
     id: id ?? this.id,
     startedAt: startedAt ?? this.startedAt,
     completedAt: completedAt.present ? completedAt.value : this.completedAt,
     note: note.present ? note.value : this.note,
+    startedBy: startedBy.present ? startedBy.value : this.startedBy,
+    completedBy: completedBy.present ? completedBy.value : this.completedBy,
     updatedAt: updatedAt ?? this.updatedAt,
   );
   InventorySession copyWithCompanion(InventorySessionsCompanion data) {
@@ -1066,6 +1235,10 @@ class InventorySession extends DataClass
           ? data.completedAt.value
           : this.completedAt,
       note: data.note.present ? data.note.value : this.note,
+      startedBy: data.startedBy.present ? data.startedBy.value : this.startedBy,
+      completedBy: data.completedBy.present
+          ? data.completedBy.value
+          : this.completedBy,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
   }
@@ -1077,13 +1250,23 @@ class InventorySession extends DataClass
           ..write('startedAt: $startedAt, ')
           ..write('completedAt: $completedAt, ')
           ..write('note: $note, ')
+          ..write('startedBy: $startedBy, ')
+          ..write('completedBy: $completedBy, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, startedAt, completedAt, note, updatedAt);
+  int get hashCode => Object.hash(
+    id,
+    startedAt,
+    completedAt,
+    note,
+    startedBy,
+    completedBy,
+    updatedAt,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1092,6 +1275,8 @@ class InventorySession extends DataClass
           other.startedAt == this.startedAt &&
           other.completedAt == this.completedAt &&
           other.note == this.note &&
+          other.startedBy == this.startedBy &&
+          other.completedBy == this.completedBy &&
           other.updatedAt == this.updatedAt);
 }
 
@@ -1100,6 +1285,8 @@ class InventorySessionsCompanion extends UpdateCompanion<InventorySession> {
   final Value<DateTime> startedAt;
   final Value<DateTime?> completedAt;
   final Value<String?> note;
+  final Value<String?> startedBy;
+  final Value<String?> completedBy;
   final Value<DateTime> updatedAt;
   final Value<int> rowid;
   const InventorySessionsCompanion({
@@ -1107,6 +1294,8 @@ class InventorySessionsCompanion extends UpdateCompanion<InventorySession> {
     this.startedAt = const Value.absent(),
     this.completedAt = const Value.absent(),
     this.note = const Value.absent(),
+    this.startedBy = const Value.absent(),
+    this.completedBy = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -1115,6 +1304,8 @@ class InventorySessionsCompanion extends UpdateCompanion<InventorySession> {
     required DateTime startedAt,
     this.completedAt = const Value.absent(),
     this.note = const Value.absent(),
+    this.startedBy = const Value.absent(),
+    this.completedBy = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
@@ -1124,6 +1315,8 @@ class InventorySessionsCompanion extends UpdateCompanion<InventorySession> {
     Expression<DateTime>? startedAt,
     Expression<DateTime>? completedAt,
     Expression<String>? note,
+    Expression<String>? startedBy,
+    Expression<String>? completedBy,
     Expression<DateTime>? updatedAt,
     Expression<int>? rowid,
   }) {
@@ -1132,6 +1325,8 @@ class InventorySessionsCompanion extends UpdateCompanion<InventorySession> {
       if (startedAt != null) 'started_at': startedAt,
       if (completedAt != null) 'completed_at': completedAt,
       if (note != null) 'note': note,
+      if (startedBy != null) 'started_by': startedBy,
+      if (completedBy != null) 'completed_by': completedBy,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (rowid != null) 'rowid': rowid,
     });
@@ -1142,6 +1337,8 @@ class InventorySessionsCompanion extends UpdateCompanion<InventorySession> {
     Value<DateTime>? startedAt,
     Value<DateTime?>? completedAt,
     Value<String?>? note,
+    Value<String?>? startedBy,
+    Value<String?>? completedBy,
     Value<DateTime>? updatedAt,
     Value<int>? rowid,
   }) {
@@ -1150,6 +1347,8 @@ class InventorySessionsCompanion extends UpdateCompanion<InventorySession> {
       startedAt: startedAt ?? this.startedAt,
       completedAt: completedAt ?? this.completedAt,
       note: note ?? this.note,
+      startedBy: startedBy ?? this.startedBy,
+      completedBy: completedBy ?? this.completedBy,
       updatedAt: updatedAt ?? this.updatedAt,
       rowid: rowid ?? this.rowid,
     );
@@ -1170,6 +1369,12 @@ class InventorySessionsCompanion extends UpdateCompanion<InventorySession> {
     if (note.present) {
       map['note'] = Variable<String>(note.value);
     }
+    if (startedBy.present) {
+      map['started_by'] = Variable<String>(startedBy.value);
+    }
+    if (completedBy.present) {
+      map['completed_by'] = Variable<String>(completedBy.value);
+    }
     if (updatedAt.present) {
       map['updated_at'] = Variable<DateTime>(updatedAt.value);
     }
@@ -1186,6 +1391,8 @@ class InventorySessionsCompanion extends UpdateCompanion<InventorySession> {
           ..write('startedAt: $startedAt, ')
           ..write('completedAt: $completedAt, ')
           ..write('note: $note, ')
+          ..write('startedBy: $startedBy, ')
+          ..write('completedBy: $completedBy, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -1232,6 +1439,17 @@ class $InventoryLinesTable extends InventoryLines
     type: DriftSqlType.double,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _countedByMeta = const VerificationMeta(
+    'countedBy',
+  );
+  @override
+  late final GeneratedColumn<String> countedBy = GeneratedColumn<String>(
+    'counted_by',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _updatedAtMeta = const VerificationMeta(
     'updatedAt',
   );
@@ -1249,6 +1467,7 @@ class $InventoryLinesTable extends InventoryLines
     sessionId,
     articleId,
     countedQuantity,
+    countedBy,
     updatedAt,
   ];
   @override
@@ -1290,6 +1509,12 @@ class $InventoryLinesTable extends InventoryLines
     } else if (isInserting) {
       context.missing(_countedQuantityMeta);
     }
+    if (data.containsKey('counted_by')) {
+      context.handle(
+        _countedByMeta,
+        countedBy.isAcceptableOrUnknown(data['counted_by']!, _countedByMeta),
+      );
+    }
     if (data.containsKey('updated_at')) {
       context.handle(
         _updatedAtMeta,
@@ -1317,6 +1542,10 @@ class $InventoryLinesTable extends InventoryLines
         DriftSqlType.double,
         data['${effectivePrefix}counted_quantity'],
       )!,
+      countedBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}counted_by'],
+      ),
       updatedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}updated_at'],
@@ -1334,11 +1563,13 @@ class InventoryLine extends DataClass implements Insertable<InventoryLine> {
   final String sessionId;
   final String articleId;
   final double countedQuantity;
+  final String? countedBy;
   final DateTime updatedAt;
   const InventoryLine({
     required this.sessionId,
     required this.articleId,
     required this.countedQuantity,
+    this.countedBy,
     required this.updatedAt,
   });
   @override
@@ -1347,6 +1578,9 @@ class InventoryLine extends DataClass implements Insertable<InventoryLine> {
     map['session_id'] = Variable<String>(sessionId);
     map['article_id'] = Variable<String>(articleId);
     map['counted_quantity'] = Variable<double>(countedQuantity);
+    if (!nullToAbsent || countedBy != null) {
+      map['counted_by'] = Variable<String>(countedBy);
+    }
     map['updated_at'] = Variable<DateTime>(updatedAt);
     return map;
   }
@@ -1356,6 +1590,9 @@ class InventoryLine extends DataClass implements Insertable<InventoryLine> {
       sessionId: Value(sessionId),
       articleId: Value(articleId),
       countedQuantity: Value(countedQuantity),
+      countedBy: countedBy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(countedBy),
       updatedAt: Value(updatedAt),
     );
   }
@@ -1369,6 +1606,7 @@ class InventoryLine extends DataClass implements Insertable<InventoryLine> {
       sessionId: serializer.fromJson<String>(json['sessionId']),
       articleId: serializer.fromJson<String>(json['articleId']),
       countedQuantity: serializer.fromJson<double>(json['countedQuantity']),
+      countedBy: serializer.fromJson<String?>(json['countedBy']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
   }
@@ -1379,6 +1617,7 @@ class InventoryLine extends DataClass implements Insertable<InventoryLine> {
       'sessionId': serializer.toJson<String>(sessionId),
       'articleId': serializer.toJson<String>(articleId),
       'countedQuantity': serializer.toJson<double>(countedQuantity),
+      'countedBy': serializer.toJson<String?>(countedBy),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
   }
@@ -1387,11 +1626,13 @@ class InventoryLine extends DataClass implements Insertable<InventoryLine> {
     String? sessionId,
     String? articleId,
     double? countedQuantity,
+    Value<String?> countedBy = const Value.absent(),
     DateTime? updatedAt,
   }) => InventoryLine(
     sessionId: sessionId ?? this.sessionId,
     articleId: articleId ?? this.articleId,
     countedQuantity: countedQuantity ?? this.countedQuantity,
+    countedBy: countedBy.present ? countedBy.value : this.countedBy,
     updatedAt: updatedAt ?? this.updatedAt,
   );
   InventoryLine copyWithCompanion(InventoryLinesCompanion data) {
@@ -1401,6 +1642,7 @@ class InventoryLine extends DataClass implements Insertable<InventoryLine> {
       countedQuantity: data.countedQuantity.present
           ? data.countedQuantity.value
           : this.countedQuantity,
+      countedBy: data.countedBy.present ? data.countedBy.value : this.countedBy,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
   }
@@ -1411,6 +1653,7 @@ class InventoryLine extends DataClass implements Insertable<InventoryLine> {
           ..write('sessionId: $sessionId, ')
           ..write('articleId: $articleId, ')
           ..write('countedQuantity: $countedQuantity, ')
+          ..write('countedBy: $countedBy, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
@@ -1418,7 +1661,7 @@ class InventoryLine extends DataClass implements Insertable<InventoryLine> {
 
   @override
   int get hashCode =>
-      Object.hash(sessionId, articleId, countedQuantity, updatedAt);
+      Object.hash(sessionId, articleId, countedQuantity, countedBy, updatedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1426,6 +1669,7 @@ class InventoryLine extends DataClass implements Insertable<InventoryLine> {
           other.sessionId == this.sessionId &&
           other.articleId == this.articleId &&
           other.countedQuantity == this.countedQuantity &&
+          other.countedBy == this.countedBy &&
           other.updatedAt == this.updatedAt);
 }
 
@@ -1433,12 +1677,14 @@ class InventoryLinesCompanion extends UpdateCompanion<InventoryLine> {
   final Value<String> sessionId;
   final Value<String> articleId;
   final Value<double> countedQuantity;
+  final Value<String?> countedBy;
   final Value<DateTime> updatedAt;
   final Value<int> rowid;
   const InventoryLinesCompanion({
     this.sessionId = const Value.absent(),
     this.articleId = const Value.absent(),
     this.countedQuantity = const Value.absent(),
+    this.countedBy = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -1446,6 +1692,7 @@ class InventoryLinesCompanion extends UpdateCompanion<InventoryLine> {
     required String sessionId,
     required String articleId,
     required double countedQuantity,
+    this.countedBy = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : sessionId = Value(sessionId),
@@ -1455,6 +1702,7 @@ class InventoryLinesCompanion extends UpdateCompanion<InventoryLine> {
     Expression<String>? sessionId,
     Expression<String>? articleId,
     Expression<double>? countedQuantity,
+    Expression<String>? countedBy,
     Expression<DateTime>? updatedAt,
     Expression<int>? rowid,
   }) {
@@ -1462,6 +1710,7 @@ class InventoryLinesCompanion extends UpdateCompanion<InventoryLine> {
       if (sessionId != null) 'session_id': sessionId,
       if (articleId != null) 'article_id': articleId,
       if (countedQuantity != null) 'counted_quantity': countedQuantity,
+      if (countedBy != null) 'counted_by': countedBy,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (rowid != null) 'rowid': rowid,
     });
@@ -1471,6 +1720,7 @@ class InventoryLinesCompanion extends UpdateCompanion<InventoryLine> {
     Value<String>? sessionId,
     Value<String>? articleId,
     Value<double>? countedQuantity,
+    Value<String?>? countedBy,
     Value<DateTime>? updatedAt,
     Value<int>? rowid,
   }) {
@@ -1478,6 +1728,7 @@ class InventoryLinesCompanion extends UpdateCompanion<InventoryLine> {
       sessionId: sessionId ?? this.sessionId,
       articleId: articleId ?? this.articleId,
       countedQuantity: countedQuantity ?? this.countedQuantity,
+      countedBy: countedBy ?? this.countedBy,
       updatedAt: updatedAt ?? this.updatedAt,
       rowid: rowid ?? this.rowid,
     );
@@ -1495,6 +1746,9 @@ class InventoryLinesCompanion extends UpdateCompanion<InventoryLine> {
     if (countedQuantity.present) {
       map['counted_quantity'] = Variable<double>(countedQuantity.value);
     }
+    if (countedBy.present) {
+      map['counted_by'] = Variable<String>(countedBy.value);
+    }
     if (updatedAt.present) {
       map['updated_at'] = Variable<DateTime>(updatedAt.value);
     }
@@ -1510,6 +1764,7 @@ class InventoryLinesCompanion extends UpdateCompanion<InventoryLine> {
           ..write('sessionId: $sessionId, ')
           ..write('articleId: $articleId, ')
           ..write('countedQuantity: $countedQuantity, ')
+          ..write('countedBy: $countedBy, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -1760,6 +2015,8 @@ typedef $$ArticlesTableCreateCompanionBuilder =
       Value<int> sortOrder,
       Value<String?> notes,
       Value<bool> manualOrder,
+      Value<DateTime?> orderedAt,
+      Value<String?> orderedBy,
       Value<DateTime> updatedAt,
       Value<int> rowid,
     });
@@ -1778,6 +2035,8 @@ typedef $$ArticlesTableUpdateCompanionBuilder =
       Value<int> sortOrder,
       Value<String?> notes,
       Value<bool> manualOrder,
+      Value<DateTime?> orderedAt,
+      Value<String?> orderedBy,
       Value<DateTime> updatedAt,
       Value<int> rowid,
     });
@@ -1853,6 +2112,16 @@ class $$ArticlesTableFilterComposer
 
   ColumnFilters<bool> get manualOrder => $composableBuilder(
     column: $table.manualOrder,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get orderedAt => $composableBuilder(
+    column: $table.orderedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get orderedBy => $composableBuilder(
+    column: $table.orderedBy,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -1936,6 +2205,16 @@ class $$ArticlesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<DateTime> get orderedAt => $composableBuilder(
+    column: $table.orderedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get orderedBy => $composableBuilder(
+    column: $table.orderedBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
     column: $table.updatedAt,
     builder: (column) => ColumnOrderings(column),
@@ -2002,6 +2281,12 @@ class $$ArticlesTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<DateTime> get orderedAt =>
+      $composableBuilder(column: $table.orderedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get orderedBy =>
+      $composableBuilder(column: $table.orderedBy, builder: (column) => column);
+
   GeneratedColumn<DateTime> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
 }
@@ -2047,6 +2332,8 @@ class $$ArticlesTableTableManager
                 Value<int> sortOrder = const Value.absent(),
                 Value<String?> notes = const Value.absent(),
                 Value<bool> manualOrder = const Value.absent(),
+                Value<DateTime?> orderedAt = const Value.absent(),
+                Value<String?> orderedBy = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ArticlesCompanion(
@@ -2063,6 +2350,8 @@ class $$ArticlesTableTableManager
                 sortOrder: sortOrder,
                 notes: notes,
                 manualOrder: manualOrder,
+                orderedAt: orderedAt,
+                orderedBy: orderedBy,
                 updatedAt: updatedAt,
                 rowid: rowid,
               ),
@@ -2081,6 +2370,8 @@ class $$ArticlesTableTableManager
                 Value<int> sortOrder = const Value.absent(),
                 Value<String?> notes = const Value.absent(),
                 Value<bool> manualOrder = const Value.absent(),
+                Value<DateTime?> orderedAt = const Value.absent(),
+                Value<String?> orderedBy = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ArticlesCompanion.insert(
@@ -2097,6 +2388,8 @@ class $$ArticlesTableTableManager
                 sortOrder: sortOrder,
                 notes: notes,
                 manualOrder: manualOrder,
+                orderedAt: orderedAt,
+                orderedBy: orderedBy,
                 updatedAt: updatedAt,
                 rowid: rowid,
               ),
@@ -2128,6 +2421,8 @@ typedef $$InventorySessionsTableCreateCompanionBuilder =
       required DateTime startedAt,
       Value<DateTime?> completedAt,
       Value<String?> note,
+      Value<String?> startedBy,
+      Value<String?> completedBy,
       Value<DateTime> updatedAt,
       Value<int> rowid,
     });
@@ -2137,6 +2432,8 @@ typedef $$InventorySessionsTableUpdateCompanionBuilder =
       Value<DateTime> startedAt,
       Value<DateTime?> completedAt,
       Value<String?> note,
+      Value<String?> startedBy,
+      Value<String?> completedBy,
       Value<DateTime> updatedAt,
       Value<int> rowid,
     });
@@ -2167,6 +2464,16 @@ class $$InventorySessionsTableFilterComposer
 
   ColumnFilters<String> get note => $composableBuilder(
     column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get startedBy => $composableBuilder(
+    column: $table.startedBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get completedBy => $composableBuilder(
+    column: $table.completedBy,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -2205,6 +2512,16 @@ class $$InventorySessionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get startedBy => $composableBuilder(
+    column: $table.startedBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get completedBy => $composableBuilder(
+    column: $table.completedBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
     column: $table.updatedAt,
     builder: (column) => ColumnOrderings(column),
@@ -2233,6 +2550,14 @@ class $$InventorySessionsTableAnnotationComposer
 
   GeneratedColumn<String> get note =>
       $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<String> get startedBy =>
+      $composableBuilder(column: $table.startedBy, builder: (column) => column);
+
+  GeneratedColumn<String> get completedBy => $composableBuilder(
+    column: $table.completedBy,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<DateTime> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
@@ -2282,6 +2607,8 @@ class $$InventorySessionsTableTableManager
                 Value<DateTime> startedAt = const Value.absent(),
                 Value<DateTime?> completedAt = const Value.absent(),
                 Value<String?> note = const Value.absent(),
+                Value<String?> startedBy = const Value.absent(),
+                Value<String?> completedBy = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => InventorySessionsCompanion(
@@ -2289,6 +2616,8 @@ class $$InventorySessionsTableTableManager
                 startedAt: startedAt,
                 completedAt: completedAt,
                 note: note,
+                startedBy: startedBy,
+                completedBy: completedBy,
                 updatedAt: updatedAt,
                 rowid: rowid,
               ),
@@ -2298,6 +2627,8 @@ class $$InventorySessionsTableTableManager
                 required DateTime startedAt,
                 Value<DateTime?> completedAt = const Value.absent(),
                 Value<String?> note = const Value.absent(),
+                Value<String?> startedBy = const Value.absent(),
+                Value<String?> completedBy = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => InventorySessionsCompanion.insert(
@@ -2305,6 +2636,8 @@ class $$InventorySessionsTableTableManager
                 startedAt: startedAt,
                 completedAt: completedAt,
                 note: note,
+                startedBy: startedBy,
+                completedBy: completedBy,
                 updatedAt: updatedAt,
                 rowid: rowid,
               ),
@@ -2342,6 +2675,7 @@ typedef $$InventoryLinesTableCreateCompanionBuilder =
       required String sessionId,
       required String articleId,
       required double countedQuantity,
+      Value<String?> countedBy,
       Value<DateTime> updatedAt,
       Value<int> rowid,
     });
@@ -2350,6 +2684,7 @@ typedef $$InventoryLinesTableUpdateCompanionBuilder =
       Value<String> sessionId,
       Value<String> articleId,
       Value<double> countedQuantity,
+      Value<String?> countedBy,
       Value<DateTime> updatedAt,
       Value<int> rowid,
     });
@@ -2375,6 +2710,11 @@ class $$InventoryLinesTableFilterComposer
 
   ColumnFilters<double> get countedQuantity => $composableBuilder(
     column: $table.countedQuantity,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get countedBy => $composableBuilder(
+    column: $table.countedBy,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -2408,6 +2748,11 @@ class $$InventoryLinesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get countedBy => $composableBuilder(
+    column: $table.countedBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
     column: $table.updatedAt,
     builder: (column) => ColumnOrderings(column),
@@ -2433,6 +2778,9 @@ class $$InventoryLinesTableAnnotationComposer
     column: $table.countedQuantity,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get countedBy =>
+      $composableBuilder(column: $table.countedBy, builder: (column) => column);
 
   GeneratedColumn<DateTime> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
@@ -2474,12 +2822,14 @@ class $$InventoryLinesTableTableManager
                 Value<String> sessionId = const Value.absent(),
                 Value<String> articleId = const Value.absent(),
                 Value<double> countedQuantity = const Value.absent(),
+                Value<String?> countedBy = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => InventoryLinesCompanion(
                 sessionId: sessionId,
                 articleId: articleId,
                 countedQuantity: countedQuantity,
+                countedBy: countedBy,
                 updatedAt: updatedAt,
                 rowid: rowid,
               ),
@@ -2488,12 +2838,14 @@ class $$InventoryLinesTableTableManager
                 required String sessionId,
                 required String articleId,
                 required double countedQuantity,
+                Value<String?> countedBy = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => InventoryLinesCompanion.insert(
                 sessionId: sessionId,
                 articleId: articleId,
                 countedQuantity: countedQuantity,
+                countedBy: countedBy,
                 updatedAt: updatedAt,
                 rowid: rowid,
               ),

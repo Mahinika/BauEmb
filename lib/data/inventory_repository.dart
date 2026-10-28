@@ -30,17 +30,53 @@ class InventoryLineView {
 }
 
 class InventoryRepository {
-  InventoryRepository(this._db, {this.cloud});
+  InventoryRepository(this._db, {this.cloud, this.actorUid});
 
   final AppDatabase _db;
   final CloudSync? cloud;
+  final String? actorUid;
+
+  Stream<InventorySession?> watchActiveSession() {
+    return (_db.select(_db.inventorySessions)
+          ..where((s) => s.completedAt.isNull())
+          ..orderBy([
+            (s) => OrderingTerm(
+                  expression: s.startedAt,
+                  mode: OrderingMode.desc,
+                ),
+          ])
+          ..limit(1))
+        .watchSingleOrNull();
+  }
+
+  Stream<List<InventoryLine>> watchLinesForSession(String sessionId) {
+    return (_db.select(_db.inventoryLines)
+          ..where((l) => l.sessionId.equals(sessionId)))
+        .watch();
+  }
+
+  Future<List<InventorySession>> completedSessions() {
+    return (_db.select(_db.inventorySessions)
+          ..where((s) => s.completedAt.isNotNull())
+          ..orderBy([
+            (s) => OrderingTerm(
+                  expression: s.completedAt,
+                  mode: OrderingMode.desc,
+                ),
+          ]))
+        .get();
+  }
 
   Future<InventorySession> startSession({String? note}) async {
+    final existing = await activeSession();
+    if (existing != null) return existing;
+
     final now = DateTime.now();
     final session = InventorySessionsCompanion.insert(
       id: _uuid.v4(),
       startedAt: now,
       note: Value(note),
+      startedBy: Value(actorUid),
       updatedAt: Value(now),
     );
     await _db.into(_db.inventorySessions).insert(session);
@@ -87,6 +123,7 @@ class InventoryRepository {
             sessionId: sessionId,
             articleId: articleId,
             countedQuantity: countedQuantity,
+            countedBy: Value(actorUid),
             updatedAt: Value(now),
           ),
         );
@@ -95,6 +132,7 @@ class InventoryRepository {
         sessionId: sessionId,
         articleId: articleId,
         countedQuantity: countedQuantity,
+        countedBy: actorUid,
         updatedAt: now,
       ),
     );
@@ -107,6 +145,7 @@ class InventoryRepository {
         .write(
       InventorySessionsCompanion(
         completedAt: Value(now),
+        completedBy: Value(actorUid),
         updatedAt: Value(now),
       ),
     );
@@ -114,23 +153,42 @@ class InventoryRepository {
     final articles = await _db.select(_db.articles).get();
     final changed = <Article>[];
     for (final article in articles) {
+      final counted = counts[article.id];
+      var patchNeeded = false;
+      var manualOrder = article.manualOrder;
+      var orderedAt = article.orderedAt;
+      var orderedBy = article.orderedBy;
       if (shouldClearManualOrder(
         manualOrder: article.manualOrder,
         targetQuantity: article.targetQuantity,
-        countedQuantity: counts[article.id],
+        countedQuantity: counted,
       )) {
-        await (_db.update(_db.articles)..where((a) => a.id.equals(article.id)))
-            .write(
-          ArticlesCompanion(
-            manualOrder: const Value(false),
-            updatedAt: Value(now),
-          ),
-        );
-        final saved = await (_db.select(_db.articles)
-              ..where((a) => a.id.equals(article.id)))
-            .getSingle();
-        changed.add(saved);
+        manualOrder = false;
+        patchNeeded = true;
       }
+      if (shouldClearOrdered(
+        orderedAt: article.orderedAt,
+        targetQuantity: article.targetQuantity,
+        countedQuantity: counted,
+      )) {
+        orderedAt = null;
+        orderedBy = null;
+        patchNeeded = true;
+      }
+      if (!patchNeeded) continue;
+      await (_db.update(_db.articles)..where((a) => a.id.equals(article.id)))
+          .write(
+        ArticlesCompanion(
+          manualOrder: Value(manualOrder),
+          orderedAt: Value(orderedAt),
+          orderedBy: Value(orderedBy),
+          updatedAt: Value(now),
+        ),
+      );
+      final saved = await (_db.select(_db.articles)
+            ..where((a) => a.id.equals(article.id)))
+          .getSingle();
+      changed.add(saved);
     }
     final session = await (_db.select(_db.inventorySessions)
           ..where((s) => s.id.equals(sessionId)))

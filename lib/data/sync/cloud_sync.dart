@@ -27,32 +27,34 @@ class PullResult {
 
 class CloudSync {
   CloudSync({
+    required this.teamId,
     required this.uid,
     required this.firestore,
     required this.notice,
   });
 
+  final String teamId;
   final String uid;
   final ValueNotifier<String?> notice;
   final FirebaseFirestore firestore;
 
+  DocumentReference<Map<String, dynamic>> get _teamRoot =>
+      firestore.collection('teams').doc(teamId);
+
   CollectionReference<Map<String, dynamic>> get _articles =>
-      _user.collection('articles');
+      _teamRoot.collection('articles');
 
   CollectionReference<Map<String, dynamic>> get _sessions =>
-      _user.collection('sessions');
+      _teamRoot.collection('sessions');
 
   CollectionReference<Map<String, dynamic>> get _lines =>
-      _user.collection('lines');
+      _teamRoot.collection('lines');
 
   CollectionReference<Map<String, dynamic>> get _tombstones =>
-      _user.collection('tombstones');
+      _teamRoot.collection('tombstones');
 
   CollectionReference<Map<String, dynamic>> get _lineTombstones =>
-      _user.collection('lineTombstones');
-
-  DocumentReference<Map<String, dynamic>> get _user =>
-      firestore.collection('users').doc(uid);
+      _teamRoot.collection('lineTombstones');
 
   void _setNotice(String? message) {
     if (notice.value == message) return;
@@ -173,10 +175,11 @@ class CloudSync {
   }
 
   Future<void> _claimDevice(AppDatabase db) async {
-    final lastUid = await db.meta('uid');
-    if (lastUid != null && lastUid != uid) {
+    final lastTeamId = await db.meta('teamId');
+    if (lastTeamId != null && lastTeamId != teamId) {
       await db.clearUserData();
     }
+    await db.setMeta('teamId', teamId);
     await db.setMeta('uid', uid);
   }
 
@@ -259,13 +262,20 @@ class CloudSync {
         case MergeChoice.takeRemote:
           var merged = remote[id]!;
           final localRow = local[id];
-          if (localRow != null &&
-              localRow.unitPriceExVat != null &&
-              merged.unitPriceExVat == null) {
-            merged = merged.copyWith(
-              unitPriceExVat: Value(localRow.unitPriceExVat),
-              priceUnitLabel: Value(localRow.priceUnitLabel),
-            );
+          if (localRow != null) {
+            if (localRow.unitPriceExVat != null &&
+                merged.unitPriceExVat == null) {
+              merged = merged.copyWith(
+                unitPriceExVat: Value(localRow.unitPriceExVat),
+                priceUnitLabel: Value(localRow.priceUnitLabel),
+              );
+            }
+            if (localRow.orderedAt != null && merged.orderedAt == null) {
+              merged = merged.copyWith(
+                orderedAt: Value(localRow.orderedAt),
+                orderedBy: Value(localRow.orderedBy),
+              );
+            }
           }
           await db.into(db.articles).insertOnConflictUpdate(
                 merged.toCompanion(false),
@@ -402,6 +412,8 @@ class CloudSync {
       'sortOrder': article.sortOrder,
       'notes': article.notes,
       'manualOrder': article.manualOrder,
+      'orderedAt': article.orderedAt,
+      'orderedBy': article.orderedBy,
       'updatedAt': article.updatedAt,
     };
   }
@@ -411,6 +423,8 @@ class CloudSync {
       'startedAt': session.startedAt,
       'completedAt': session.completedAt,
       'note': session.note,
+      'startedBy': session.startedBy,
+      'completedBy': session.completedBy,
       'updatedAt': session.updatedAt,
     };
   }
@@ -420,6 +434,7 @@ class CloudSync {
       'sessionId': line.sessionId,
       'articleId': line.articleId,
       'countedQuantity': line.countedQuantity,
+      'countedBy': line.countedBy,
       'updatedAt': line.updatedAt,
     };
   }
@@ -461,6 +476,8 @@ class CloudSync {
       sortOrder: sort.toInt(),
       notes: data['notes'] as String?,
       manualOrder: data['manualOrder'] == true,
+      orderedAt: _time(data['orderedAt']),
+      orderedBy: data['orderedBy'] as String?,
       updatedAt: updatedAt,
     );
   }
@@ -477,6 +494,8 @@ class CloudSync {
       startedAt: startedAt,
       completedAt: _time(data['completedAt']),
       note: data['note'] as String?,
+      startedBy: data['startedBy'] as String?,
+      completedBy: data['completedBy'] as String?,
       updatedAt: updatedAt,
     );
   }
@@ -497,8 +516,92 @@ class CloudSync {
       sessionId: sessionId,
       articleId: articleId,
       countedQuantity: counted.toDouble(),
+      countedBy: data['countedBy'] as String?,
       updatedAt: updatedAt,
     );
+  }
+
+  final List<StreamSubscription<QuerySnapshot<Map<String, dynamic>>>> _listeners =
+      [];
+
+  void startRealtimeSync(AppDatabase db) {
+    stopRealtimeSync();
+    Future<void> mergeSnap(
+      Future<void> Function(AppDatabase db) merge,
+    ) async {
+      try {
+        await merge(db);
+        await db.setMeta('lastSyncedAt', DateTime.now().toIso8601String());
+        _setNotice(null);
+      } catch (e) {
+        if (kDebugMode) {
+          debugPrint('Realtime sync merge failed: $e');
+        }
+      }
+    }
+
+    _listeners.add(
+      _articles.snapshots().listen((snap) async {
+        final remoteRows = <String, Article>{};
+        for (final doc in snap.docs) {
+          final row = _articleFromDoc(doc);
+          if (row != null) remoteRows[row.id] = row;
+        }
+        final tombSnap = await _tombstones.get();
+        final deletedAt = <String, DateTime>{};
+        for (final doc in tombSnap.docs) {
+          final time = _time(doc.data()['deletedAt']);
+          if (time != null) deletedAt[doc.id] = time;
+        }
+        final local = {
+          for (final row in await db.select(db.articles).get()) row.id: row,
+        };
+        await _mergeArticles(db, local, remoteRows, deletedAt);
+      }),
+    );
+    _listeners.add(
+      _sessions.snapshots().listen((snap) async {
+        final remoteRows = <String, InventorySession>{};
+        for (final doc in snap.docs) {
+          final row = _sessionFromDoc(doc);
+          if (row != null) remoteRows[row.id] = row;
+        }
+        final local = {
+          for (final row in await db.select(db.inventorySessions).get())
+            row.id: row,
+        };
+        await _mergeSessions(db, local, remoteRows);
+      }),
+    );
+    _listeners.add(
+      _lines.snapshots().listen((snap) async {
+        final remoteRows = <String, InventoryLine>{};
+        for (final doc in snap.docs) {
+          final row = _lineFromDoc(doc);
+          if (row != null) remoteRows[_lineId(row)] = row;
+        }
+        final lineTombSnap = await _lineTombstones.get();
+        final deletedAt = <String, DateTime>{};
+        for (final doc in lineTombSnap.docs) {
+          final time = _time(doc.data()['deletedAt']);
+          if (time != null) deletedAt[doc.id] = time;
+        }
+        final local = {
+          for (final row in await db.select(db.inventoryLines).get())
+            _lineId(row): row,
+        };
+        await _mergeLines(db, local, remoteRows, deletedAt);
+      }),
+    );
+    // Touch lastSyncedAt once listeners are attached.
+    mergeSnap((_) async {});
+  }
+
+  void stopRealtimeSync() {
+    for (final sub in _listeners) {
+      sub.cancel();
+    }
+    _listeners.clear();
   }
 
   DateTime? _time(Object? value) {

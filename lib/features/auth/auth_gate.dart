@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../providers/providers.dart';
-import '../shell/app_shell.dart';
 import '../../theme/bauhaus_widgets.dart';
+import '../team/team_gate.dart';
 import 'auth_screen.dart';
 
 class AuthGate extends ConsumerWidget {
@@ -22,7 +22,7 @@ class AuthGate extends ConsumerWidget {
           onRetry: () => ref.invalidate(authUserProvider),
         ),
       ),
-      data: (user) => user == null ? const AuthScreen() : const AppShell(),
+      data: (user) => user == null ? const AuthScreen() : const TeamGate(),
     );
   }
 }

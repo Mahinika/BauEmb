@@ -27,6 +27,16 @@ class ArticleView {
   InventoryUnit get unit => InventoryUnit.values.byName(article.unit);
 }
 
+class ArticleCountSnapshot {
+  const ArticleCountSnapshot({
+    required this.countedAt,
+    required this.quantity,
+  });
+
+  final DateTime countedAt;
+  final double quantity;
+}
+
 class ArticleRepository {
   ArticleRepository(
     this._db, {
@@ -167,10 +177,69 @@ class ArticleRepository {
         updatedAt: Value(DateTime.now()),
       ),
     );
+    await _pushArticle(id);
+  }
+
+  Future<void> markOrdered(String id, {required String orderedBy}) async {
+    final now = DateTime.now();
+    await (_db.update(_db.articles)..where((a) => a.id.equals(id))).write(
+      ArticlesCompanion(
+        orderedAt: Value(now),
+        orderedBy: Value(orderedBy),
+        manualOrder: const Value(false),
+        updatedAt: Value(now),
+      ),
+    );
+    await _pushArticle(id);
+  }
+
+  Future<void> updateSortOrders(List<String> articleIdsInOrder) async {
+    final now = DateTime.now();
+    final changed = <Article>[];
+    for (var i = 0; i < articleIdsInOrder.length; i++) {
+      final id = articleIdsInOrder[i];
+      await (_db.update(_db.articles)..where((a) => a.id.equals(id))).write(
+        ArticlesCompanion(
+          sortOrder: Value(i * 10),
+          updatedAt: Value(now),
+        ),
+      );
+      final saved = await getById(id);
+      if (saved != null) changed.add(saved);
+    }
+    await cloud?.pushArticles(changed);
+  }
+
+  Future<void> _pushArticle(String id) async {
     final sync = cloud;
     if (sync == null) return;
     final saved = await getById(id);
     if (saved != null) await sync.pushArticle(saved);
+  }
+
+  Future<List<ArticleCountSnapshot>> countHistory(String articleId) async {
+    final lines = await (_db.select(_db.inventoryLines)
+          ..where((l) => l.articleId.equals(articleId)))
+        .get();
+    if (lines.isEmpty) return const [];
+    final sessionIds = lines.map((l) => l.sessionId).toSet();
+    final sessions = await (_db.select(_db.inventorySessions)
+          ..where((s) => s.id.isIn(sessionIds.toList())))
+        .get();
+    final sessionById = {for (final s in sessions) s.id: s};
+    final history = <ArticleCountSnapshot>[];
+    for (final line in lines) {
+      final session = sessionById[line.sessionId];
+      if (session == null || session.completedAt == null) continue;
+      history.add(
+        ArticleCountSnapshot(
+          countedAt: session.completedAt!,
+          quantity: line.countedQuantity,
+        ),
+      );
+    }
+    history.sort((a, b) => b.countedAt.compareTo(a.countedAt));
+    return history;
   }
 
   Future<int> importRows(

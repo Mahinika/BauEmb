@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../domain/article_price.dart';
+import '../../domain/inventory_math.dart';
+import '../../domain/supplier.dart';
 import '../../providers/providers.dart';
-import '../../theme/bauhaus_theme.dart';
 import '../../strings_sv.dart';
 import '../../theme/bauhaus_app_bar.dart';
+import '../../theme/bauhaus_theme.dart';
 import '../../theme/bauhaus_widgets.dart';
+import '../sheet/sheet_table.dart';
 import 'order_lines_sheet.dart';
 
 class OrderListScreen extends ConsumerWidget {
@@ -18,12 +22,26 @@ class OrderListScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final linesAsync = ref.watch(orderLinesProvider);
+    final onTheWayAsync = ref.watch(onTheWayLinesProvider);
+    final members = ref.watch(teamMembersProvider).asData?.value ?? const [];
+    final memberNames = {for (final m in members) m.uid: m.displayName};
 
     return Scaffold(
       appBar: BauhausAppBar(
         title: const Text(StringsSv.toOrder),
         automaticallyImplyLeading: !embeddedInShell,
         actions: [
+          linesAsync.maybeWhen(
+            data: (lines) {
+              if (lines.isEmpty) return const SizedBox.shrink();
+              return IconButton(
+                tooltip: StringsSv.shareOrderPerSupplier,
+                icon: const Icon(Icons.share_outlined),
+                onPressed: () => _shareBySupplier(context, lines),
+              );
+            },
+            orElse: () => const SizedBox.shrink(),
+          ),
           linesAsync.maybeWhen(
             data: (lines) {
               if (lines.isEmpty) return const SizedBox.shrink();
@@ -45,7 +63,8 @@ class OrderListScreen extends ConsumerWidget {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => BauhausErrorState(error: e),
         data: (lines) {
-          if (lines.isEmpty) {
+          final onTheWay = onTheWayAsync.asData?.value ?? const [];
+          if (lines.isEmpty && onTheWay.isEmpty) {
             return const BauhausEmptyState(
               icon: Icons.shopping_cart_outlined,
               title: StringsSv.nothingToOrder,
@@ -67,39 +86,130 @@ class OrderListScreen extends ConsumerWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  BauhausSpacing.lg,
-                  BauhausSpacing.lg,
-                  BauhausSpacing.lg,
-                  BauhausSpacing.sm,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${StringsSv.orderTotalExVat}: ${formatSekExVat(summary.totalExVat)}',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                    ),
-                    if (summary.skippedLineCount > 0)
+              if (lines.isNotEmpty) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    BauhausSpacing.lg,
+                    BauhausSpacing.lg,
+                    BauhausSpacing.lg,
+                    BauhausSpacing.sm,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                       Text(
-                        StringsSv.orderPriceSkipped(summary.skippedLineCount),
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: BauhausColors.muted,
-                            ),
+                        '${StringsSv.orderTotalExVat}: ${formatSekExVat(summary.totalExVat)}',
+                        style:
+                            Theme.of(context).textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
                       ),
-                  ],
+                      if (summary.skippedLineCount > 0)
+                        Text(
+                          StringsSv.orderPriceSkipped(summary.skippedLineCount),
+                          style:
+                              Theme.of(context).textTheme.bodySmall?.copyWith(
+                                    color: BauhausColors.muted,
+                                  ),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-              Expanded(child: OrderLinesSheet(lines: lines)),
+                Expanded(child: OrderLinesSheet(lines: lines)),
+              ],
+              if (onTheWay.isNotEmpty) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    BauhausSpacing.lg,
+                    BauhausSpacing.md,
+                    BauhausSpacing.lg,
+                    BauhausSpacing.sm,
+                  ),
+                  child: Text(
+                    StringsSv.onTheWay,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                  ),
+                ),
+                SizedBox(
+                  height: 160,
+                  child: SheetTable(
+                    rowCount: onTheWay.length,
+                    frozenLabel: StringsSv.name,
+                    frozenWidth: 160,
+                    columns: const [
+                      SheetColumn(label: StringsSv.sku, width: 112),
+                      SheetColumn(label: StringsSv.supplier, width: 96),
+                    ],
+                    frozenCell: (context, row) =>
+                        SheetText(onTheWay[row].article.name),
+                    cellBuilder: (context, row, column) {
+                      final view = onTheWay[row];
+                      final orderedAt = view.article.orderedAt;
+                      final orderedBy = view.article.orderedBy;
+                      if (column == 0) {
+                        return SheetText(view.article.sku);
+                      }
+                      final name = orderedBy == null
+                          ? '–'
+                          : memberNames[orderedBy] ?? orderedBy;
+                      final date = orderedAt == null ? '' : _shortDate(orderedAt);
+                      return SheetText(
+                        orderedAt == null
+                            ? view.supplier.labelSv
+                            : StringsSv.orderedByLabel(name, date),
+                        maxLines: 2,
+                      );
+                    },
+                  ),
+                ),
+              ],
             ],
           );
         },
       ),
     );
   }
+}
+
+Future<void> _shareBySupplier(
+  BuildContext context,
+  List<OrderLineView> lines,
+) async {
+  final buffer = StringBuffer();
+  for (final supplier in Supplier.values) {
+    final supplierLines =
+        lines.where((l) => l.article.supplier == supplier).toList();
+    if (supplierLines.isEmpty) continue;
+    buffer.writeln(supplier.labelSv);
+    var total = 0.0;
+    for (final line in supplierLines) {
+      final article = line.article.article;
+      final qty = line.suggestion.quantityToOrder;
+      buffer.writeln(
+        '${article.sku}\t${formatQuantity(qty, line.article.unit)}',
+      );
+      final lineTotal = orderLineTotalExVat(
+        unitPriceExVat: article.unitPriceExVat,
+        priceUnitLabel: article.priceUnitLabel,
+        quantityToOrder: qty,
+        orderUnit: line.article.unit,
+        piecesPerPallet: article.piecesPerPallet,
+      );
+      if (lineTotal != null) total += lineTotal;
+    }
+    if (total > 0) {
+      buffer.writeln('${StringsSv.orderTotalExVat}: ${formatSekExVat(total)}');
+    }
+    buffer.writeln();
+  }
+  await Share.share(buffer.toString().trim(), subject: StringsSv.shareOrder);
+}
+
+String _shortDate(DateTime value) {
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${value.year}-${two(value.month)}-${two(value.day)}';
 }
 
 Future<void> copyOrderSku(

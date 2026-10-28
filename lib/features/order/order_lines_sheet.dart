@@ -1,20 +1,27 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../providers/providers.dart';
 import '../../domain/article_price.dart';
 import '../../domain/inventory_math.dart';
-import '../../providers/providers.dart';
 import '../../strings_sv.dart';
 import '../sheet/sheet_table.dart';
-import 'order_list_screen.dart';
 
 class OrderLinesSheet extends ConsumerWidget {
-  const OrderLinesSheet({super.key, required this.lines});
+  const OrderLinesSheet({
+    super.key,
+    required this.lines,
+    this.readOnly = false,
+  });
 
   final List<OrderLineView> lines;
+  final bool readOnly;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final members = ref.watch(teamMembersProvider).asData?.value ?? const [];
+    final memberNames = {for (final m in members) m.uid: m.displayName};
+
     return SheetTable(
       rowCount: lines.length,
       frozenLabel: StringsSv.name,
@@ -25,7 +32,7 @@ class OrderLinesSheet extends ConsumerWidget {
         SheetColumn(label: StringsSv.quantity, width: 88, align: TextAlign.right),
         SheetColumn(label: StringsSv.price, width: 100, align: TextAlign.right),
         SheetColumn(label: StringsSv.lineTotal, width: 100, align: TextAlign.right),
-        SheetColumn(label: StringsSv.copyColumn, width: 96),
+        SheetColumn(label: StringsSv.copyColumn, width: 120),
       ],
       frozenCell: (context, row) =>
           SheetText(lines[row].article.article.name),
@@ -63,30 +70,41 @@ class OrderLinesSheet extends ConsumerWidget {
               align: TextAlign.right,
               tabular: true,
             ),
-          _ => line.suggestion.manual
-              ? TextButton(
+          _ => readOnly
+              ? const SizedBox.shrink()
+              : TextButton(
                   style: TextButton.styleFrom(
                     visualDensity: VisualDensity.compact,
                     padding: EdgeInsets.zero,
                   ),
-                  onPressed: () => ref
-                      .read(articleRepositoryProvider)
-                      .setManualOrder(article.id, false),
+                  onPressed: () async {
+                    final uid =
+                        ref.read(authUserProvider).asData?.value?.uid ?? '';
+                    await ref.read(articleRepositoryProvider).markOrdered(
+                          article.id,
+                          orderedBy: uid,
+                        );
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          StringsSv.orderedByLabel(
+                            memberNames[uid] ?? uid,
+                            _shortDate(DateTime.now()),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
                   child: const Text(StringsSv.markOrdered),
-                )
-              : IconButton(
-                  tooltip: StringsSv.copySku,
-                  visualDensity: VisualDensity.compact,
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(
-                    minWidth: 36,
-                    minHeight: 36,
-                  ),
-                  icon: const Icon(Icons.copy, size: 20),
-                  onPressed: () => copyOrderSku(context, article.sku),
                 ),
         };
       },
     );
   }
+}
+
+String _shortDate(DateTime value) {
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${value.year}-${two(value.month)}-${two(value.day)}';
 }
