@@ -56,3 +56,44 @@ String? articleLocation(String? notes) {
   final firstLine = trimmed.split('\n').first.trim();
   return firstLine.isEmpty ? null : firstLine;
 }
+
+/// Anteckningens rader, utan tomma rader i kanterna.
+List<String> _allNoteLines(String? notes) {
+  if (notes == null) return const [];
+  final lines = notes.split('\n').map((line) => line.trimRight()).toList();
+  while (lines.isNotEmpty && lines.first.trim().isEmpty) {
+    lines.removeAt(0);
+  }
+  while (lines.isNotEmpty && lines.last.trim().isEmpty) {
+    lines.removeLast();
+  }
+  return lines;
+}
+
+/// Raderna efter hyllplatsraden.
+List<String> _noteBodyLines(String? notes) {
+  final lines = _allNoteLines(notes);
+  if (lines.isEmpty) return const [];
+  return lines.skip(1).toList();
+}
+
+/// Ny anteckning där [location] är första raden.
+///
+/// En första rad som innehåller en siffra antas vara en gammal hyllplats och
+/// byts ut. Står det fritext där i stället behålls den som en extra rad, så
+/// inga noteringar försvinner. Tom hylla tar bort bara hyllplatsraden, och
+/// null betyder att anteckningen blir tom.
+String? notesWithLocation({required String? notes, required String location}) {
+  final trimmed = location.trim();
+  final current = articleLocation(notes);
+  if (current != null && trimmed == current) return notes;
+
+  final replaces = current != null && RegExp(r'\d').hasMatch(current);
+  final body = replaces ? _noteBodyLines(notes) : _allNoteLines(notes);
+  final lines = [
+    if (trimmed.isNotEmpty) trimmed,
+    ...body,
+  ];
+  final result = lines.join('\n').trim();
+  return result.isEmpty ? null : result;
+}

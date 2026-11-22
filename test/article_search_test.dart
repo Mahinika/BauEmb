@@ -45,4 +45,38 @@ void main() {
     expect(articleLocation('   '), isNull);
     expect(articleLocation('  Hylla 4 \n extra text'), 'Hylla 4');
   });
+
+  test('notesWithLocation sätter hyllplats utan att tappa noteringar', () {
+    expect(notesWithLocation(notes: null, location: 'Hylla 4'), 'Hylla 4');
+    expect(
+      notesWithLocation(notes: '  ', location: ' Hylla 6 '),
+      'Hylla 6',
+    );
+    // Gammal hyllplats byts ut, resten behålls.
+    expect(
+      notesWithLocation(notes: 'Hylla 4\nTrasig kartong', location: 'Hylla 5'),
+      'Hylla 5\nTrasig kartong',
+    );
+    // Fritext på första raden behålls som en extra rad.
+    expect(
+      notesWithLocation(notes: 'Trasig kartong', location: 'Hylla 4'),
+      'Hylla 4\nTrasig kartong',
+    );
+  });
+
+  test('notesWithLocation tar bort bara hyllplatsen', () {
+    expect(
+      notesWithLocation(notes: 'Hylla 4\nTrasig kartong', location: ''),
+      'Trasig kartong',
+    );
+    expect(notesWithLocation(notes: 'Hylla 4', location: '  '), isNull);
+    expect(notesWithLocation(notes: null, location: ''), isNull);
+  });
+
+  test('notesWithLocation lämnar anteckningen orörd när inget ändrats', () {
+    expect(
+      notesWithLocation(notes: 'Trasig kartong', location: 'Trasig kartong'),
+      'Trasig kartong',
+    );
+  });
 }

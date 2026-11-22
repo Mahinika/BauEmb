@@ -19,6 +19,7 @@ import '../catalog/article_list_empty_states.dart';
 import '../catalog/article_search_field.dart';
 import '../settings/settings_screen.dart';
 import 'article_cards.dart';
+import 'location_edit_dialog.dart';
 import 'quick_count_sheet.dart';
 import '../../domain/article_price.dart';
 import '../sheet/sheet_table.dart';
@@ -199,6 +200,8 @@ class HomeScreen extends ConsumerWidget {
                     onQuickCount: session == null
                         ? null
                         : (view) => showQuickCountSheet(context, view),
+                    onEditLocation: (view) =>
+                        showLocationEditor(context, ref, view.article),
                   );
                 }
                 return LayoutBuilder(

@@ -18,6 +18,7 @@ import '../../theme/bauhaus_app_bar.dart';
 import '../../theme/bauhaus_theme.dart';
 import '../../theme/bauhaus_widgets.dart';
 import '../../theme/stock_status_ui.dart';
+import '../home/location_edit_dialog.dart';
 import 'article_edit_screen.dart';
 
 class ArticleDetailScreen extends ConsumerStatefulWidget {
@@ -223,6 +224,15 @@ class _ArticleDetailScreenState extends ConsumerState<ArticleDetailScreen> {
                         showDivider: false,
                       ),
                   ],
+                ),
+              ),
+              const SizedBox(height: BauhausSpacing.sm),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => showLocationEditor(context, ref, article),
+                  icon: const Icon(Icons.place_outlined, size: 18),
+                  label: const Text(StringsSv.editLocation),
                 ),
               ),
               const SizedBox(height: BauhausSpacing.lg),

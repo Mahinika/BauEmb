@@ -18,6 +18,7 @@ class ArticleCards extends StatelessWidget {
     required this.articles,
     required this.onTap,
     this.onQuickCount,
+    this.onEditLocation,
   });
 
   final List<ArticleView> articles;
@@ -25,6 +26,9 @@ class ArticleCards extends StatelessWidget {
 
   /// Sätts när en inventering pågår: då går det att räkna direkt i listan.
   final void Function(ArticleView view)? onQuickCount;
+
+  /// Sätts när hyllplatsen får ändras genom att trycka på den i kortet.
+  final void Function(ArticleView view)? onEditLocation;
 
   @override
   Widget build(BuildContext context) {
@@ -95,29 +99,47 @@ class ArticleCards extends StatelessWidget {
                           color: BauhausColors.muted,
                         ),
                       ),
-                      // Hyllplatsen, när anteckningen innehåller en.
+                      // Hyllplatsen, när anteckningen innehåller en. Tryck för
+                      // att ändra den direkt i listan.
                       if (location != null) ...[
                         const SizedBox(height: 2),
-                        Row(
-                          children: [
-                            const Icon(
-                              Icons.place_outlined,
-                              size: 13,
-                              color: BauhausColors.muted,
-                            ),
-                            const SizedBox(width: 2),
-                            Expanded(
-                              child: Text(
-                                location,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 12,
+                        InkWell(
+                          onTap: onEditLocation == null
+                              ? null
+                              : () => onEditLocation!(view),
+                          borderRadius: BauhausRadius.sm,
+                          child: Container(
+                            constraints:
+                                const BoxConstraints(minHeight: 40),
+                            alignment: Alignment.centerLeft,
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.place_outlined,
+                                  size: 14,
                                   color: BauhausColors.muted,
                                 ),
-                              ),
+                                const SizedBox(width: 2),
+                                Expanded(
+                                  child: Text(
+                                    location,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      color: BauhausColors.muted,
+                                    ),
+                                  ),
+                                ),
+                                if (onEditLocation != null)
+                                  const Icon(
+                                    Icons.edit_outlined,
+                                    size: 14,
+                                    color: BauhausColors.borderSubtle,
+                                  ),
+                              ],
                             ),
-                          ],
+                          ),
                         ),
                       ],
                     ],

@@ -185,6 +185,17 @@ class ArticleRepository {
     await _pushArticle(id);
   }
 
+  /// Sparar artikelns anteckning, t.ex. när hyllplatsen ändras i listan.
+  Future<void> setNotes(String id, String? notes) async {
+    await (_db.update(_db.articles)..where((a) => a.id.equals(id))).write(
+      ArticlesCompanion(
+        notes: Value(notes),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+    await _pushArticle(id);
+  }
+
   Future<void> markOrdered(String id, {required String orderedBy}) async {
     final now = DateTime.now();
     await (_db.update(_db.articles)..where((a) => a.id.equals(id))).write(

@@ -281,6 +281,12 @@ abstract final class StringsSv {
   static const exportBackup = 'Exportera backup (JSON)';
   static const exportBackupDone = 'Backup delad';
   static const sortLowestFirst = 'Minst kvar först';
+  static const locationTitle = 'Hyllplats';
+  static const locationLabel = 'Hylla';
+  static const locationHint = 't.ex. Hylla 4';
+  static const editLocation = 'Redigera hylla';
+  static const locationSaved = 'Hyllplats sparad';
+  static const locationCleared = 'Hyllplats borttagen';
   static const quickCountTitle = 'Räkna artikel';
   static const clear = 'Rensa';
   static const filterUncounted = 'Ej räknade';

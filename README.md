@@ -25,6 +25,7 @@ Android-app för snabb inventering av packemballage från **Rajapack** och **Pac
 - **Dela sammanfattningen** från en inventering: färdig text grupperad per leverantör med räknat, mål och beställningsmängd
 - **Hyllplats i sökningen**: anteckningens första rad visas som hyllplats i korten och går att söka på kortform (`h4` hittar "Hylla 4", `g2` hittar "Gång 2"); sökningen struntar i å/ä/ö och skiljer inte på versaler
 - **Sortering "Minst kvar först"** i artikellistan och inventeringen: lägst räknat antal överst, aldrig räknade artiklar sist
+- **Redigera hyllplats direkt i listan**: tryck på hyllplatsen i artikelkortet (eller knappen i artikeldetaljen) och skriv den nya — bara hyllplatsraden byts ut, resten av anteckningen behålls
 - **Papperskorg**: borttagna artiklar *och räkningar* sparas lokalt i 30 dagar (de 50 senaste), går att återställa – och radering erbjuder **Ångra** direkt i kvittensen
 - **Rensa gamla inventeringar** i historiken: avslutade inventeringar äldre än 12 månader tas bort med sina räkningar, efter bekräftelse
 - **Dela inventeringsjämförelsen** som CSV (`;`-avgränsad, UTF-8 med BOM) direkt från jämförelsevyn
