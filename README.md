@@ -102,7 +102,9 @@ Om databasen är tom laddas [`assets/seed_catalog.json`](assets/seed_catalog.jso
 
 Semicolon eller komma. Obligatoriska kolumner: `supplier`, `sku`, `name`. Rekommenderat: `unit`, `targetQuantity`, `piecesPerPallet`, `productUrl`, `sortOrder`, `notes`.
 
-Svenska alias stöds (t.ex. `leverantör`, `artikelnr`, `mål`).
+Svenska alias stöds (t.ex. `leverantör`, `artikelnr`, `mål`). Excel-filer med UTF-8 BOM, citattecken och radbrytningar i fält fungerar.
+
+Importerade rader valideras mot samma gränser som Firestore-reglerna (`lib/domain/article_limits.dart`): namn ≤ 300 tecken, artikelnr ≤ 120, anteckningar ≤ 4000, `productUrl` måste börja med `http://` eller `https://`. En rad som bryter mot dem hoppas över med ett felmeddelande i stället för att sparas lokalt och sedan aldrig kunna synkas.
 
 ### I appen
 
@@ -111,6 +113,71 @@ Menyn **Mer** → **Importera katalog** → välj `.json` eller `.csv`.
 ## Tester
 
 ```bash
-flutter test
 flutter analyze
+flutter test
 ```
+
+### Regler för Firestore
+
+Reglerna i `firestore.rules` testas mot Firestore-emulatorn:
+
+```bash
+cd firestore-tests
+npm ci
+npx firebase-tools emulators:exec --only firestore --project bauemb-rules-test "npm test"
+```
+
+Testerna täcker både enskilda skrivningar och de sekvenser appen faktiskt gör (skapa lager, gå med i lager, migrera gamla dokument). Reglerna är den enda gränsen mellan lagren, så en ny skrivning i `CloudSync` eller `TeamRepository` bör åtföljas av ett testfall här.
+
+CI (`.github/workflows/ci.yml`) kör `flutter analyze`, `flutter test` och regel­testerna vid varje push och pull request.
+
+## Säkerhet och behörigheter
+
+All data ligger under `teams/{teamId}` och varje regel kräver att den inloggade användaren finns i `teams/{teamId}/members/{uid}`.
+
+- **Inbjudningskod**: 8 tecken ur `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`, ungefär 10¹² kombinationer. Koden är hemlig men aldrig utgången i sig; den byts när ägaren trycker **Byt inbjudningskod** och automatiskt när en medlem tas bort, så en borttagen person inte kan gå med igen med den gamla koden.
+- **Läsning av `teams/{id}`** är endast tillåten för medlemmar. Appen slår därför upp lagret via `joinCodes/{kod}` och skapar medlemsdokumentet först; regeln kontrollerar koden server-side. Läs inte `teams/{id}` innan användaren är medlem — det ger `permission-denied`.
+- **Skrivordning**: reglerna använder `exists()` / `get()`, som utvärderas mot redan committad data. Därför skriver `TeamRepository` lagerdokument → medlem → inbjudningskod → användarprofil i sekvens i stället för i en batch. Behåll den ordningen.
+- **Adminåtgärder** (byta kod, ta bort medlem) kräver att anroparen är `ownerUid`.
+
+Kvar att göra innan appen används av fler än det egna teamet: slå på **App Check** (Play Integrity) i Firebase-konsolen, kräv verifierad e-post i reglerna och lägg till utgångsdatum på inbjudningskoder.
+
+## Synkmodell
+
+- Lokalt: SQLite (drift). Molnet: Firestore under `teams/{teamId}`.
+- Varje rad har `updatedAt`. Vid konflikt vinner den nyare tidsstämpeln; tider inom 1,5 s räknas som samma ögonblick (`lib/data/sync/merge_choice.dart`).
+- Raderingar är **tombstones** (`tombstones/{articleId}`, `lineTombstones/{lineId}`) och vinner över äldre kopior, så en radering på en telefon sprider sig till de andra i stället för att raden kommer tillbaka.
+- Tidsstämplar sätts av telefonen. En telefon med fel klocka kan därför vinna eller förlora felaktigt — reglerna tillåter som mest en dag in i framtiden.
+- Realtidssynk körs med Firestore-lyssnare; appen hämtar också om allt när den återupptas (`TeamGate`) och via **Mer → Synka nu**.
+- Räknefältet i inventeringen debouncas (450 ms) och skrivningarna serialiseras, så en snabb inmatning ger en skrivning per artikel i stället för en per tangenttryckning.
+- `lib/data/sync/cloud_doc_mapping.dart` översätter mellan databasrader och Firestore-dokument. Lägger du till ett fält måste det finnas i drift-tabellen, i mappningen **och** i `isValidArticle`/`isValidSession`/`isValidLine`; `test/cloud_doc_mapping_test.dart` kontrollerar nyckeluppsättningen.
+
+## Driftsätt regler
+
+```bash
+firebase deploy --only firestore:rules --project bauemb-pack
+```
+
+`firebase.json` pekar på databasen `bauemb` i `europe-north1`. Reglerna är versionshanterade och testas i CI — ändra dem aldrig direkt i konsolen.
+
+## Backup och återställning
+
+**Mer → Exportera backup (JSON)** skapar en fil med `articles`, `sessions` och `lines` och delar den som en fil (inte som text).
+
+Viktigt: appens import läser bara `articles`. Inventeringshistoriken i `sessions`/`lines` finns i filen för extern bearbetning men kan inte importeras tillbaka i appen ännu. Katalogen kan alltid återskapas från molnet genom att logga in igen.
+
+## Kända begränsningar
+
+- En medlem kan inte lämna ett lager själv, och ägaren kan inte lämna eller överlåta lagret. Bara ägaren kan ta bort andra medlemmar. Att lämna kräver en ändring i både regler och klient (användarprofilen måste kunna pekas om).
+- APK-uppdateringen kontrollerar att filen hämtas från rätt GitHub-väg, är komplett och är ett zip/APK-paket. Den kontrollerar inte signatur eller SHA-256 — lägg till `package:crypto` och jämför release-tillgångens `digest` om du vill stänga det hålet.
+- Typsnitten hämtas från Google Fonts vid start (`GoogleFonts.config.allowRuntimeFetching`), vilket kräver nät första gången. Bunta typsnitten i `assets/` om appen ska se likadan ut helt offline.
+- `flutter analyze` körs i CI men `dart format` kontrolleras inte ännu.
+
+## Release
+
+1. Höj `version:` i `pubspec.yaml` (både namn och build-nummer).
+2. Uppdatera `docs`-avsnitten ovan om beteendet ändrats.
+3. `flutter analyze && flutter test` (och regeltesterna om `firestore.rules` ändrats).
+4. `flutter build apk --release`
+5. Publicera releasen på GitHub med taggen `v<version>` och en `.apk`-tillgång. Appen letar efter första `.apk`-tillgången i `releases/latest` och jämför taggen med installerad version, så taggen måste matcha `pubspec.yaml`.
+6. Signera med samma nyckel som tidigare — annars kan Android inte installera uppdateringen ovanpå den befintliga appen.
