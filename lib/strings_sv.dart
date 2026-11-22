@@ -19,6 +19,10 @@ abstract final class StringsSv {
   static const tabOrder = 'Beställ';
   static const tabBoxFinder = 'Lådor';
   static const more = 'Mer';
+  static const settingsTitle = 'Inställningar';
+  static const settingsCatalog = 'Katalog';
+  static const settingsInventory = 'Lager och historik';
+  static const settingsAccount = 'Konto';
   static const viewCards = 'Visa som kort';
   static const viewTable = 'Visa som tabell';
   static const startInventoryIntro =
@@ -293,6 +297,9 @@ abstract final class StringsSv {
       '$name: $quantity räknat';
   static String countCleared(String name) => '$name: räkning borttagen';
   static String lastSynced(String time) => 'Senast synkat $time';
+  static String pendingWrites(int count) => count == 1
+      ? '1 ändring väntar på nät'
+      : '$count ändringar väntar på nät';
   static String pendingDeletes(int count) => count == 1
       ? '1 radering väntar på uppkoppling'
       : '$count raderingar väntar på uppkoppling';
@@ -301,7 +308,10 @@ abstract final class StringsSv {
       count == 1 ? '1 artikel' : '$count artiklar';
   static String orderedByLabel(String name, String date) =>
       'Beställd av $name · $date';
+  static String deliveryExpected(String date) => 'Beräknas $date';
   static const shareOrder = 'Dela beställning';
+  static const shareSummary = 'Dela sammanfattning';
+  static const otherSupplier = 'Övrigt';
   static const shareOrderPerSupplier = 'Dela per leverantör';
   static String weeksOfCoverLabel(int weeks) => 'Räcker ca $weeks v';
   static String usagePerDayLabel(String quantity) => '$quantity per dag';

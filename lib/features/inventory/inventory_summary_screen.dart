@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../data/article_repository.dart';
 import '../../data/inventory_repository.dart';
 import '../../domain/inventory_status.dart';
 import '../../domain/order_suggestion.dart';
+import '../../domain/supplier.dart';
 import '../../providers/providers.dart';
 import '../../strings_sv.dart';
 import '../../theme/bauhaus_app_bar.dart';
@@ -12,9 +14,10 @@ import '../../theme/bauhaus_theme.dart';
 import '../../theme/bauhaus_widgets.dart';
 import '../order/forecast_order_screen.dart';
 import '../order/order_cards.dart';
+import 'summary_report.dart';
 import 'surplus_cards.dart';
 
-class InventorySummaryScreen extends ConsumerWidget {
+class InventorySummaryScreen extends ConsumerStatefulWidget {
   const InventorySummaryScreen({
     super.key,
     required this.sessionId,
@@ -25,20 +28,83 @@ class InventorySummaryScreen extends ConsumerWidget {
   final bool historical;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final summaryFuture =
-        ref.read(inventoryRepositoryProvider).summaryForSession(sessionId);
+  ConsumerState<InventorySummaryScreen> createState() =>
+      _InventorySummaryScreenState();
+}
+
+class _InventorySummaryScreenState
+    extends ConsumerState<InventorySummaryScreen> {
+  late final Future<List<InventoryLineView>> _future;
+
+  /// Behövs för att kunna dela sammanfattningen från appraden.
+  List<InventoryLineView> _rows = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _future = ref
+        .read(inventoryRepositoryProvider)
+        .summaryForSession(widget.sessionId);
+    _future.then<void>((rows) {
+      if (!mounted) return;
+      setState(() => _rows = rows);
+    }, onError: (_) {});
+  }
+
+  /// Text med räknade antal, avvikelser och beställningsmängder per leverantör.
+  Future<void> _shareSummary() async {
+    final orders =
+        ref.read(orderLinesProvider).asData?.value ?? const <OrderLineView>[];
+    final quantities = <String, double>{
+      for (final order in orders)
+        order.article.article.id: order.suggestion.quantityToOrder,
+    };
+    final lines = [
+      for (final row in _rows)
+        SummaryReportLine(
+          name: row.article.name,
+          sku: row.article.sku,
+          supplier: Supplier.tryParse(row.article.supplier),
+          counted: row.countedQuantity,
+          target: row.article.targetQuantity,
+          unit: row.unit,
+          orderQuantity: widget.historical
+              ? null
+              : quantities[row.article.id],
+        ),
+    ];
+    await Share.share(
+      buildSummaryReport(lines: lines, date: DateTime.now()),
+      subject: StringsSv.shareSummary,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final liveOrders = ref.watch(orderLinesProvider);
     // Bara pågående inventeringar: gamla inventeringar ska inte ge inköpsförslag.
-    final forecastOrders = historical
+    final forecastOrders = widget.historical
         ? const <ForecastOrder>[]
-        : ref.watch(sessionForecastOrdersProvider(sessionId)).asData?.value ??
+        : ref
+                .watch(sessionForecastOrdersProvider(widget.sessionId))
+                .asData
+                ?.value ??
             const <ForecastOrder>[];
 
     return Scaffold(
-      appBar: BauhausAppBar(title: const Text(StringsSv.summary)),
+      appBar: BauhausAppBar(
+        title: const Text(StringsSv.summary),
+        actions: [
+          if (_rows.isNotEmpty)
+            IconButton(
+              tooltip: StringsSv.shareSummary,
+              icon: const Icon(Icons.share_outlined),
+              onPressed: _shareSummary,
+            ),
+        ],
+      ),
       body: FutureBuilder<List<InventoryLineView>>(
-        future: summaryFuture,
+        future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
             return const Center(child: CircularProgressIndicator());
@@ -47,7 +113,7 @@ class InventorySummaryScreen extends ConsumerWidget {
             return BauhausErrorState(error: snapshot.error!);
           }
           final rows = snapshot.data ?? const [];
-          final orderLines = historical
+          final orderLines = widget.historical
               ? _historicalOrderLines(rows)
               : liveOrders.asData?.value ?? const [];
           final surplus =
@@ -69,7 +135,7 @@ class InventorySummaryScreen extends ConsumerWidget {
             children: [
               if (forecastOrders.isNotEmpty)
                 _ForecastOrderBanner(
-                  sessionId: sessionId,
+                  sessionId: widget.sessionId,
                   count: forecastOrders.length,
                 ),
               const BauhausSectionHeader(label: StringsSv.toOrder),
@@ -84,7 +150,7 @@ class InventorySummaryScreen extends ConsumerWidget {
                   ),
                 )
               else
-                OrderCards(lines: orderLines, readOnly: historical),
+                OrderCards(lines: orderLines, readOnly: widget.historical),
               if (surplus.isNotEmpty) ...[
                 const BauhausSectionHeader(label: StringsSv.surplus),
                 SurplusCards(lines: surplus),

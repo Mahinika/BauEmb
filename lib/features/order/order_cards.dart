@@ -5,10 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/article_repository.dart';
 import '../../domain/article_price.dart';
 import '../../domain/inventory_math.dart';
+import '../../domain/restock_forecast.dart';
 import '../../domain/supplier.dart';
 import '../../providers/providers.dart';
 import '../../strings_sv.dart';
 import '../../theme/bauhaus_theme.dart';
+import 'on_the_way_label.dart';
 
 /// Beställningslistan som kort: en artikel per rad, grupperad per leverantör,
 /// med två 48 dp-knappar per rad (kopiera artikelnr och markera beställd).
@@ -246,10 +248,12 @@ class OnTheWayList extends StatelessWidget {
     super.key,
     required this.articles,
     required this.memberNames,
+    required this.leadTimes,
   });
 
   final List<ArticleView> articles;
   final Map<String, String> memberNames;
+  final Map<Supplier, LeadTime> leadTimes;
 
   @override
   Widget build(BuildContext context) {
@@ -262,14 +266,11 @@ class OnTheWayList extends StatelessWidget {
   }
 
   Widget _row(BuildContext context, ArticleView view) {
-    final orderedAt = view.article.orderedAt;
-    final orderedBy = view.article.orderedBy;
-    final subtitle = orderedAt == null
-        ? view.supplier.labelSv
-        : StringsSv.orderedByLabel(
-            memberNames[orderedBy] ?? orderedBy ?? '–',
-            _shortDate(orderedAt),
-          );
+    final subtitle = onTheWayLabel(
+      view: view,
+      memberNames: memberNames,
+      leadTime: leadTimes[view.supplier] ?? rajapackLeadTime,
+    );
 
     return Container(
       constraints: const BoxConstraints(minHeight: 56),

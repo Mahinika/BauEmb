@@ -18,6 +18,11 @@ Android-app för snabb inventering av packemballage från **Rajapack** och **Pac
 - **Verktygsfältet i inventeringen fälls ihop** när listan scrollas, så att fler artiklar syns; vyvalet kort/tabell sparas lokalt i `syncMeta` och håller mellan starter
 - **Sammanfattningen är en enda lista**: prognosbandet överst, *Att beställa* och *Överskott* som kort med samma summor och knappar (*Kopiera artikelnr*, *Beställd*) som i beställningsfliken — inga halva skärmar med var sin scroll
 - **Räkna direkt i artikellistan**: när en inventering pågår får varje artikelkort en knapp (och långtryck) som öppnar snabbregistrering med −/+, mål och förra räkningen, och skriver till inventeringen direkt
+- **Leveransdag på "På väg"**: när en artikel är beställd visas `Beräknas ons 25 nov`, uträknat med leverantörens leveranstid, klockgränsen och arbetsdagar
+- **Kedjeräkning**: snabbregistreringen i artikellistan sparar och hoppar automatiskt till nästa oräknade artikel, så en hel hylla kan räknas utan att plattan stängs
+- **Inställningar**: katalog, lager, historik och konto samlade på en skärm — appraden har bara vyval och en menyikon
+- **Ärlig synkstatus**: misslyckade skrivningar räknas och visas som `3 ändringar väntar på nät` med *Försök igen*, i stället för att tigas ihjäl
+- **Dela sammanfattningen** från en inventering: färdig text grupperad per leverantör med räknat, mål och beställningsmängd
 - **Papperskorg**: borttagna artiklar *och räkningar* sparas lokalt i 30 dagar (de 50 senaste), går att återställa – och radering erbjuder **Ångra** direkt i kvittensen
 - **Rensa gamla inventeringar** i historiken: avslutade inventeringar äldre än 12 månader tas bort med sina räkningar, efter bekräftelse
 - **Dela inventeringsjämförelsen** som CSV (`;`-avgränsad, UTF-8 med BOM) direkt från jämförelsevyn

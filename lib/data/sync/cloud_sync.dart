@@ -40,6 +40,10 @@ class CloudSync {
   final String teamId;
   final String uid;
   final ValueNotifier<String?> notice;
+
+  /// Antal skrivningar som inte nått servern sedan senaste lyckade synk. Räknas
+  /// upp av [_bestEffort], så statusraden kan visa sanningen och erbjuda retry.
+  final ValueNotifier<int> failedWrites = ValueNotifier<int>(0);
   final FirebaseFirestore firestore;
 
   /// Lokal databas, när CloudSync skapats med en sådan. Behövs för att komma
@@ -636,12 +640,30 @@ class CloudSync {
   Future<void> _bestEffort(Future<void> Function() write) async {
     try {
       await write().timeout(const Duration(seconds: 12));
+      failedWrites.value = 0;
       _setNotice(null);
       await _touchSynced();
     } on TimeoutException {
+      failedWrites.value += 1;
       _setNotice(StringsSv.syncPending);
     } on FirebaseException catch (e) {
+      failedWrites.value += 1;
       _setNotice(_isTransient(e) ? StringsSv.syncPending : StringsSv.syncSaveFailed);
+    }
+  }
+
+  /// Försöker skicka allt lokalt igen, t.ex. efter att nätet kommit tillbaka.
+  /// Sant när allt gick fram, då nollas även räknaren för väntande ändringar.
+  Future<bool> retryPendingWrites(AppDatabase db) async {
+    try {
+      await pushAllStrict(db);
+      failedWrites.value = 0;
+      _setNotice(null);
+      await _touchSynced();
+      return true;
+    } catch (_) {
+      _setNotice(StringsSv.syncOffline);
+      return false;
     }
   }
 

@@ -4,32 +4,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/article_repository.dart';
-import '../../data/user_message.dart';
-import '../../data/backup/backup_export.dart';
 import '../../domain/inventory_math.dart';
 import '../../domain/inventory_status.dart';
 import '../../domain/inventory_unit.dart';
 import '../../providers/providers.dart';
 import '../../strings_sv.dart';
 import '../../theme/bauhaus_app_bar.dart';
-import '../../theme/bauhaus_chrome.dart';
 import '../../theme/bauhaus_theme.dart';
 import '../../theme/bauhaus_widgets.dart';
 import '../../theme/stock_status_ui.dart';
-import '../auth/sign_out_flow.dart';
 import '../article/article_detail_screen.dart';
 import '../article/article_edit_screen.dart';
 import '../catalog/article_list_empty_states.dart';
 import '../catalog/article_search_field.dart';
-import '../catalog/import_screen.dart';
-import '../catalog/refresh_pieces_per_pallet_screen.dart';
-import '../catalog/refresh_prices_screen.dart';
-import '../history/history_screen.dart';
-import '../settings/lead_times_screen.dart';
-import '../team/team_setup_screen.dart';
-import '../trash/trash_screen.dart';
+import '../settings/settings_screen.dart';
 import 'article_cards.dart';
-import 'article_reorder_screen.dart';
 import 'quick_count_sheet.dart';
 import '../../domain/article_price.dart';
 import '../sheet/sheet_table.dart';
@@ -75,179 +64,14 @@ class HomeScreen extends ConsumerWidget {
             ),
             onPressed: () => toggleCardView(ref, useCards),
           ),
-          PopupMenuButton<String>(
-            tooltip: StringsSv.more,
-            onSelected: (value) {
-              switch (value) {
-                case 'import':
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const ImportScreen(),
-                    ),
-                  );
-                case 'refreshPpp':
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) =>
-                          const RefreshPiecesPerPalletScreen(),
-                    ),
-                  );
-                case 'refreshPrices':
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const RefreshPricesScreen(),
-                    ),
-                  );
-                case 'team':
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const TeamScreen(),
-                    ),
-                  );
-                case 'history':
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const HistoryScreen(),
-                    ),
-                  );
-                case 'reorder':
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const ArticleReorderScreen(),
-                    ),
-                  );
-                case 'leadTimes':
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const LeadTimesScreen(),
-                    ),
-                  );
-                case 'trash':
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const TrashScreen(),
-                    ),
-                  );
-                case 'sync':
-                  _runManualSync(context, ref);
-                case 'export':
-                  _exportBackup(context, ref);
-                case 'signout':
-                  confirmSignOut(context, ref);
-              }
-            },
-            itemBuilder: (context) {
-              final items = <PopupMenuEntry<String>>[
-                PopupMenuItem(
-                  value: 'import',
-                  child: ListTile(
-                    leading: Icon(Icons.upload_file),
-                    title: Text(StringsSv.importCatalog),
-                    contentPadding: EdgeInsets.zero,
-                    visualDensity: VisualDensity.compact,
-                  ),
-                ),
-                PopupMenuItem(
-                  value: 'refreshPpp',
-                  child: ListTile(
-                    leading: const Icon(Icons.layers_outlined),
-                    title: const Text(StringsSv.refreshPiecesPerPalletTitle),
-                    contentPadding: EdgeInsets.zero,
-                    visualDensity: VisualDensity.compact,
-                  ),
-                ),
-                PopupMenuItem(
-                  value: 'refreshPrices',
-                  child: ListTile(
-                    leading: const Icon(Icons.payments_outlined),
-                    title: const Text(StringsSv.refreshPricesTitle),
-                    contentPadding: EdgeInsets.zero,
-                    visualDensity: VisualDensity.compact,
-                  ),
-                ),
-                const PopupMenuDivider(),
-                PopupMenuItem(
-                  value: 'team',
-                  child: ListTile(
-                    leading: const Icon(Icons.groups_outlined),
-                    title: const Text(StringsSv.teamMenu),
-                    contentPadding: EdgeInsets.zero,
-                    visualDensity: VisualDensity.compact,
-                  ),
-                ),
-                PopupMenuItem(
-                  value: 'history',
-                  child: ListTile(
-                    leading: const Icon(Icons.history),
-                    title: const Text(StringsSv.historyTitle),
-                    contentPadding: EdgeInsets.zero,
-                    visualDensity: VisualDensity.compact,
-                  ),
-                ),
-                PopupMenuItem(
-                  value: 'reorder',
-                  child: ListTile(
-                    leading: const Icon(Icons.reorder),
-                    title: const Text(StringsSv.reorderArticles),
-                    contentPadding: EdgeInsets.zero,
-                    visualDensity: VisualDensity.compact,
-                  ),
-                ),
-                PopupMenuItem(
-                  value: 'leadTimes',
-                  child: ListTile(
-                    leading: const Icon(Icons.local_shipping_outlined),
-                    title: const Text(StringsSv.leadTimesTitle),
-                    contentPadding: EdgeInsets.zero,
-                    visualDensity: VisualDensity.compact,
-                  ),
-                ),
-                PopupMenuItem(
-                  value: 'trash',
-                  child: ListTile(
-                    leading: const Icon(Icons.delete_outline),
-                    title: const Text(StringsSv.trashTitle),
-                    contentPadding: EdgeInsets.zero,
-                    visualDensity: VisualDensity.compact,
-                  ),
-                ),
-                const PopupMenuDivider(),
-                PopupMenuItem(
-                  value: 'sync',
-                  child: ListTile(
-                    leading: const Icon(Icons.sync),
-                    title: const Text(StringsSv.syncNow),
-                    contentPadding: EdgeInsets.zero,
-                    visualDensity: VisualDensity.compact,
-                  ),
-                ),
-                PopupMenuItem(
-                  value: 'export',
-                  child: ListTile(
-                    leading: const Icon(Icons.backup_outlined),
-                    title: const Text(StringsSv.exportBackup),
-                    contentPadding: EdgeInsets.zero,
-                    visualDensity: VisualDensity.compact,
-                  ),
-                ),
-              ];
-              if (ref.watch(authRequiredProvider)) {
-                final email = ref.watch(authUserProvider).asData?.value?.email;
-                items.add(
-                  PopupMenuItem(
-                    value: 'signout',
-                    child: ListTile(
-                      leading: const Icon(Icons.logout),
-                      title: Text(StringsSv.signOut),
-                      subtitle: email == null ? null : Text(email),
-                      contentPadding: EdgeInsets.zero,
-                      visualDensity: VisualDensity.compact,
-                    ),
-                  ),
-                );
-              }
-              return items;
-            },
+          IconButton(
+            tooltip: StringsSv.settingsTitle,
+            icon: const Icon(Icons.more_vert),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const SettingsScreen(),
+              ),
+            ),
           ),
         ],
       ),
@@ -538,37 +362,4 @@ Widget _homeCell(ArticleView view, _HomeCol kind) {
         maxLines: 2,
       ),
   };
-}
-
-Future<void> _runManualSync(BuildContext context, WidgetRef ref) async {
-  // Invalidate first: `manualSyncProvider` caches its completed future, so
-  // without this the second tap would report success without syncing.
-  ref.invalidate(manualSyncProvider);
-  try {
-    await ref.read(manualSyncProvider.future);
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text(StringsSv.syncSuccess)),
-    );
-  } catch (e) {
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(userMessage(e))),
-    );
-  }
-}
-
-Future<void> _exportBackup(BuildContext context, WidgetRef ref) async {
-  try {
-    await BackupExportService(ref.read(databaseProvider)).shareJsonBackup();
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text(StringsSv.exportBackupDone)),
-    );
-  } catch (e) {
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(userMessage(e))),
-    );
-  }
 }

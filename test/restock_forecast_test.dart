@@ -147,4 +147,25 @@ void main() {
     expect(rajapackLeadTime.cutoffHour, 10);
     expect(pacsonLeadTime.cutoffHour, 10);
   });
+
+  test('förväntad leverans räknas från klockgränsen i arbetsdagar', () {
+    // Måndag 23 nov före klockan 10 är allt iväg samma dag.
+    expect(
+      expectedDelivery(orderedAt: _mondayMorning, leadTime: pacsonLeadTime),
+      _d(27),
+    );
+    // Efter klockan 10 går det iväg tisdag 24 och framme måndag 30.
+    expect(
+      expectedDelivery(orderedAt: _mondayAfterCutoff, leadTime: pacsonLeadTime),
+      _d(30),
+    );
+    // Lördag 28 nov blir avsändning måndag 30, framme onsdag 2 december.
+    expect(
+      expectedDelivery(
+        orderedAt: DateTime.utc(2026, 11, 28, 9),
+        leadTime: rajapackLeadTime,
+      ),
+      DateTime.utc(2026, 12, 2),
+    );
+  });
 }

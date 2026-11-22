@@ -52,10 +52,10 @@ class _SyncNoticeBannerState extends ConsumerState<SyncNoticeBanner> {
 
   @override
   Widget build(BuildContext context) {
-    final showSync = ref.watch(authRequiredProvider) &&
-        ref.watch(cloudSyncProvider) != null;
+    final cloud = ref.watch(cloudSyncProvider);
+    final showSync = ref.watch(authRequiredProvider) && cloud != null;
 
-    return ValueListenableBuilder<String?>(
+    final content = ValueListenableBuilder<String?>(
       valueListenable: ref.watch(syncNoticeProvider),
       builder: (context, message, _) {
         if (message == null || message.isEmpty) {
@@ -91,6 +91,73 @@ class _SyncNoticeBannerState extends ConsumerState<SyncNoticeBanner> {
           ],
         );
       },
+    );
+
+    if (!showSync || cloud == null) return content;
+    // Väntande skrivningar visas överst: det är den enda raden som betyder att
+    // något faktiskt inte är sparat på kontot.
+    return ValueListenableBuilder<int>(
+      valueListenable: cloud.failedWrites,
+      builder: (context, failed, _) {
+        if (failed <= 0) return content;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _failedRow(context, cloud, failed),
+            content,
+          ],
+        );
+      },
+    );
+  }
+
+  /// Skrivningar som inte nått servern, med en knapp som försöker igen.
+  Widget _failedRow(BuildContext context, CloudSync cloud, int failed) {
+    return Container(
+      constraints: const BoxConstraints(minHeight: 48),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(
+          left: BorderSide(color: BauhausColors.red, width: 4),
+          bottom: BorderSide(color: BauhausColors.divider),
+        ),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: BauhausSpacing.sm),
+      child: Row(
+        children: [
+          const Icon(Icons.cloud_off, size: 18, color: BauhausColors.red),
+          const SizedBox(width: BauhausSpacing.sm),
+          Expanded(
+            child: Text(
+              StringsSv.pendingWrites(failed),
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+            ),
+          ),
+          TextButton(
+            onPressed: _syncing ? null : () => _retry(cloud),
+            child: _syncing
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Text(StringsSv.tryAgain),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _retry(CloudSync cloud) async {
+    if (_syncing) return;
+    setState(() => _syncing = true);
+    final ok = await cloud.retryPendingWrites(ref.read(databaseProvider));
+    if (!mounted) return;
+    setState(() => _syncing = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(ok ? StringsSv.syncSuccess : StringsSv.syncOffline),
+      ),
     );
   }
 

@@ -34,9 +34,13 @@ class _QuickCountSheetState extends ConsumerState<QuickCountSheet> {
   double? _value;
   bool _saving = false;
 
+  /// Artikeln som räknas just nu. Efter Spara flyttas den framåt, så en hel
+  /// hylla kan räknas utan att plattan stängs.
+  late ArticleView _view = widget.view;
+
   @override
   Widget build(BuildContext context) {
-    final view = widget.view;
+    final view = _view;
     final article = view.article;
     final unit = view.unit;
     final counts = ref.watch(activeSessionCountsProvider).asData?.value ??
@@ -127,6 +131,10 @@ class _QuickCountSheetState extends ConsumerState<QuickCountSheet> {
                   ),
                 ],
               ),
+              TextButton(
+                onPressed: _saving ? null : () => Navigator.of(context).pop(),
+                child: const Text(StringsSv.dismiss),
+              ),
             ],
           ),
         ),
@@ -134,11 +142,32 @@ class _QuickCountSheetState extends ConsumerState<QuickCountSheet> {
     );
   }
 
+  /// Nästa oräknade artikel i samma vy, räknat med det värde som just sparats.
+  ArticleView? _nextUncounted(double? value) {
+    final articles = ref.read(homeFilteredArticlesProvider).asData?.value ??
+        const <ArticleView>[];
+    final counts = Map<String, double>.from(
+      ref.read(activeSessionCountsProvider).asData?.value ??
+          const <String, double>{},
+    );
+    if (value == null) {
+      counts.remove(_view.article.id);
+    } else {
+      counts[_view.article.id] = value;
+    }
+    final id = firstUncountedArticleId(articles, counts);
+    if (id == null) return null;
+    for (final view in articles) {
+      if (view.article.id == id) return view;
+    }
+    return null;
+  }
+
   Future<void> _save(double? value) async {
     final session = ref.read(activeSessionProvider).asData?.value;
     if (session == null) return;
-    final article = widget.view.article;
-    final unit = widget.view.unit;
+    final article = _view.article;
+    final unit = _view.unit;
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
     setState(() => _saving = true);
@@ -153,9 +182,12 @@ class _QuickCountSheetState extends ConsumerState<QuickCountSheet> {
           countedQuantity: value,
         );
       }
-      navigator.pop();
+      // Rensa stänger plattan: annars skulle samma artikel bli "nästa
+      // oräknade" och plattan snurra på stället.
+      final next = value == null ? null : _nextUncounted(value);
       messenger.showSnackBar(
         SnackBar(
+          duration: const Duration(seconds: 2),
           content: Text(
             value == null
                 ? StringsSv.countCleared(article.name)
@@ -166,6 +198,16 @@ class _QuickCountSheetState extends ConsumerState<QuickCountSheet> {
           ),
         ),
       );
+      if (next == null) {
+        navigator.pop();
+        return;
+      }
+      setState(() {
+        _view = next;
+        _touched = false;
+        _value = null;
+        _saving = false;
+      });
     } catch (error) {
       if (!mounted) return;
       setState(() => _saving = false);

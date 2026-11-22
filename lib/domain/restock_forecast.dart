@@ -71,6 +71,20 @@ Map<Supplier, LeadTime> leadTimesFromMeta(Map<String, String> rows) {
   return result;
 }
 
+/// Förväntad leveransdag för en beställning som lades [orderedAt].
+///
+/// Beställningar efter klockgränsen (och på helger) går iväg nästa arbetsdag,
+/// och leveransen landar [LeadTime.days] arbetsdagar senare.
+DateTime expectedDelivery({
+  required DateTime orderedAt,
+  required LeadTime leadTime,
+}) {
+  return addBusinessDays(
+    dispatchDay(orderedAt, cutoffHour: leadTime.cutoffHour),
+    leadTime.days,
+  );
+}
+
 /// Prognos för när en artikel behöver beställas.
 class RestockForecast {
   const RestockForecast({

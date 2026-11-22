@@ -12,6 +12,8 @@ import '../../theme/bauhaus_app_bar.dart';
 import '../../theme/bauhaus_theme.dart';
 import '../../theme/bauhaus_widgets.dart';
 import '../sheet/sheet_table.dart';
+import '../../domain/restock_forecast.dart';
+import 'on_the_way_label.dart';
 import 'order_cards.dart';
 import 'order_lines_sheet.dart';
 
@@ -27,6 +29,8 @@ class OrderListScreen extends ConsumerWidget {
     final members = ref.watch(teamMembersProvider).asData?.value ?? const [];
     final memberNames = {for (final m in members) m.uid: m.displayName};
     final useCards = prefersCards(ref, MediaQuery.sizeOf(context).width);
+    final leadTimes =
+        ref.watch(leadTimesProvider).asData?.value ?? defaultLeadTimes;
 
     return Scaffold(
       appBar: BauhausAppBar(
@@ -103,7 +107,11 @@ class OrderListScreen extends ConsumerWidget {
                 ],
                 if (onTheWay.isNotEmpty) ...[
                   const BauhausSectionHeader(label: StringsSv.onTheWay),
-                  OnTheWayList(articles: onTheWay, memberNames: memberNames),
+                  OnTheWayList(
+                    articles: onTheWay,
+                    memberNames: memberNames,
+                    leadTimes: leadTimes,
+                  ),
                 ],
                 const SizedBox(height: BauhausSpacing.xl),
               ],
@@ -133,19 +141,16 @@ class OrderListScreen extends ConsumerWidget {
                         SheetText(onTheWay[row].article.name),
                     cellBuilder: (context, row, column) {
                       final view = onTheWay[row];
-                      final orderedAt = view.article.orderedAt;
-                      final orderedBy = view.article.orderedBy;
                       if (column == 0) {
                         return SheetText(view.article.sku);
                       }
-                      final name = orderedBy == null
-                          ? '–'
-                          : memberNames[orderedBy] ?? orderedBy;
-                      final date = orderedAt == null ? '' : _shortDate(orderedAt);
                       return SheetText(
-                        orderedAt == null
-                            ? view.supplier.labelSv
-                            : StringsSv.orderedByLabel(name, date),
+                        onTheWayLabel(
+                          view: view,
+                          memberNames: memberNames,
+                          leadTime: leadTimes[view.supplier] ??
+                              rajapackLeadTime,
+                        ),
                         maxLines: 2,
                       );
                     },
@@ -192,11 +197,6 @@ Future<void> _shareBySupplier(
     buffer.writeln();
   }
   await Share.share(buffer.toString().trim(), subject: StringsSv.shareOrder);
-}
-
-String _shortDate(DateTime value) {
-  String two(int n) => n.toString().padLeft(2, '0');
-  return '${value.year}-${two(value.month)}-${two(value.day)}';
 }
 
 Future<void> copyOrderSku(
