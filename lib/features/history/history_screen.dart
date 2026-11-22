@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/inventory_repository.dart';
+import '../../domain/date_labels.dart';
 import '../../domain/inventory_status.dart';
 import '../../providers/providers.dart';
 import '../../strings_sv.dart';
@@ -49,7 +50,7 @@ class HistoryScreen extends ConsumerWidget {
                     title: Text(
                       completed == null
                           ? session.id
-                          : _formatDateTime(completed),
+                          : formatDateTime(completed),
                     ),
                     subtitle: Text(
                       StringsSv.historyLine(lines.length, under),
@@ -72,11 +73,4 @@ class HistoryScreen extends ConsumerWidget {
       ),
     );
   }
-}
-
-String _formatDateTime(DateTime value) {
-  final local = value.toLocal();
-  String two(int n) => n.toString().padLeft(2, '0');
-  return '${local.year}-${two(local.month)}-${two(local.day)} '
-      '${two(local.hour)}:${two(local.minute)}';
 }

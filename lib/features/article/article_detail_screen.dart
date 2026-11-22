@@ -3,9 +3,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../data/database/database.dart';
 import '../../domain/article_price.dart';
+import '../../domain/consumption.dart';
+import '../../domain/date_labels.dart';
 import '../../domain/inventory_math.dart';
 import '../../domain/inventory_status.dart';
+import '../../domain/inventory_unit.dart';
 import '../../domain/supplier.dart';
 import '../../providers/providers.dart';
 import '../../strings_sv.dart';
@@ -221,6 +225,12 @@ class _ArticleDetailScreenState extends ConsumerState<ArticleDetailScreen> {
                 ),
               ),
               const SizedBox(height: BauhausSpacing.lg),
+              _UsageSection(
+                article: article,
+                counted: counted,
+                unit: view.unit,
+              ),
+              const SizedBox(height: BauhausSpacing.lg),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text(StringsSv.needsOrder),
@@ -316,6 +326,92 @@ class _ArticleDetailScreenState extends ConsumerState<ArticleDetailScreen> {
         SnackBar(content: Text(StringsSv.couldNotOpenUrl(url))),
       );
     }
+  }
+}
+
+/// Förbrukning, täckning och tidigare räkningar.
+///
+/// Allt underlag kommer från avslutade inventeringar (`countHistory`); innan
+/// dess finns inget att räkna på och sektionen säger det rakt ut.
+class _UsageSection extends ConsumerWidget {
+  const _UsageSection({
+    required this.article,
+    required this.counted,
+    required this.unit,
+  });
+
+  final Article article;
+  final double? counted;
+  final InventoryUnit unit;
+
+  static const _historyRows = 5;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final historyAsync = ref.watch(articleHistoryProvider(article.id));
+
+    return historyAsync.when(
+      loading: () => const SizedBox.shrink(),
+      error: (_, __) => const SizedBox.shrink(),
+      data: (history) {
+        final perWeek = consumptionPerWeek([
+          for (final row in history)
+            ConsumptionSample(at: row.countedAt, quantity: row.quantity),
+        ]);
+        final weeks = counted == null
+            ? null
+            : weeksOfCover(
+                consumptionPerWeek: perWeek,
+                currentQuantity: counted!,
+              );
+        final muted = Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: BauhausColors.muted,
+            );
+
+        return BauhausSection(
+          title: StringsSv.consumptionTitle,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (perWeek == null) ...[
+                Text(StringsSv.consumptionUnknown, style: muted),
+              ] else ...[
+                Text(
+                  StringsSv.consumptionPerWeekLabel(perWeek),
+                  style: Theme.of(context).textTheme.bodyLarge,
+                ),
+                if (weeks != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: BauhausSpacing.xs),
+                    child: Text(
+                      StringsSv.weeksOfCoverLabel(weeks),
+                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                    ),
+                  ),
+              ],
+              if (history.isNotEmpty) ...[
+                const SizedBox(height: BauhausSpacing.md),
+                Text(
+                  StringsSv.articleHistory,
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                ),
+                const SizedBox(height: BauhausSpacing.xs),
+                for (var i = 0; i < history.length && i < _historyRows; i++)
+                  BauhausInfoRow(
+                    label: formatDate(history[i].countedAt),
+                    value: formatQuantity(history[i].quantity, unit),
+                    showDivider: i < history.length - 1 && i < _historyRows - 1,
+                  ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
   }
 }
 

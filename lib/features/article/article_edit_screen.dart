@@ -7,6 +7,8 @@ import '../../data/database/database.dart';
 import '../../data/user_message.dart';
 import '../../domain/article_limits.dart';
 import '../../domain/article_price.dart';
+import '../../domain/consumption.dart';
+import '../../domain/inventory_math.dart';
 import '../../domain/inventory_unit.dart';
 import '../../domain/product_lookup_result.dart';
 import '../../domain/supplier.dart';
@@ -54,6 +56,7 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
   InventoryUnit _unit = InventoryUnit.piece;
   bool _loading = true;
   bool _fetchingInfo = false;
+  bool _suggestingTarget = false;
 
   @override
   void initState() {
@@ -216,6 +219,47 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
         _unit = result.unitHint!;
       }
     });
+  }
+
+  /// Föreslår ett mål som räcker åtta veckor, utifrån förbrukningen i
+  /// avslutade inventeringar. Fyller bara i fältet — inget sparas förrän
+  /// användaren trycker Spara.
+  Future<void> _suggestTarget() async {
+    final id = widget.articleId;
+    if (id == null) return;
+    setState(() => _suggestingTarget = true);
+    try {
+      final history = await ref.read(articleRepositoryProvider).countHistory(id);
+      final perWeek = consumptionPerWeek([
+        for (final row in history)
+          ConsumptionSample(at: row.countedAt, quantity: row.quantity),
+      ]);
+      final suggested = targetForWeeks(
+        consumptionPerWeek: perWeek,
+        maxTarget: ArticleLimits.maxTargetQuantity,
+      );
+      if (!mounted) return;
+      if (suggested == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text(StringsSv.suggestTargetNoData)),
+        );
+        return;
+      }
+      setState(() {
+        _target.text = _formatNum(suggested);
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            StringsSv.suggestTargetApplied(
+              formatQuantity(suggested, _unit),
+            ),
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _suggestingTarget = false);
+    }
   }
 
   Future<void> _save() async {
@@ -511,6 +555,24 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
                         if (parsed == null) return StringsSv.invalidNumber;
                         return validateTargetQuantity(parsed);
                       },
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      BauhausSpacing.md,
+                      0,
+                      BauhausSpacing.md,
+                      0,
+                    ),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: _suggestingTarget || widget.articleId == null
+                            ? null
+                            : _suggestTarget,
+                        icon: const Icon(Icons.auto_graph, size: 18),
+                        label: const Text(StringsSv.suggestTargetFromUsage),
+                      ),
                     ),
                   ),
                   Padding(

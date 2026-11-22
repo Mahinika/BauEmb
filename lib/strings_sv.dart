@@ -244,6 +244,15 @@ abstract final class StringsSv {
   static String weeksOfCoverLabel(int weeks) => 'Räcker ca $weeks v';
   static const suggestTargetFromUsage = 'Föreslå mål (8 v)';
   static const articleHistory = 'Historik';
+  static const articleHistoryEmpty =
+      'Ingen avslutad inventering för artikeln ännu.';
+  static const consumptionTitle = 'Förbrukning';
+  static const consumptionUnknown =
+      'Förbrukning räknas ut när minst två inventeringar är avslutade.';
+  static const suggestTargetNoData =
+      'Underlag saknas – det behövs minst två avslutade inventeringar.';
+  static String suggestTargetApplied(String target) =>
+      'Mål satt till $target. Tryck Spara för att spara.';
   static String consumptionPerWeekLabel(double value) =>
       'Förbrukning ca ${value.toStringAsFixed(1)} / vecka';
   static const undo = 'Ångra';

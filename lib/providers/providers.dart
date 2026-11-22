@@ -424,6 +424,14 @@ final onTheWayLinesProvider = Provider<AsyncValue<List<ArticleView>>>((ref) {
       );
 });
 
+/// Avslutade inventeringar för en artikel, nyast först. Underlag för
+/// förbrukning, "räcker X veckor" och föreslaget mål.
+final articleHistoryProvider =
+    FutureProvider.family<List<ArticleCountSnapshot>, String>((ref, articleId) {
+  ref.watch(bootstrapProvider);
+  return ref.watch(articleRepositoryProvider).countHistory(articleId);
+});
+
 final completedSessionsProvider = FutureProvider<List<InventorySession>>((ref) {
   ref.watch(bootstrapProvider);
   return ref.watch(inventoryRepositoryProvider).completedSessions();

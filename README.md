@@ -10,6 +10,8 @@ Android-app för snabb inventering av packemballage från **Rajapack** och **Pac
 - Räkneläget är byggt för telefon i handen: 48 dp träffytor för **−/+**, tryck var som helst på raden för att hoppa till räkningsfältet, **Nästa oräknade**, ångra senaste räkningen och filter för **Ej räknade** / **Under mål**
 - Sök på namn eller artikelnr, filter per leverantör och **Att beställa**
 - Produktlänk, kopiera artikelnr, anteckningar
+- Artikelvyn visar **förbrukning per vecka**, **Räcker ca X v** och de senaste räkningarna (kräver minst två avslutade inventeringar)
+- **Föreslå mål (8 v)** i artikelmallen räknar fram ett mål utifrån historiken – inget sparas förrän du trycker Spara
 - Importera katalog från JSON eller CSV (uppdaterar befintliga rader med samma leverantör + artikelnr)
 - **Hämta info** vid ny artikel: välj leverantör, ange artikelnummer – appen fyller namn, länk och ev. styck/pall (kräver nätverk)
 - **Hitta låda**: ange innermått som `200x200x200` – appen föreslår närmaste wellåda från Rajapack och Pacson (kräver nätverk; bygger på leverantörernas webbsidor)

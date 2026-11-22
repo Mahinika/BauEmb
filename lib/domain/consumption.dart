@@ -36,6 +36,23 @@ double? consumptionPerWeek(List<ConsumptionSample> samples) {
   return totalUsage / totalWeeks;
 }
 
+/// Mål som räcker [weeks] veckor vid nuvarande förbrukning, avrundat uppåt.
+///
+/// Null när förbrukningen är okänd eller noll — då finns inget underlag.
+double? targetForWeeks({
+  required double? consumptionPerWeek,
+  int weeks = 8,
+  double maxTarget = 10000000,
+}) {
+  if (consumptionPerWeek == null || consumptionPerWeek <= 0 || weeks <= 0) {
+    return null;
+  }
+  final raw = consumptionPerWeek * weeks;
+  if (raw <= 0) return null;
+  final rounded = raw.ceilToDouble();
+  return rounded > maxTarget ? maxTarget : rounded;
+}
+
 int? weeksOfCover({
   required double? consumptionPerWeek,
   required double currentQuantity,
