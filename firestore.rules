@@ -22,6 +22,7 @@ service cloud.firestore {
     //   joinedAt: timestamp (required)
     //
     // teams/{teamId}/articles|sessions|lines|tombstones|lineTombstones
+    //   |sessionTombstones
     //   Same fields as legacy users/{userId}/... paths.
     //
     // Legacy users/{userId}/... remains readable by owner for migration.
@@ -212,6 +213,14 @@ service cloud.firestore {
         && isPlausibleTime(data.deletedAt);
     }
 
+    function isValidSessionTombstone(sessionId, data) {
+      return isSafeId(sessionId)
+        && data.keys().hasOnly(['kind', 'deletedAt'])
+        && data.keys().hasAll(['kind', 'deletedAt'])
+        && data.kind == 'session'
+        && isPlausibleTime(data.deletedAt);
+    }
+
     function isValidLineTombstone(lineId, data) {
       return lineId is string
         && lineId.size() > 0
@@ -342,6 +351,15 @@ service cloud.firestore {
         allow read: if isMember(teamId);
         allow create, update: if isMember(teamId)
           && isValidLineTombstone(lineId, request.resource.data);
+        allow delete: if false;
+      }
+
+      // Tombstone för en hel inventering, så "Rensa gamla inventeringar" inte
+      // återuppstår från servern. Samma form som de andra tombstone-tabellerna.
+      match /sessionTombstones/{sessionId} {
+        allow read: if isMember(teamId);
+        allow create, update: if isMember(teamId)
+          && isValidSessionTombstone(sessionId, request.resource.data);
         allow delete: if false;
       }
     }

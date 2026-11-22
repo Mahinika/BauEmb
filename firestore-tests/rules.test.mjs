@@ -301,3 +301,81 @@ test('a member cannot remove themselves or leave the team', async () => {
   const ownerDb = testEnv.authenticatedContext(owner).firestore(databaseId);
   await assertSucceeds(deleteDoc(doc(ownerDb, 'teams', teamId, 'members', member)));
 });
+
+// ---------------------------------------------------------------------------
+// Session tombstones ("Rensa gamla inventeringar").
+//
+// The client deletes a whole inventory session by writing a tombstone to
+// teams/{teamId}/sessionTombstones/{sessionId} and then deleting the session
+// document. Without the tombstone the next merge would pull the session back
+// from the server, so this block must stay allowed.
+// ---------------------------------------------------------------------------
+
+test('member can write a session tombstone and delete the session', async () => {
+  const teamId = 'team-k';
+  const owner = 'owner-k';
+  await seedTeam({
+    teamId,
+    ownerUid: owner,
+    joinCode: 'TEAMK001',
+    memberUid: owner,
+  });
+
+  const memberDb = testEnv.authenticatedContext(owner).firestore(databaseId);
+  await assertSucceeds(
+    setDoc(doc(memberDb, 'teams', teamId, 'sessionTombstones', 'sess-1'), {
+      kind: 'session',
+      deletedAt: now(),
+    }),
+  );
+  await assertSucceeds(deleteDoc(doc(memberDb, 'teams', teamId, 'sessions', 'sess-1')));
+});
+
+test('session tombstone with the wrong kind is denied', async () => {
+  const teamId = 'team-l';
+  const owner = 'owner-l';
+  await seedTeam({
+    teamId,
+    ownerUid: owner,
+    joinCode: 'TEAML001',
+    memberUid: owner,
+  });
+
+  const memberDb = testEnv.authenticatedContext(owner).firestore(databaseId);
+  await assertFails(
+    setDoc(doc(memberDb, 'teams', teamId, 'sessionTombstones', 'sess-2'), {
+      kind: 'article',
+      deletedAt: now(),
+    }),
+  );
+  // Tombstones are append-only, exactly like the article ones.
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore(databaseId);
+    await setDoc(doc(db, 'teams', teamId, 'sessionTombstones', 'sess-3'), {
+      kind: 'session',
+      deletedAt: now(),
+    });
+  });
+  await assertFails(
+    deleteDoc(doc(memberDb, 'teams', teamId, 'sessionTombstones', 'sess-3')),
+  );
+});
+
+test('non-member cannot write a session tombstone', async () => {
+  const teamId = 'team-m';
+  const owner = 'owner-m';
+  await seedTeam({
+    teamId,
+    ownerUid: owner,
+    joinCode: 'TEAMM001',
+    memberUid: owner,
+  });
+
+  const strangerDb = testEnv.authenticatedContext('stranger-m').firestore(databaseId);
+  await assertFails(
+    setDoc(doc(strangerDb, 'teams', teamId, 'sessionTombstones', 'sess-4'), {
+      kind: 'session',
+      deletedAt: now(),
+    }),
+  );
+});

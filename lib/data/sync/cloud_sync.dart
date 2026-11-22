@@ -77,6 +77,9 @@ class CloudSync {
   CollectionReference<Map<String, dynamic>> get _lineTombstones =>
       _teamRoot.collection('lineTombstones');
 
+  CollectionReference<Map<String, dynamic>> get _sessionTombstones =>
+      _teamRoot.collection('sessionTombstones');
+
   void _setNotice(String? message) {
     if (notice.value == message) return;
     notice.value = message;
@@ -164,6 +167,53 @@ class CloudSync {
     );
   }
 
+  /// Raderar en hel inventering i så få batcher som möjligt: rader, session och
+  /// tombstoner. Går det inte fram hamnar sessionen i kön och tas om senare.
+  Future<void> deleteSessionWithLines({
+    required String sessionId,
+    required List<String> articleIds,
+  }) async {
+    final pending = PendingDelete(
+      kind: sessionDeleteKind,
+      id: sessionId,
+      deletedAt: DateTime.now(),
+    );
+    final lineIds = [
+      for (final articleId in articleIds)
+        lineDocIdFor(sessionId, articleId),
+    ];
+    final operations = <void Function(WriteBatch batch)>[
+      for (final lineId in lineIds) ...[
+        (batch) => batch.set(_lineTombstones.doc(lineId), {
+              'kind': 'line',
+              'deletedAt': pending.deletedAt,
+            }),
+        (batch) => batch.delete(_lines.doc(lineId)),
+      ],
+      (batch) => batch.set(_sessionTombstones.doc(sessionId), {
+            'kind': 'session',
+            'deletedAt': pending.deletedAt,
+          }),
+      (batch) => batch.delete(_sessions.doc(sessionId)),
+    ];
+    try {
+      await _commit(operations).timeout(const Duration(seconds: 30));
+      _setNotice(null);
+      await _touchSynced();
+    } on TimeoutException {
+      _setNotice(StringsSv.syncPending);
+      await _recordPendingDelete(pending);
+    } on FirebaseException catch (e) {
+      if (_isTransient(e)) {
+        _setNotice(StringsSv.syncPending);
+        await _recordPendingDelete(pending);
+        return;
+      }
+      _setNotice(StringsSv.syncSaveFailed);
+      throw CloudSyncException(StringsSv.syncSaveFailed);
+    }
+  }
+
   Future<void> deleteArticle(String id) {
     return _deleteRemote(
       pending: PendingDelete(
@@ -227,6 +277,15 @@ class CloudSync {
               'deletedAt': pending.deletedAt,
             }),
         (batch) => batch.delete(_articles.doc(pending.id)),
+      ];
+    }
+    if (pending.kind == sessionDeleteKind) {
+      return [
+        (batch) => batch.set(_sessionTombstones.doc(pending.id), {
+              'kind': 'session',
+              'deletedAt': pending.deletedAt,
+            }),
+        (batch) => batch.delete(_sessions.doc(pending.id)),
       ];
     }
     return [
@@ -300,11 +359,13 @@ class CloudSync {
     final remoteLines = await _lines.get();
     final remoteTombstones = await _tombstones.get();
     final remoteLineTombstones = await _lineTombstones.get();
+    final remoteSessionTombstones = await _sessionTombstones.get();
     final remoteWasEmpty = remoteArticles.docs.isEmpty &&
         remoteSessions.docs.isEmpty &&
         remoteLines.docs.isEmpty &&
         remoteTombstones.docs.isEmpty &&
-        remoteLineTombstones.docs.isEmpty;
+        remoteLineTombstones.docs.isEmpty &&
+        remoteSessionTombstones.docs.isEmpty;
 
     final deletedAt = <String, DateTime>{};
     for (final doc in remoteTombstones.docs) {
@@ -344,7 +405,25 @@ class CloudSync {
       final row = sessionFromMap(doc.id, doc.data());
       if (row != null) remoteSessionRows[row.id] = row;
     }
-    await _mergeSessions(db, localSessions, remoteSessionRows);
+    final sessionDeletedAt = <String, DateTime>{};
+    for (final doc in remoteSessionTombstones.docs) {
+      final time = timestampToDateTime(doc.data()['deletedAt']);
+      if (time != null) sessionDeletedAt[doc.id] = time;
+    }
+    final pendingSessions =
+        await _pendingFor(db, sessionDeleteKind, sessionDeletedAt);
+    final takenSessions = await _mergeSessions(
+      db,
+      localSessions,
+      remoteSessionRows,
+      sessionDeletedAt,
+    );
+    await _flushAfterMerge(
+      db,
+      pendingSessions,
+      sessionDeleteKind,
+      takenSessions,
+    );
 
     final lineDeletedAt = <String, DateTime>{};
     for (final doc in remoteLineTombstones.docs) {
@@ -467,15 +546,16 @@ class CloudSync {
     return plan.takeRemoteIds;
   }
 
-  Future<void> _mergeSessions(
+  Future<List<String>> _mergeSessions(
     AppDatabase db,
     Map<String, InventorySession> local,
     Map<String, InventorySession> remote,
+    Map<String, DateTime> deletedAt,
   ) async {
     final plan = planMerge(
       local: local,
       remote: remote,
-      deletedAt: const {},
+      deletedAt: deletedAt,
       updatedAtOf: (row) => row.updatedAt,
     );
     for (final id in plan.takeRemoteIds) {
@@ -483,12 +563,39 @@ class CloudSync {
             remote[id]!.toCompanion(false),
           );
     }
-    if (plan.pushLocalIds.isEmpty) return;
-    await _bestEffort(() => _commit([
-          for (final id in plan.pushLocalIds)
-            (batch) =>
-                batch.set(_sessions.doc(id), sessionToMap(local[id]!)),
-        ]));
+    for (final id in plan.deleteLocalIds) {
+      // Raderade inventeringar tar sina räkningar med sig. Tombstones skrivs
+      // också för raderna, annars ligger de kvar i molnet och kan komma
+      // tillbaka som föräldralösa rader.
+      final lineIds = [
+        for (final line in await (db.select(db.inventoryLines)
+              ..where((l) => l.sessionId.equals(id)))
+            .get())
+          lineDocId(line),
+      ];
+      await (db.delete(db.inventoryLines)
+            ..where((l) => l.sessionId.equals(id)))
+          .go();
+      await (db.delete(db.inventorySessions)..where((s) => s.id.equals(id)))
+          .go();
+      if (lineIds.isNotEmpty) {
+        await _bestEffort(() => _commit([
+              for (final lineId in lineIds)
+                (batch) => batch.set(_lineTombstones.doc(lineId), {
+                      'kind': 'line',
+                      'deletedAt': DateTime.now(),
+                    }),
+            ]));
+      }
+    }
+    if (plan.pushLocalIds.isNotEmpty) {
+      await _bestEffort(() => _commit([
+            for (final id in plan.pushLocalIds)
+              (batch) =>
+                  batch.set(_sessions.doc(id), sessionToMap(local[id]!)),
+          ]));
+    }
+    return plan.takeRemoteIds;
   }
 
   Future<List<String>> _mergeLines(
@@ -594,11 +701,19 @@ class CloudSync {
           final row = sessionFromMap(doc.id, doc.data());
           if (row != null) remoteRows[row.id] = row;
         }
+        final tombSnap = await _sessionTombstones.get();
+        final deletedAt = <String, DateTime>{};
+        for (final doc in tombSnap.docs) {
+          final time = timestampToDateTime(doc.data()['deletedAt']);
+          if (time != null) deletedAt[doc.id] = time;
+        }
+        final pending = await _pendingFor(db, sessionDeleteKind, deletedAt);
         final local = {
           for (final row in await db.select(db.inventorySessions).get())
             row.id: row,
         };
-        await _mergeSessions(db, local, remoteRows);
+        final taken = await _mergeSessions(db, local, remoteRows, deletedAt);
+        await _flushAfterMerge(db, pending, sessionDeleteKind, taken);
       }),
     );
     _listeners.add(

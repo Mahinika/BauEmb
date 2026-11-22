@@ -245,6 +245,18 @@ abstract final class StringsSv {
   static const compareCsvBefore = 'Före';
   static const compareCsvAfter = 'Efter';
   static const compareCsvDelta = 'Skillnad';
+  static const retentionAction = 'Rensa gamla';
+  static const retentionTitle = 'Rensa gamla inventeringar?';
+  static const retentionConfirm = 'Rensa';
+  static String retentionBody(int count, int months) => count == 1
+      ? '1 inventering äldre än $months månader tas bort tillsammans med sina '
+          'räkningar. Det går inte att ångra.'
+      : '$count inventeringar äldre än $months månader tas bort tillsammans '
+          'med sina räkningar. Det går inte att ångra.';
+  static String retentionNothing(int months) =>
+      'Inga inventeringar äldre än $months månader';
+  static String retentionDone(int count) =>
+      count == 1 ? '1 inventering rensad' : '$count inventeringar rensade';
   static const compareTitle = 'Jämför inventeringar';
   static const compareBefore = 'Före';
   static const compareAfter = 'Efter';

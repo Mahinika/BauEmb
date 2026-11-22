@@ -223,6 +223,31 @@ class InventoryRepository {
     if (changed.isNotEmpty) await cloud?.pushArticles(changed);
   }
 
+  /// Rensar gamla inventeringar: räkningar och session, lokalt och i molnet.
+  ///
+  /// Används av "Rensa gamla inventeringar" i historiken. Molnanropen köas om
+  /// de misslyckas, så inget återuppstår vid nästa synk.
+  Future<int> purgeSessions(List<String> sessionIds) async {
+    var removed = 0;
+    for (final id in sessionIds) {
+      final lines = await (_db.select(_db.inventoryLines)
+            ..where((l) => l.sessionId.equals(id)))
+          .get();
+      await cloud?.deleteSessionWithLines(
+        sessionId: id,
+        articleIds: [for (final line in lines) line.articleId],
+      );
+      await (_db.delete(_db.inventoryLines)
+            ..where((l) => l.sessionId.equals(id)))
+          .go();
+      await (_db.delete(_db.inventorySessions)
+            ..where((s) => s.id.equals(id)))
+          .go();
+      removed++;
+    }
+    return removed;
+  }
+
   Future<Map<String, double>> linesForSession(String sessionId) async {
     final lines = await (_db.select(_db.inventoryLines)
           ..where((l) => l.sessionId.equals(sessionId)))

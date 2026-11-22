@@ -17,6 +17,20 @@ void main() {
     expect(parsed?.id, 's1_a:b');
   });
 
+  test('raderade inventeringar har eget slag', () {
+    final parsed = parsePendingDeleteKey(
+      pendingDeleteKey(sessionDeleteKind, 'sess-1'),
+    );
+    expect(parsed?.kind, 'session');
+    expect(parsed?.id, 'sess-1');
+    expect(
+      parsePendingDeletes({pendingDeleteKey(sessionDeleteKind, 's1'): '2026-01-01T10:00:00.000Z'})
+          .single
+          .kind,
+      sessionDeleteKind,
+    );
+  });
+
   test('främmande och trasiga nycklar ignoreras', () {
     expect(parsePendingDeleteKey('lastSyncedAt'), isNull);
     expect(parsePendingDeleteKey('pendingDelete:article'), isNull);

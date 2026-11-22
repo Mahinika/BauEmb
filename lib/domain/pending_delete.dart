@@ -4,6 +4,9 @@ const pendingDeletePrefix = 'pendingDelete:';
 const articleDeleteKind = 'article';
 const lineDeleteKind = 'line';
 
+/// En hel inventering som raderats (används av rensningen av gamla sessioner).
+const sessionDeleteKind = 'session';
+
 /// En radering som gjorts lokalt men ännu inte nått servern.
 class PendingDelete {
   const PendingDelete({
@@ -32,7 +35,11 @@ String pendingDeleteKey(String kind, String id) => '$pendingDeletePrefix$kind:$i
   final separator = rest.indexOf(':');
   if (separator <= 0 || separator == rest.length - 1) return null;
   final kind = rest.substring(0, separator);
-  if (kind != articleDeleteKind && kind != lineDeleteKind) return null;
+  if (kind != articleDeleteKind &&
+      kind != lineDeleteKind &&
+      kind != sessionDeleteKind) {
+    return null;
+  }
   return (kind: kind, id: rest.substring(separator + 1));
 }
 
