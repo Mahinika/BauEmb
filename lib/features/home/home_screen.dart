@@ -26,6 +26,7 @@ import '../catalog/refresh_pieces_per_pallet_screen.dart';
 import '../catalog/refresh_prices_screen.dart';
 import '../history/history_screen.dart';
 import '../team/team_setup_screen.dart';
+import '../trash/trash_screen.dart';
 import 'article_reorder_screen.dart';
 import '../../domain/article_price.dart';
 import '../sheet/sheet_table.dart';
@@ -98,6 +99,12 @@ class HomeScreen extends ConsumerWidget {
                       builder: (_) => const ArticleReorderScreen(),
                     ),
                   );
+                case 'trash':
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const TrashScreen(),
+                    ),
+                  );
                 case 'sync':
                   _runManualSync(context, ref);
                 case 'export':
@@ -158,6 +165,15 @@ class HomeScreen extends ConsumerWidget {
                   child: ListTile(
                     leading: const Icon(Icons.reorder),
                     title: const Text(StringsSv.reorderArticles),
+                    contentPadding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'trash',
+                  child: ListTile(
+                    leading: const Icon(Icons.delete_outline),
+                    title: const Text(StringsSv.trashTitle),
                     contentPadding: EdgeInsets.zero,
                     visualDensity: VisualDensity.compact,
                   ),

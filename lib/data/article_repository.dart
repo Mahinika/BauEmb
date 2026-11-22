@@ -13,6 +13,7 @@ import 'product_lookup/product_lookup_service.dart';
 import 'catalog_import.dart';
 import 'database/database.dart';
 import 'sync/cloud_sync.dart';
+import 'trash/trash_store.dart';
 
 class ArticleView {
   ArticleView({
@@ -86,6 +87,9 @@ class ArticleRepository {
   }
 
   Future<void> deleteById(String id) async {
+    // Spara undan raden först så att raderingen går att ångra.
+    final row = await getById(id);
+    if (row != null) await TrashStore(_db).save(row);
     await cloud?.deleteArticle(id);
     await (_db.delete(_db.articles)..where((a) => a.id.equals(id))).go();
   }

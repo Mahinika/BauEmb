@@ -217,6 +217,20 @@ abstract final class StringsSv {
   static const teamMenu = 'Team och kod';
   static const historyTitle = 'Inventeringshistorik';
   static const historyEmpty = 'Inga avslutade inventeringar ännu';
+  static const trashTitle = 'Papperskorg';
+  static const trashEmpty = 'Papperskorgen är tom';
+  static const trashEmptyBody =
+      'Borttagna artiklar sparas här så att du kan ångra dig. De 50 senaste behålls.';
+  static const trashRestore = 'Återställ';
+  static const trashClear = 'Töm';
+  static const trashClearTitle = 'Töm papperskorgen?';
+  static const trashClearBody =
+      'Artiklarna kan inte återställas efteråt. Inventeringshistoriken påverkas inte.';
+  static const trashCleared = 'Papperskorgen tömd';
+  static String trashRestored(String name) => '$name återställd';
+  static String trashDeletedAt(String time) => 'raderad $time';
+  static String trashCount(int count) =>
+      count == 1 ? '1 artikel' : '$count artiklar';
   static const compareTitle = 'Jämför inventeringar';
   static const compareBefore = 'Före';
   static const compareAfter = 'Efter';
