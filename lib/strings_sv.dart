@@ -338,9 +338,6 @@ abstract final class StringsSv {
   static String forecastSuggested(String quantity) => 'Föreslås $quantity';
   static String filterOrderNowWithCount(int count) =>
       '$filterOrderNow · $count';
-  static String orderNowCount(int count) => count == 1
-      ? '1 artikel att beställa'
-      : '$count artiklar att beställa';
   static const suggestTargetFromUsage = 'Föreslå mål (8 v)';
   static const articleHistory = 'Historik';
   static const articleHistoryEmpty =
