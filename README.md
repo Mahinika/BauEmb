@@ -11,6 +11,7 @@ Android-app för snabb inventering av packemballage från **Rajapack** och **Pac
 - Sök på namn eller artikelnr, filter per leverantör och **Att beställa**
 - Produktlänk, kopiera artikelnr, anteckningar
 - Artikelvyn visar **förbrukning per vecka**, **Räcker ca X v** och de senaste räkningarna (kräver minst två avslutade inventeringar)
+- Raderade varor och rader som tas bort utan täckning ligger kvar i en kö och skickas när uppkopplingen är tillbaka – de kan inte längre "återuppstå" från servern
 - **Föreslå mål (8 v)** i artikelmallen räknar fram ett mål utifrån historiken – inget sparas förrän du trycker Spara
 - Importera katalog från JSON eller CSV (uppdaterar befintliga rader med samma leverantör + artikelnr)
 - **Hämta info** vid ny artikel: välj leverantör, ange artikelnummer – appen fyller namn, länk och ev. styck/pall (kräver nätverk)

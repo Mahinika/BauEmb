@@ -153,6 +153,7 @@ final cloudSyncProvider = Provider<CloudSync?>((ref) {
       databaseId: firestoreDatabaseId,
     ),
     notice: ref.watch(syncNoticeProvider),
+    localDb: ref.watch(databaseProvider),
   );
 });
 

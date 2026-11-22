@@ -4,10 +4,12 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/foundation.dart';
 
+import '../../domain/merge_engine.dart';
+import '../../domain/pending_delete.dart';
 import '../../strings_sv.dart';
 import '../database/database.dart';
 import 'cloud_doc_mapping.dart';
-import 'merge_choice.dart';
+import 'pending_deletes_store.dart';
 
 const firestoreDatabaseId = 'bauemb';
 
@@ -32,12 +34,30 @@ class CloudSync {
     required this.uid,
     required this.firestore,
     required this.notice,
+    this.localDb,
   });
 
   final String teamId;
   final String uid;
   final ValueNotifier<String?> notice;
   final FirebaseFirestore firestore;
+
+  /// Lokal databas, när CloudSync skapats med en sådan. Behövs för att komma
+  /// ihåg raderingar som inte nått servern och för "senast synkad".
+  final AppDatabase? localDb;
+
+  PendingDeletesStore _pendingStore(AppDatabase db) => PendingDeletesStore(db);
+
+  /// Sparar att synken gick igenom, så statusen i appen blir sann.
+  Future<void> _touchSynced() async {
+    final db = localDb;
+    if (db == null) return;
+    try {
+      await db.setMeta('lastSyncedAt', DateTime.now().toIso8601String());
+    } catch (e) {
+      if (kDebugMode) debugPrint('Could not store lastSyncedAt: $e');
+    }
+  }
 
   DocumentReference<Map<String, dynamic>> get _teamRoot =>
       firestore.collection('teams').doc(teamId);
@@ -136,43 +156,104 @@ class CloudSync {
   }) {
     final lineId = lineDocIdFor(sessionId, articleId);
     return _deleteRemote(
-      operations: [
-        (batch) => batch.set(_lineTombstones.doc(lineId), {
-          'kind': 'line',
-          'deletedAt': DateTime.now(),
-        }),
-        (batch) => batch.delete(_lines.doc(lineId)),
-      ],
+      pending: PendingDelete(
+        kind: lineDeleteKind,
+        id: lineId,
+        deletedAt: DateTime.now(),
+      ),
     );
   }
 
-  Future<void> deleteArticle(String id) async {
-    await _deleteRemote(
-      operations: [
-        (batch) => batch.set(_tombstones.doc(id), {
-          'kind': 'article',
-          'deletedAt': DateTime.now(),
-        }),
-        (batch) => batch.delete(_articles.doc(id)),
-      ],
+  Future<void> deleteArticle(String id) {
+    return _deleteRemote(
+      pending: PendingDelete(
+        kind: articleDeleteKind,
+        id: id,
+        deletedAt: DateTime.now(),
+      ),
     );
   }
 
-  Future<void> _deleteRemote({
-    required List<void Function(WriteBatch batch)> operations,
-  }) async {
+  /// Skickar en radering. Går den inte fram sparas den lokalt och försöker
+  /// igen vid nästa synk, så att serverns kopia inte återuppstår i appen.
+  Future<void> _deleteRemote({required PendingDelete pending}) async {
     try {
-      await _commit(operations).timeout(const Duration(seconds: 20));
+      await _commit(_tombstoneOps(pending))
+          .timeout(const Duration(seconds: 20));
       _setNotice(null);
+      await _clearPendingDelete(pending);
+      await _touchSynced();
     } on TimeoutException {
       _setNotice(StringsSv.syncPending);
+      await _recordPendingDelete(pending);
     } on FirebaseException catch (e) {
       if (_isTransient(e)) {
         _setNotice(StringsSv.syncPending);
+        await _recordPendingDelete(pending);
         return;
       }
       _setNotice(StringsSv.syncSaveFailed);
       throw CloudSyncException(StringsSv.syncSaveFailed);
+    }
+  }
+
+  Future<void> _recordPendingDelete(PendingDelete pending) async {
+    final db = localDb;
+    if (db == null) return;
+    try {
+      await _pendingStore(db).record(pending);
+    } catch (e) {
+      if (kDebugMode) debugPrint('Could not queue delete: $e');
+    }
+  }
+
+  Future<void> _clearPendingDelete(PendingDelete pending) async {
+    final db = localDb;
+    if (db == null) return;
+    try {
+      await _pendingStore(db).remove(pending);
+    } catch (e) {
+      if (kDebugMode) debugPrint('Could not clear queued delete: $e');
+    }
+  }
+
+  /// Firestore-operationerna för en tombstone. Raden tas bort på servern och
+  /// ersätts av en tombstone så att andra telefoner också tar bort den.
+  List<void Function(WriteBatch batch)> _tombstoneOps(PendingDelete pending) {
+    if (pending.kind == articleDeleteKind) {
+      return [
+        (batch) => batch.set(_tombstones.doc(pending.id), {
+              'kind': 'article',
+              'deletedAt': pending.deletedAt,
+            }),
+        (batch) => batch.delete(_articles.doc(pending.id)),
+      ];
+    }
+    return [
+      (batch) => batch.set(_lineTombstones.doc(pending.id), {
+            'kind': 'line',
+            'deletedAt': pending.deletedAt,
+          }),
+      (batch) => batch.delete(_lines.doc(pending.id)),
+    ];
+  }
+
+  /// Skickar raderingar som väntat på uppkoppling. Det som inte går igenom
+  /// ligger kvar i kön och försöker igen nästa gång.
+  Future<void> _flushPendingDeletes(
+    PendingDeletesStore store,
+    List<PendingDelete> pending,
+  ) async {
+    for (final entry in pending) {
+      try {
+        await _commit(_tombstoneOps(entry))
+            .timeout(const Duration(seconds: 12));
+        await store.remove(entry);
+        await _touchSynced();
+      } catch (_) {
+        _setNotice(StringsSv.syncPending);
+        return;
+      }
     }
   }
 
@@ -190,6 +271,7 @@ class CloudSync {
         for (final line in lines)
           (batch) => batch.set(_lines.doc(lineDocId(line)), lineToMap(line)),
       ]).timeout(const Duration(seconds: 30));
+      await _touchSynced();
     } on TimeoutException {
       throw CloudSyncException(StringsSv.syncBeforeSignOutFailed);
     } on FirebaseException {
@@ -229,6 +311,9 @@ class CloudSync {
       final time = timestampToDateTime(doc.data()['deletedAt']);
       if (time != null) deletedAt[doc.id] = time;
     }
+    // Raderade offline-poster måste räknas som tombstone här också, annars
+    // återuppstår de när servern fortfarande har kvar sin kopia.
+    final pendingArticles = await _pendingFor(db, articleDeleteKind, deletedAt);
 
     final localArticles = {
       for (final row in await db.select(db.articles).get()) row.id: row,
@@ -238,7 +323,18 @@ class CloudSync {
       final row = articleFromMap(doc.id, doc.data());
       if (row != null) remoteArticleRows[row.id] = row;
     }
-    await _mergeArticles(db, localArticles, remoteArticleRows, deletedAt);
+    final takenArticles = await _mergeArticles(
+      db,
+      localArticles,
+      remoteArticleRows,
+      deletedAt,
+    );
+    await _flushAfterMerge(
+      db,
+      pendingArticles,
+      articleDeleteKind,
+      takenArticles,
+    );
 
     final localSessions = {
       for (final row in await db.select(db.inventorySessions).get()) row.id: row,
@@ -255,6 +351,8 @@ class CloudSync {
       final time = timestampToDateTime(doc.data()['deletedAt']);
       if (time != null) lineDeletedAt[doc.id] = time;
     }
+    final pendingLines = await _pendingFor(db, lineDeleteKind, lineDeletedAt);
+
     final localLines = {
       for (final row in await db.select(db.inventoryLines).get())
         lineDocId(row): row,
@@ -264,55 +362,109 @@ class CloudSync {
       final row = lineFromMap(doc.id, doc.data());
       if (row != null) remoteLineRows[lineDocId(row)] = row;
     }
-    await _mergeLines(db, localLines, remoteLineRows, lineDeletedAt);
+    final takenLines = await _mergeLines(
+      db,
+      localLines,
+      remoteLineRows,
+      lineDeletedAt,
+    );
+    await _flushAfterMerge(db, pendingLines, lineDeleteKind, takenLines);
     return remoteWasEmpty;
   }
 
-  Future<void> _mergeArticles(
+  /// Lägger in lokala, ännu ej skickade raderingar i tombstone-kartan och
+  /// returnerar kön så att den kan skickas efter merge.
+  Future<List<PendingDelete>> _pendingFor(
+    AppDatabase db,
+    String kind,
+    Map<String, DateTime> deletedAt,
+  ) async {
+    try {
+      final pending = await _pendingStore(db).load();
+      for (final entry in pending) {
+        if (entry.kind != kind) continue;
+        final existing = deletedAt[entry.id];
+        if (existing == null || entry.deletedAt.isAfter(existing)) {
+          deletedAt[entry.id] = entry.deletedAt;
+        }
+      }
+      return pending;
+    } catch (e) {
+      if (kDebugMode) debugPrint('Could not read queued deletes: $e');
+      return const <PendingDelete>[];
+    }
+  }
+
+  /// Skickar raderingar som väntat, men glömmer först dem som servern ändå har
+  /// en nyare version av — annars skulle en uppdaterad vara raderas av misstag.
+  Future<void> _flushAfterMerge(
+    AppDatabase db,
+    List<PendingDelete> pending,
+    String kind,
+    List<String> takenRemoteIds,
+  ) async {
+    if (pending.isEmpty) return;
+    final store = _pendingStore(db);
+    final taken = takenRemoteIds.toSet();
+    final remaining = <PendingDelete>[];
+    for (final entry in pending.where((entry) => entry.kind == kind)) {
+      if (taken.contains(entry.id)) {
+        try {
+          await store.remove(entry);
+        } catch (e) {
+          if (kDebugMode) debugPrint('Could not drop stale delete: $e');
+        }
+      } else {
+        remaining.add(entry);
+      }
+    }
+    if (remaining.isNotEmpty) await _flushPendingDeletes(store, remaining);
+  }
+
+  Future<List<String>> _mergeArticles(
     AppDatabase db,
     Map<String, Article> local,
     Map<String, Article> remote,
     Map<String, DateTime> deletedAt,
   ) async {
-    final ids = {...local.keys, ...remote.keys, ...deletedAt.keys};
-    final toPush = <Article>[];
-    for (final id in ids) {
-      switch (chooseMerge(
-        localUpdatedAt: local[id]?.updatedAt,
-        remoteUpdatedAt: remote[id]?.updatedAt,
-        deletedAt: deletedAt[id],
-      )) {
-        case MergeChoice.takeRemote:
-          var merged = remote[id]!;
-          final localRow = local[id];
-          if (localRow != null) {
-            if (localRow.unitPriceExVat != null &&
-                merged.unitPriceExVat == null) {
-              merged = merged.copyWith(
-                unitPriceExVat: Value(localRow.unitPriceExVat),
-                priceUnitLabel: Value(localRow.priceUnitLabel),
-              );
-            }
-            if (localRow.orderedAt != null && merged.orderedAt == null) {
-              merged = merged.copyWith(
-                orderedAt: Value(localRow.orderedAt),
-                orderedBy: Value(localRow.orderedBy),
-              );
-            }
-          }
-          await db.into(db.articles).insertOnConflictUpdate(
-                merged.toCompanion(false),
-              );
-        case MergeChoice.pushLocal:
-          final row = local[id];
-          if (row != null) toPush.add(row);
-        case MergeChoice.deleteLocal:
-          await (db.delete(db.articles)..where((a) => a.id.equals(id))).go();
-        case MergeChoice.unchanged:
-          break;
+    final plan = planMerge(
+      local: local,
+      remote: remote,
+      deletedAt: deletedAt,
+      updatedAtOf: (row) => row.updatedAt,
+    );
+
+    for (final id in plan.takeRemoteIds) {
+      var merged = remote[id]!;
+      final localRow = local[id];
+      if (localRow != null) {
+        if (localRow.unitPriceExVat != null &&
+            merged.unitPriceExVat == null) {
+          merged = merged.copyWith(
+            unitPriceExVat: Value(localRow.unitPriceExVat),
+            priceUnitLabel: Value(localRow.priceUnitLabel),
+          );
+        }
+        if (localRow.orderedAt != null && merged.orderedAt == null) {
+          merged = merged.copyWith(
+            orderedAt: Value(localRow.orderedAt),
+            orderedBy: Value(localRow.orderedBy),
+          );
+        }
       }
+      await db.into(db.articles).insertOnConflictUpdate(
+            merged.toCompanion(false),
+          );
     }
-    if (toPush.isNotEmpty) await pushArticles(toPush);
+    for (final id in plan.deleteLocalIds) {
+      await (db.delete(db.articles)..where((a) => a.id.equals(id))).go();
+    }
+    if (plan.pushLocalIds.isNotEmpty) {
+      await pushArticles([
+        for (final id in plan.pushLocalIds) local[id]!,
+      ]);
+    }
+    return plan.takeRemoteIds;
   }
 
   Future<void> _mergeSessions(
@@ -320,78 +472,65 @@ class CloudSync {
     Map<String, InventorySession> local,
     Map<String, InventorySession> remote,
   ) async {
-    final ids = {...local.keys, ...remote.keys};
-    final toPush = <InventorySession>[];
-    for (final id in ids) {
-      switch (chooseMerge(
-        localUpdatedAt: local[id]?.updatedAt,
-        remoteUpdatedAt: remote[id]?.updatedAt,
-        deletedAt: null,
-      )) {
-        case MergeChoice.takeRemote:
-          await db.into(db.inventorySessions).insertOnConflictUpdate(
-                remote[id]!.toCompanion(false),
-              );
-        case MergeChoice.pushLocal:
-          final row = local[id];
-          if (row != null) toPush.add(row);
-        case MergeChoice.deleteLocal:
-          break;
-        case MergeChoice.unchanged:
-          break;
-      }
+    final plan = planMerge(
+      local: local,
+      remote: remote,
+      deletedAt: const {},
+      updatedAtOf: (row) => row.updatedAt,
+    );
+    for (final id in plan.takeRemoteIds) {
+      await db.into(db.inventorySessions).insertOnConflictUpdate(
+            remote[id]!.toCompanion(false),
+          );
     }
-    if (toPush.isEmpty) return;
+    if (plan.pushLocalIds.isEmpty) return;
     await _bestEffort(() => _commit([
-          for (final session in toPush)
-            (batch) => batch.set(_sessions.doc(session.id), sessionToMap(session)),
+          for (final id in plan.pushLocalIds)
+            (batch) =>
+                batch.set(_sessions.doc(id), sessionToMap(local[id]!)),
         ]));
   }
 
-  Future<void> _mergeLines(
+  Future<List<String>> _mergeLines(
     AppDatabase db,
     Map<String, InventoryLine> local,
     Map<String, InventoryLine> remote,
     Map<String, DateTime> deletedAt,
   ) async {
-    final ids = {...local.keys, ...remote.keys, ...deletedAt.keys};
-    final toPush = <InventoryLine>[];
-    for (final id in ids) {
-      switch (chooseMerge(
-        localUpdatedAt: local[id]?.updatedAt,
-        remoteUpdatedAt: remote[id]?.updatedAt,
-        deletedAt: deletedAt[id],
-      )) {
-        case MergeChoice.takeRemote:
-          await db.into(db.inventoryLines).insertOnConflictUpdate(
-                remote[id]!.toCompanion(false),
-              );
-        case MergeChoice.pushLocal:
-          final row = local[id];
-          if (row != null) toPush.add(row);
-        case MergeChoice.deleteLocal:
-          final row = local[id];
-          if (row != null) {
-            await (db.delete(db.inventoryLines)
-                  ..where((l) => l.sessionId.equals(row.sessionId))
-                  ..where((l) => l.articleId.equals(row.articleId)))
-                .go();
-          }
-        case MergeChoice.unchanged:
-          break;
+    final plan = planMerge(
+      local: local,
+      remote: remote,
+      deletedAt: deletedAt,
+      updatedAtOf: (row) => row.updatedAt,
+    );
+    for (final id in plan.takeRemoteIds) {
+      await db.into(db.inventoryLines).insertOnConflictUpdate(
+            remote[id]!.toCompanion(false),
+          );
+    }
+    for (final id in plan.deleteLocalIds) {
+      final row = local[id];
+      if (row != null) {
+        await (db.delete(db.inventoryLines)
+              ..where((l) => l.sessionId.equals(row.sessionId))
+              ..where((l) => l.articleId.equals(row.articleId)))
+            .go();
       }
     }
-    if (toPush.isEmpty) return;
-    await _bestEffort(() => _commit([
-          for (final line in toPush)
-            (batch) => batch.set(_lines.doc(lineDocId(line)), lineToMap(line)),
-        ]));
+    if (plan.pushLocalIds.isNotEmpty) {
+      await _bestEffort(() => _commit([
+            for (final id in plan.pushLocalIds)
+              (batch) => batch.set(_lines.doc(id), lineToMap(local[id]!)),
+          ]));
+    }
+    return plan.takeRemoteIds;
   }
 
   Future<void> _bestEffort(Future<void> Function() write) async {
     try {
       await write().timeout(const Duration(seconds: 12));
       _setNotice(null);
+      await _touchSynced();
     } on TimeoutException {
       _setNotice(StringsSv.syncPending);
     } on FirebaseException catch (e) {
@@ -426,20 +565,6 @@ class CloudSync {
 
   void startRealtimeSync(AppDatabase db) {
     stopRealtimeSync();
-    Future<void> mergeSnap(
-      Future<void> Function(AppDatabase db) merge,
-    ) async {
-      try {
-        await merge(db);
-        await db.setMeta('lastSyncedAt', DateTime.now().toIso8601String());
-        _setNotice(null);
-      } catch (e) {
-        if (kDebugMode) {
-          debugPrint('Realtime sync merge failed: $e');
-        }
-      }
-    }
-
     _listeners.add(
       _articles.snapshots().listen((snap) async {
         final remoteRows = <String, Article>{};
@@ -453,10 +578,13 @@ class CloudSync {
           final time = timestampToDateTime(doc.data()['deletedAt']);
           if (time != null) deletedAt[doc.id] = time;
         }
+        final pending = await _pendingFor(db, articleDeleteKind, deletedAt);
         final local = {
           for (final row in await db.select(db.articles).get()) row.id: row,
         };
-        await _mergeArticles(db, local, remoteRows, deletedAt);
+        final taken =
+            await _mergeArticles(db, local, remoteRows, deletedAt);
+        await _flushAfterMerge(db, pending, articleDeleteKind, taken);
       }),
     );
     _listeners.add(
@@ -486,15 +614,15 @@ class CloudSync {
           final time = timestampToDateTime(doc.data()['deletedAt']);
           if (time != null) deletedAt[doc.id] = time;
         }
+        final pending = await _pendingFor(db, lineDeleteKind, deletedAt);
         final local = {
           for (final row in await db.select(db.inventoryLines).get())
             lineDocId(row): row,
         };
-        await _mergeLines(db, local, remoteRows, deletedAt);
+        final taken = await _mergeLines(db, local, remoteRows, deletedAt);
+        await _flushAfterMerge(db, pending, lineDeleteKind, taken);
       }),
     );
-    // Touch lastSyncedAt once listeners are attached.
-    mergeSnap((_) async {});
   }
 
   void stopRealtimeSync() {
