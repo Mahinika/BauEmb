@@ -3,8 +3,8 @@ import 'package:bau_emb/domain/restock_forecast.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // November 2026: 23 = måndag, 25 = onsdag, 27 = fredag, 28 = lördag.
-const _mondayMorning = DateTime.utc(2026, 11, 23, 8);
-const _mondayAfterCutoff = DateTime.utc(2026, 11, 23, 11);
+final _mondayMorning = DateTime.utc(2026, 11, 23, 8);
+final _mondayAfterCutoff = DateTime.utc(2026, 11, 23, 11);
 DateTime _d(int day, [int month = 11]) => DateTime.utc(2026, month, day);
 
 List<ConsumptionSample> _hundredPerDay() => [
@@ -80,7 +80,7 @@ void main() {
       samples: _hundredPerDay(),
       currentQuantity: 500,
       leadTime: rajapackLeadTime,
-      now: const DateTime.utc(2026, 11, 21, 9),
+      now: DateTime.utc(2026, 11, 21, 9),
     );
 
     expect(forecast.deliveryDate, _d(25));

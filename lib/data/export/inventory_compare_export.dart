@@ -16,8 +16,8 @@ class InventoryCompareExport {
     final file = File(p.join(dir.path, fileName));
     // BOM först, annars visar Excel åäö som skräptecken i UTF-8.
     await file.writeAsString('\uFEFF$csv');
-    // Samma API som backup-exporten; `shareXFiles` är deprecated först i
-    // share_plus 11 och byts i så fall överallt på en gång.
-    await Share.shareXFiles([XFile(file.path)], subject: fileName);
+    await SharePlus.instance.share(
+      ShareParams(files: [XFile(file.path)], subject: fileName),
+    );
   }
 }

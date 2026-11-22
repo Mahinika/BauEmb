@@ -196,7 +196,9 @@ Future<void> _shareBySupplier(
     }
     buffer.writeln();
   }
-  await Share.share(buffer.toString().trim(), subject: StringsSv.shareOrder);
+  await SharePlus.instance.share(
+    ShareParams(text: buffer.toString().trim(), subject: StringsSv.shareOrder),
+  );
 }
 
 Future<void> copyOrderSku(

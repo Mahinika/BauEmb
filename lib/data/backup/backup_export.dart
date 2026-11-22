@@ -40,9 +40,8 @@ class BackupExportService {
     final dir = await getTemporaryDirectory();
     final file = File(p.join(dir.path, fileName));
     await file.writeAsString(json);
-    // `shareXFiles` is deprecated in share_plus 11 in favour of
-    // `SharePlus.instance.share(ShareParams(...))`; kept until the rest of the
-    // app moves to the new API.
-    await Share.shareXFiles([XFile(file.path)], subject: fileName);
+    await SharePlus.instance.share(
+      ShareParams(files: [XFile(file.path)], subject: fileName),
+    );
   }
 }

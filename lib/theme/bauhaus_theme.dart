@@ -144,9 +144,8 @@ ThemeData bauhausTheme() {
         fontWeight: FontWeight.w600,
         fontSize: 15,
       ),
-      // Hela chippen ska gå att träffa med handskar: 48 dp träffyta även om
-      // den synliga ytan är mindre.
-      materialTapTargetSize: MaterialTapTargetSize.padded,
+      // Chipsen har 48 dp träffyta som standard i Material 3, så den synliga
+      // ytan kan vara mindre utan att de blir svåra att träffa med handskar.
       padding: const EdgeInsets.symmetric(
         horizontal: BauhausSpacing.sm,
         vertical: BauhausSpacing.xs,

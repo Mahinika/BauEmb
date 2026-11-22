@@ -26,8 +26,11 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      # Samma pinnade version som i ci.yml, så APK:n byggs med samma SDK som
+      # testerna körs på.
       - uses: subosito/flutter-action@v2
         with:
+          flutter-version: '3.44.9'
           channel: stable
           cache: true
 

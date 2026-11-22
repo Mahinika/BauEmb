@@ -73,9 +73,11 @@ class _InventorySummaryScreenState
               : quantities[row.article.id],
         ),
     ];
-    await Share.share(
-      buildSummaryReport(lines: lines, date: DateTime.now()),
-      subject: StringsSv.shareSummary,
+    await SharePlus.instance.share(
+      ShareParams(
+        text: buildSummaryReport(lines: lines, date: DateTime.now()),
+        subject: StringsSv.shareSummary,
+      ),
     );
   }
 

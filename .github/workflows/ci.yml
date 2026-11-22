@@ -20,18 +20,28 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # Pinnad version: nya stable-utgåvor byter API (t.ex. material_ui) och
+      # då slutar appen kompilera utan att något i koden ändrats.
       - uses: subosito/flutter-action@v2
         with:
+          flutter-version: '3.44.9'
           channel: stable
           cache: true
-      - name: Install dependencies
-        run: flutter pub get
       - name: Analyze
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set +e
-          flutter analyze 2>&1 | tee analyze.log
+          {
+            echo '$ flutter --version'
+            flutter --version
+            echo
+            echo '$ flutter pub get'
+            flutter pub get
+            echo
+            echo '$ flutter analyze'
+            flutter analyze
+          } 2>&1 | tee analyze.log
           status=${PIPESTATUS[0]}
           set -e
           if [ "$status" -ne 0 ] && [ -n "$GITHUB_HEAD_REF" ]; then
