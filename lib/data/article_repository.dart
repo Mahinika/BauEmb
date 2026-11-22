@@ -222,6 +222,35 @@ class ArticleRepository {
     if (saved != null) await sync.pushArticle(saved);
   }
 
+  /// Räknade antal per artikel från alla avslutade inventeringar, äldst först.
+  ///
+  /// Ett anrop för hela katalogen i stället för ett per artikel, så
+  /// förbrukningsprognosen kan räknas för hela listan på en gång.
+  Future<Map<String, List<ArticleCountSnapshot>>> countHistories() async {
+    final sessions = await (_db.select(_db.inventorySessions)
+          ..where((s) => s.completedAt.isNotNull()))
+        .get();
+    final completedAt = {
+      for (final session in sessions) session.id: session.completedAt!,
+    };
+    final lines = await _db.select(_db.inventoryLines).get();
+    final result = <String, List<ArticleCountSnapshot>>{};
+    for (final line in lines) {
+      final at = completedAt[line.sessionId];
+      if (at == null) continue;
+      result.putIfAbsent(line.articleId, () => <ArticleCountSnapshot>[]).add(
+            ArticleCountSnapshot(
+              countedAt: at,
+              quantity: line.countedQuantity,
+            ),
+          );
+    }
+    for (final list in result.values) {
+      list.sort((a, b) => a.countedAt.compareTo(b.countedAt));
+    }
+    return result;
+  }
+
   Future<List<ArticleCountSnapshot>> countHistory(String articleId) async {
     final lines = await (_db.select(_db.inventoryLines)
           ..where((l) => l.articleId.equals(articleId)))

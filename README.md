@@ -11,6 +11,7 @@ Android-app för snabb inventering av packemballage från **Rajapack** och **Pac
 - Sök på namn eller artikelnr, filter per leverantör och **Att beställa**
 - Produktlänk, kopiera artikelnr, anteckningar
 - Artikelvyn visar **förbrukning per vecka**, **Räcker ca X v** och de senaste räkningarna (kräver minst två avslutade inventeringar)
+- **Förbrukningsprognos**: förbrukning per dag, hur många dagar lagret räcker och när nästa beställning bör läggas (3 dagars leveranstid), med filtret **Beställ nu** i artikellistan
 - **Papperskorg**: borttagna artiklar *och räkningar* sparas lokalt i 30 dagar (de 50 senaste), går att återställa – och radering erbjuder **Ångra** direkt i kvittensen
 - **Rensa gamla inventeringar** i historiken: avslutade inventeringar äldre än 12 månader tas bort med sina räkningar, efter bekräftelse
 - **Dela inventeringsjämförelsen** som CSV (`;`-avgränsad, UTF-8 med BOM) direkt från jämförelsevyn

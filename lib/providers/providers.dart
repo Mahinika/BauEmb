@@ -14,7 +14,9 @@ import '../data/team/team_repository.dart';
 import '../data/sync/cloud_sync.dart';
 import '../data/trash/line_trash_store.dart';
 import '../data/trash/trash_store.dart';
+import '../domain/consumption.dart';
 import '../domain/order_suggestion.dart';
+import '../domain/restock_forecast.dart';
 import '../domain/supplier.dart';
 import '../domain/sync_status.dart';
 import '../strings_sv.dart';
@@ -301,6 +303,9 @@ final onlyUncountedFilterProvider = StateProvider<bool>((ref) => false);
 /// kan gås igenom utan att scrolla hela listan.
 final onlyBelowTargetFilterProvider = StateProvider<bool>((ref) => false);
 
+/// Visar bara artiklar som behöver beställas nu enligt förbrukningsprognosen.
+final onlyOrderNowFilterProvider = StateProvider<bool>((ref) => false);
+
 List<ArticleView> filterArticleList(
   List<ArticleView> list, {
   required SupplierFilter supplierFilter,
@@ -308,7 +313,9 @@ List<ArticleView> filterArticleList(
   required bool onlyToOrder,
   bool onlyUncounted = false,
   bool onlyBelowTarget = false,
+  bool onlyOrderNow = false,
   Map<String, double>? sessionCounts,
+  Set<String>? orderNowIds,
 }) {
   final query = searchQuery.trim().toLowerCase();
   var result = list.where((a) => supplierFilter.matches(a.supplier));
@@ -332,6 +339,9 @@ List<ArticleView> filterArticleList(
   }
   if (onlyUncounted && sessionCounts != null) {
     result = result.where((a) => !sessionCounts.containsKey(a.article.id));
+  }
+  if (onlyOrderNow && orderNowIds != null) {
+    result = result.where((a) => orderNowIds.contains(a.article.id));
   }
   if (onlyBelowTarget) {
     result = result.where((a) {
@@ -371,16 +381,59 @@ final articlesProvider = StreamProvider<List<ArticleView>>((ref) {
   return ref.watch(articleRepositoryProvider).watchArticlesWithLatestCounts();
 });
 
+/// Förbrukning per dag och när nästa beställning bör göras, per artikel.
+///
+/// Underlaget är de avslutade inventeringarna. Artiklar utan användbart
+/// underlag saknas i kartan.
+final restockForecastsProvider =
+    FutureProvider.autoDispose<Map<String, RestockForecast>>((ref) async {
+  ref.watch(bootstrapProvider);
+  final histories = await ref.watch(articleRepositoryProvider).countHistories();
+  final views = await ref.watch(articlesProvider.future);
+  final now = DateTime.now();
+  final result = <String, RestockForecast>{};
+  for (final view in views) {
+    final snapshots =
+        histories[view.article.id] ?? const <ArticleCountSnapshot>[];
+    final forecast = forecastFor(
+      samples: [
+        for (final snapshot in snapshots)
+          ConsumptionSample(at: snapshot.countedAt, quantity: snapshot.quantity),
+      ],
+      currentQuantity: view.lastCountedQuantity,
+      now: now,
+    );
+    if (forecast.isEmpty) continue;
+    result[view.article.id] = forecast;
+  }
+  return result;
+});
+
+/// Id:n för artiklar som behöver beställas nu. Null så länge prognosen räknas,
+/// så filtret inte visar en tom lista medan underlaget hämtas.
+final orderNowArticleIdsProvider = Provider<Set<String>?>((ref) {
+  final forecasts = ref.watch(restockForecastsProvider).asData?.value;
+  if (forecasts == null) return null;
+  return {
+    for (final entry in forecasts.entries)
+      if (entry.value.orderNow) entry.key,
+  };
+});
+
 final homeFilteredArticlesProvider = Provider<AsyncValue<List<ArticleView>>>((ref) {
   final filter = ref.watch(supplierFilterProvider);
   final query = ref.watch(homeSearchQueryProvider);
   final onlyToOrder = ref.watch(onlyToOrderFilterProvider);
+  final onlyOrderNow = ref.watch(onlyOrderNowFilterProvider);
+  final orderNowIds = ref.watch(orderNowArticleIdsProvider);
   return ref.watch(articlesProvider).whenData(
         (list) => filterArticleList(
           list,
           supplierFilter: filter,
           searchQuery: query,
           onlyToOrder: onlyToOrder,
+          onlyOrderNow: onlyOrderNow,
+          orderNowIds: orderNowIds,
         ),
       );
 });

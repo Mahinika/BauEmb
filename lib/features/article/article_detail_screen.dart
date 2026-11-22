@@ -8,6 +8,7 @@ import '../../domain/article_price.dart';
 import '../../domain/consumption.dart';
 import '../../domain/date_labels.dart';
 import '../../domain/inventory_math.dart';
+import '../../domain/restock_forecast.dart';
 import '../../domain/inventory_status.dart';
 import '../../domain/inventory_unit.dart';
 import '../../domain/supplier.dart';
@@ -354,16 +355,21 @@ class _UsageSection extends ConsumerWidget {
       loading: () => const SizedBox.shrink(),
       error: (_, __) => const SizedBox.shrink(),
       data: (history) {
-        final perWeek = consumptionPerWeek([
+        final samples = [
           for (final row in history)
             ConsumptionSample(at: row.countedAt, quantity: row.quantity),
-        ]);
+        ];
+        final perWeek = consumptionPerWeek(samples);
         final weeks = counted == null
             ? null
             : weeksOfCover(
                 consumptionPerWeek: perWeek,
                 currentQuantity: counted!,
               );
+        final forecast = forecastFor(
+          samples: samples,
+          currentQuantity: counted,
+        );
         final muted = Theme.of(context).textTheme.bodyMedium?.copyWith(
               color: BauhausColors.muted,
             );
@@ -388,6 +394,71 @@ class _UsageSection extends ConsumerWidget {
                       style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
+                    ),
+                  ),
+                if (forecast.usagePerDay != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: BauhausSpacing.xs),
+                    child: Text(
+                      StringsSv.usagePerDayLabel(
+                        formatQuantity(forecast.usagePerDay!, unit),
+                      ),
+                      style: Theme.of(context).textTheme.bodyLarge,
+                    ),
+                  ),
+                if (forecast.daysOfCover != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: BauhausSpacing.xs),
+                    child: Text(
+                      StringsSv.daysOfCoverLabel(forecast.daysOfCover!),
+                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                    ),
+                  ),
+                if (forecast.orderNow)
+                  Padding(
+                    padding: const EdgeInsets.only(top: BauhausSpacing.sm),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.notification_important_outlined,
+                          size: 20,
+                          color: BauhausColors.red,
+                        ),
+                        const SizedBox(width: BauhausSpacing.xs),
+                        Expanded(
+                          child: Text(
+                            StringsSv.restockOrderNow(forecast.daysOfCover!),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: BauhausColors.red,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                else if (forecast.reorderInDays != null &&
+                    forecast.reorderDate != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: BauhausSpacing.sm),
+                    child: Text(
+                      StringsSv.restockOrderIn(
+                        forecast.reorderInDays!,
+                        formatDate(forecast.reorderDate!),
+                      ),
+                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                    ),
+                  ),
+                if (!forecast.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: BauhausSpacing.xs),
+                    child: Text(
+                      StringsSv.restockLeadTime(defaultLeadTimeDays),
+                      style: muted,
                     ),
                   ),
               ],

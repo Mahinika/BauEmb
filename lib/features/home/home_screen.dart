@@ -44,6 +44,12 @@ class HomeScreen extends ConsumerWidget {
     final filter = ref.watch(supplierFilterProvider);
     final searchQuery = ref.watch(homeSearchQueryProvider);
     final onlyToOrder = ref.watch(onlyToOrderFilterProvider);
+    final onlyOrderNow = ref.watch(onlyOrderNowFilterProvider);
+    final orderNowCount = ref.watch(restockForecastsProvider).maybeWhen(
+          data: (forecasts) =>
+              forecasts.values.where((forecast) => forecast.orderNow).length,
+          orElse: () => 0,
+        );
     final session = ref.watch(activeSessionProvider).asData?.value;
     final catalogCount = catalogAsync.maybeWhen(
       data: (list) => list.length,
@@ -269,6 +275,15 @@ class HomeScreen extends ConsumerWidget {
                           .read(onlyToOrderFilterProvider.notifier)
                           .state = selected,
                     ),
+                    const SizedBox(width: BauhausSpacing.sm),
+                    FilterChip(
+                      label: const Text(StringsSv.filterOrderNow),
+                      selected: onlyOrderNow,
+                      showCheckmark: false,
+                      onSelected: (selected) => ref
+                          .read(onlyOrderNowFilterProvider.notifier)
+                          .state = selected,
+                    ),
                   ],
                 ),
               ),
@@ -276,6 +291,12 @@ class HomeScreen extends ConsumerWidget {
                 const SizedBox(height: BauhausSpacing.sm),
                 BauhausStatChip(
                   label: StringsSv.listSummary(catalogCount, orderCount),
+                ),
+              ],
+              if (orderNowCount > 0) ...[
+                const SizedBox(height: BauhausSpacing.xs),
+                BauhausStatChip(
+                  label: StringsSv.orderNowCount(orderNowCount),
                 ),
               ],
             ],

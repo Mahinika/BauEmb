@@ -86,6 +86,39 @@ void main() {
     expect(filtered.map((v) => v.article.id), ['2']);
   });
 
+  test('filterArticleList kan visa bara artiklar som ska beställas nu', () {
+    final list = [
+      _view(id: '1', name: 'Kartong A', sku: 'K100'),
+      _view(id: '2', name: 'Pall B', sku: 'P200'),
+      _view(id: '3', name: 'Tejp C', sku: 'T300'),
+    ];
+    final filtered = filterArticleList(
+      list,
+      supplierFilter: SupplierFilter.all,
+      searchQuery: '',
+      onlyToOrder: false,
+      onlyOrderNow: true,
+      orderNowIds: const {'2'},
+    );
+    expect(filtered.map((v) => v.article.id), ['2']);
+  });
+
+  test('utan prognos ännu filtreras inget bort', () {
+    final list = [
+      _view(id: '1', name: 'Kartong A', sku: 'K100'),
+      _view(id: '2', name: 'Pall B', sku: 'P200'),
+    ];
+    final filtered = filterArticleList(
+      list,
+      supplierFilter: SupplierFilter.all,
+      searchQuery: '',
+      onlyToOrder: false,
+      onlyOrderNow: true,
+      orderNowIds: null,
+    );
+    expect(filtered.length, 2);
+  });
+
   test('firstUncountedArticleId hittar första oräknade', () {
     final list = [
       _view(id: '1', name: 'A', sku: '1'),
