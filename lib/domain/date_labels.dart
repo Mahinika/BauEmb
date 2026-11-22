@@ -30,3 +30,27 @@ String formatShortStamp(DateTime value, {DateTime? now}) {
       local.day == reference.day;
   return sameDay ? formatTime(local) : formatDate(local);
 }
+
+const _weekdaysSv = ['mån', 'tis', 'ons', 'tors', 'fre', 'lör', 'sön'];
+const _monthsSv = [
+  'jan',
+  'feb',
+  'mar',
+  'apr',
+  'maj',
+  'jun',
+  'jul',
+  'aug',
+  'sep',
+  'okt',
+  'nov',
+  'dec',
+];
+
+/// Kort datum med veckodag, t.ex. "ons 25 nov" – lättare att ta till sig än
+/// en ren sifferserie vid en beställningsdag.
+String formatDateWeekday(DateTime value) {
+  final local = value.toLocal();
+  return '${_weekdaysSv[local.weekday - 1]} ${local.day} '
+      '${_monthsSv[local.month - 1]}';
+}

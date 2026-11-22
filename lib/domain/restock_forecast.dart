@@ -1,18 +1,39 @@
+import 'business_days.dart';
 import 'consumption.dart';
+import 'supplier.dart';
 
-/// Leveranstid i dagar som används när inget annat anges.
-const defaultLeadTimeDays = 3;
+/// Leveranstid för en leverantör.
+class LeadTime {
+  const LeadTime({required this.days, this.cutoffHour = 10});
+
+  /// Arbetsdagar från avsändning till leverans, räknat konservativt så att
+  /// lagret inte tar slut.
+  final int days;
+
+  /// Beställningar före den här timmen går iväg samma arbetsdag.
+  final int cutoffHour;
+
+  String get label => days == 1 ? '1 arbetsdag' : '$days arbetsdagar';
+}
+
+/// Rajapack: 24–48 timmar, räknar med 48 (2 arbetsdagar) för marginal.
+const rajapackLeadTime = LeadTime(days: 2);
+
+/// Pacson: 3–4 dagar, räknar med 4 för marginal.
+const pacsonLeadTime = LeadTime(days: 4);
+
+LeadTime leadTimeFor(Supplier supplier) =>
+    supplier == Supplier.pacson ? pacsonLeadTime : rajapackLeadTime;
 
 /// Prognos för när en artikel behöver beställas.
-///
-/// Bygger på samma underlag som `consumptionPerWeek`: avslutade inventeringar,
-/// där ökningar mellan två räkningar tolkas som leverans och hoppas över.
 class RestockForecast {
   const RestockForecast({
     this.usagePerDay,
     this.daysOfCover,
-    this.reorderInDays,
     this.reorderDate,
+    this.reorderInDays,
+    this.deliveryDate,
+    this.orderNow = false,
   });
 
   /// Förbrukning per dag, null när underlaget är för tunt.
@@ -21,30 +42,33 @@ class RestockForecast {
   /// Hur många hela dagar lagret räcker vid nuvarande förbrukning.
   final int? daysOfCover;
 
-  /// Dagar kvar till beställning. Noll eller negativt betyder "beställ nu".
-  final int? reorderInDays;
-
-  /// Datumet då beställningen borde läggas.
+  /// Sista arbetsdagen då beställningen måste vara lagd.
   final DateTime? reorderDate;
 
-  /// Lagret tar slut innan en ny leverans hinner fram.
-  bool get orderNow => reorderInDays != null && reorderInDays! <= 0;
+  /// Kalenderdagar till [reorderDate]. Noll eller negativt = beställ nu.
+  final int? reorderInDays;
+
+  /// Tidigaste leverans om beställningen läggs i dag.
+  final DateTime? deliveryDate;
+
+  /// Beställningen måste läggas i dag eller tidigare.
+  final bool orderNow;
 
   /// Inget att visa: förbrukning eller aktuellt antal saknas.
   bool get isEmpty => usagePerDay == null || daysOfCover == null;
 }
 
-/// Räknar ut förbrukning per dag och när nästa beställning bör göras.
+/// Räknar ut förbrukning per dag och när nästa beställning senast ska läggas.
 ///
-/// [leadTimeDays] är tiden från beställning till leverans. Beställningen ska
-/// läggas när lagret räcker precis så länge, alltså
-/// `dagar kvar − leveranstid`. Exempel: 1000 → 500 på fem dagar ger
-/// 100 per dag, 500 kvar räcker 5 dagar och med 3 dagars leveranstid ska
-/// beställningen läggas om 2 dagar.
+/// [leadTime] anger leverantörens leveranstid och klockgräns. Beställningar
+/// som läggs efter klockgränsen, eller på en helg, går iväg nästa arbetsdag.
+/// Exempel: 1000 → 500 på fem dagar ger 100 per dag; 500 kvar räcker 5 dagar
+/// och med Rajapacks 2 arbetsdagar måste beställningen läggas senast
+/// motsvarande arbetsdag, annars hinner den inte fram.
 RestockForecast forecastFor({
   required List<ConsumptionSample> samples,
   required double? currentQuantity,
-  int leadTimeDays = defaultLeadTimeDays,
+  LeadTime leadTime = rajapackLeadTime,
   DateTime? now,
 }) {
   final perWeek = consumptionPerWeek(samples);
@@ -54,14 +78,39 @@ RestockForecast forecastFor({
   final current = currentQuantity;
   if (current == null) return RestockForecast(usagePerDay: perDay);
 
-  final cover = current <= 0 ? 0 : (current / perDay).floor();
-  final reorderInDays = cover - leadTimeDays;
   final reference = now ?? DateTime.now();
-  final today = DateTime(reference.year, reference.month, reference.day);
+  final today = dateOnly(reference);
+  final cover = current <= 0 ? 0 : (current / perDay).floor();
+  final stockOut = addCalendarDays(today, cover);
+
+  final dispatch = dispatchDay(reference, cutoffHour: leadTime.cutoffHour);
+  final reorderDate = latestDispatchDay(stockOut, leadTime);
+  final delivery = addBusinessDays(dispatch, leadTime.days);
+
   return RestockForecast(
     usagePerDay: perDay,
     daysOfCover: cover,
-    reorderInDays: reorderInDays,
-    reorderDate: today.add(Duration(days: reorderInDays)),
+    reorderDate: reorderDate,
+    reorderInDays: reorderDate.difference(today).inDays,
+    deliveryDate: delivery,
+    orderNow: !reorderDate.isAfter(dispatch),
   );
+}
+
+/// Nästa arbetsdag då en beställning faktiskt går iväg.
+DateTime dispatchDay(DateTime now, {int cutoffHour = 10}) {
+  final today = dateOnly(now);
+  if (isBusinessDay(today) && now.hour < cutoffHour) return today;
+  return nextBusinessDay(today);
+}
+
+/// Sista arbetsdag vars leverans hinner fram innan lagret tar slut.
+DateTime latestDispatchDay(DateTime stockOut, LeadTime leadTime) {
+  var candidate = businessDayOnOrBefore(stockOut);
+  for (var i = 0; i <= leadTime.days + 7; i++) {
+    final delivery = addBusinessDays(candidate, leadTime.days);
+    if (!delivery.isAfter(stockOut)) return candidate;
+    candidate = previousBusinessDay(candidate);
+  }
+  return candidate;
 }

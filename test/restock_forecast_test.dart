@@ -2,76 +2,126 @@ import 'package:bau_emb/domain/consumption.dart';
 import 'package:bau_emb/domain/restock_forecast.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-const _now = DateTime.utc(2026, 11, 22, 8);
+// November 2026: 23 = måndag, 25 = onsdag, 27 = fredag, 28 = lördag.
+const _mondayMorning = DateTime.utc(2026, 11, 23, 8);
+const _mondayAfterCutoff = DateTime.utc(2026, 11, 23, 11);
+DateTime _d(int day, [int month = 11]) => DateTime.utc(2026, month, day);
 
-List<ConsumptionSample> _samples(List<(int day, double quantity)> rows) {
-  return [
-    for (final row in rows)
-      ConsumptionSample(
-        at: DateTime.utc(2026, 11, row.$1),
-        quantity: row.$2,
-      ),
-  ];
-}
+List<ConsumptionSample> _hundredPerDay() => [
+      ConsumptionSample(at: DateTime.utc(2026, 11, 10), quantity: 1000),
+      ConsumptionSample(at: DateTime.utc(2026, 11, 15), quantity: 500),
+    ];
 
 void main() {
-  test('1000 till 500 på fem dagar ger 100 per dag', () {
+  test('500 kvar vid 100 per dag räcker fem dagar', () {
     final forecast = forecastFor(
-      samples: _samples([(10, 1000), (15, 500)]),
+      samples: _hundredPerDay(),
       currentQuantity: 500,
-      now: _now,
+      leadTime: rajapackLeadTime,
+      now: _mondayMorning,
     );
 
     expect(forecast.usagePerDay, closeTo(100, 0.001));
     expect(forecast.daysOfCover, 5);
-    expect(forecast.reorderInDays, 2);
     expect(forecast.orderNow, isFalse);
-    expect(forecast.reorderDate, DateTime.utc(2026, 11, 24));
-    expect(forecast.isEmpty, isFalse);
+    // Lagret tar slut lördag 28 nov. Med 2 arbetsdagar hinner sista
+    // beställningen vara onsdag 25 nov.
+    expect(forecast.reorderDate, _d(25));
+    expect(forecast.reorderInDays, 2);
+    expect(forecast.deliveryDate, _d(25));
   });
 
-  test('beställ nu när lagret inte räcker till leverans', () {
+  test('beställning efter klockan 10 går iväg nästa arbetsdag', () {
     final forecast = forecastFor(
-      samples: _samples([(10, 1000), (15, 500)]),
+      samples: _hundredPerDay(),
+      currentQuantity: 500,
+      leadTime: rajapackLeadTime,
+      now: _mondayAfterCutoff,
+    );
+
+    // Avsändning tisdag 24 + 2 arbetsdagar = torsdag 26.
+    expect(forecast.deliveryDate, _d(26));
+    expect(forecast.reorderDate, _d(25));
+    expect(forecast.orderNow, isFalse);
+  });
+
+  test('beställ nu när leveransen inte hinner fram', () {
+    final forecast = forecastFor(
+      samples: _hundredPerDay(),
       currentQuantity: 200,
-      now: _now,
+      leadTime: rajapackLeadTime,
+      now: _mondayMorning,
     );
 
     expect(forecast.daysOfCover, 2);
-    expect(forecast.reorderInDays, -1);
     expect(forecast.orderNow, isTrue);
+    expect(forecast.reorderDate, _d(23));
+    expect(forecast.reorderInDays, 0);
   });
 
-  test('leveranstiden går att ändra', () {
+  test('pacson har längre leveranstid och kräver tidigare beställning', () {
     final forecast = forecastFor(
-      samples: _samples([(10, 1000), (15, 500)]),
-      currentQuantity: 500,
-      leadTimeDays: 5,
-      now: _now,
+      samples: _hundredPerDay(),
+      currentQuantity: 1000,
+      leadTime: pacsonLeadTime,
+      now: _mondayMorning,
     );
 
-    expect(forecast.reorderInDays, 0);
-    expect(forecast.orderNow, isTrue);
+    // Tar slut torsdag 3 dec, 4 arbetsdagar ger sista beställningsdag fredag 27.
+    expect(forecast.daysOfCover, 10);
+    expect(forecast.reorderDate, _d(27));
+    expect(forecast.reorderInDays, 4);
+    expect(forecast.orderNow, isFalse);
+    expect(forecast.deliveryDate, _d(27));
+  });
+
+  test('på helgen går beställningen iväg på måndag', () {
+    final forecast = forecastFor(
+      samples: _hundredPerDay(),
+      currentQuantity: 500,
+      leadTime: rajapackLeadTime,
+      now: const DateTime.utc(2026, 11, 21, 9),
+    );
+
+    expect(forecast.deliveryDate, _d(25));
+    expect(forecast.orderNow, isFalse);
   });
 
   test('leverans mellan räkningarna räknas inte som förbrukning', () {
-    // 200 på fyra dagar, sedan leverans, sedan 150 på tre dagar:
-    // bara de sjunkande intervallen används, 200/4 = 50 per dag.
     final forecast = forecastFor(
-      samples: _samples([(10, 1000), (14, 800), (16, 2000), (19, 1850)]),
+      samples: [
+        ConsumptionSample(at: DateTime.utc(2026, 11, 10), quantity: 1000),
+        ConsumptionSample(at: DateTime.utc(2026, 11, 14), quantity: 800),
+        ConsumptionSample(at: DateTime.utc(2026, 11, 16), quantity: 2000),
+        ConsumptionSample(at: DateTime.utc(2026, 11, 19), quantity: 1850),
+      ],
       currentQuantity: 1850,
-      now: _now,
+      leadTime: rajapackLeadTime,
+      now: _mondayMorning,
     );
 
     expect(forecast.usagePerDay, closeTo(50, 0.001));
     expect(forecast.daysOfCover, 37);
+    expect(forecast.orderNow, isFalse);
+  });
+
+  test('tomt lager ger beställ nu', () {
+    final forecast = forecastFor(
+      samples: _hundredPerDay(),
+      currentQuantity: 0,
+      leadTime: rajapackLeadTime,
+      now: _mondayMorning,
+    );
+
+    expect(forecast.daysOfCover, 0);
+    expect(forecast.orderNow, isTrue);
   });
 
   test('underlag med bara en räkning ger tom prognos', () {
     final forecast = forecastFor(
-      samples: _samples([(10, 1000)]),
+      samples: [ConsumptionSample(at: DateTime.utc(2026, 11, 10), quantity: 1000)],
       currentQuantity: 1000,
-      now: _now,
+      now: _mondayMorning,
     );
 
     expect(forecast.isEmpty, isTrue);
@@ -80,9 +130,9 @@ void main() {
 
   test('saknat aktuellt antal ger förbrukning men ingen täckning', () {
     final forecast = forecastFor(
-      samples: _samples([(10, 1000), (15, 500)]),
+      samples: _hundredPerDay(),
       currentQuantity: null,
-      now: _now,
+      now: _mondayMorning,
     );
 
     expect(forecast.usagePerDay, closeTo(100, 0.001));
@@ -91,15 +141,10 @@ void main() {
     expect(forecast.orderNow, isFalse);
   });
 
-  test('noll i lager ger noll dagar och beställ nu', () {
-    final forecast = forecastFor(
-      samples: _samples([(10, 1000), (15, 500)]),
-      currentQuantity: 0,
-      now: _now,
-    );
-
-    expect(forecast.daysOfCover, 0);
-    expect(forecast.reorderInDays, -3);
-    expect(forecast.orderNow, isTrue);
+  test('leverantörens klockgräns följer med i prognosen', () {
+    expect(rajapackLeadTime.label, '2 arbetsdagar');
+    expect(pacsonLeadTime.label, '4 arbetsdagar');
+    expect(rajapackLeadTime.cutoffHour, 10);
+    expect(pacsonLeadTime.cutoffHour, 10);
   });
 }

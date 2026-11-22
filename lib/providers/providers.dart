@@ -401,6 +401,7 @@ final restockForecastsProvider =
           ConsumptionSample(at: snapshot.countedAt, quantity: snapshot.quantity),
       ],
       currentQuantity: view.lastCountedQuantity,
+      leadTime: leadTimeFor(view.supplier),
       now: now,
     );
     if (forecast.isEmpty) continue;

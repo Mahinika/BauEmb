@@ -299,14 +299,17 @@ abstract final class StringsSv {
   static const shareOrderPerSupplier = 'Dela per leverantör';
   static String weeksOfCoverLabel(int weeks) => 'Räcker ca $weeks v';
   static String usagePerDayLabel(String quantity) => '$quantity per dag';
-  static String daysOfCoverLabel(int days) => 'Räcker $days dagar';
+  static String daysOfCoverLabel(int days) =>
+      days == 1 ? 'Räcker 1 dag' : 'Räcker $days dagar';
   static String restockOrderNow(int daysLeft) => daysLeft <= 0
-      ? 'Beställ nu – lagret räcker inte till leverans'
-      : 'Beställ nu – tar slut om $daysLeft dagar';
-  static String restockOrderIn(int days, String date) =>
-      'Beställ om $days dagar ($date)';
-  static String restockLeadTime(int days) =>
-      'Beräknat med $days dagars leveranstid';
+      ? 'Beställ nu – lagret är slut'
+      : 'Beställ nu – tar slut om '
+          '${daysLeft == 1 ? '1 dag' : '$daysLeft dagar'}';
+  static String restockOrderBy(String date) => 'Beställ senast $date';
+  static String restockLeadTime(String lead, int cutoffHour) =>
+      'Leveranstid $lead · beställ före '
+      '${cutoffHour.toString().padLeft(2, '0')}:00';
+  static String restockDelivery(String date) => 'Tidigaste leverans $date';
   static const filterOrderNow = 'Beställ nu';
   static String orderNowCount(int count) => count == 1
       ? '1 artikel att beställa'

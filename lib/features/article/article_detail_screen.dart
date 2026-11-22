@@ -9,6 +9,7 @@ import '../../domain/consumption.dart';
 import '../../domain/date_labels.dart';
 import '../../domain/inventory_math.dart';
 import '../../domain/restock_forecast.dart';
+import '../../domain/supplier.dart';
 import '../../domain/inventory_status.dart';
 import '../../domain/inventory_unit.dart';
 import '../../domain/supplier.dart';
@@ -366,9 +367,11 @@ class _UsageSection extends ConsumerWidget {
                 consumptionPerWeek: perWeek,
                 currentQuantity: counted!,
               );
+        final leadTime = leadTimeFor(Supplier.values.byName(article.supplier));
         final forecast = forecastFor(
           samples: samples,
           currentQuantity: counted,
+          leadTime: leadTime,
         );
         final muted = Theme.of(context).textTheme.bodyMedium?.copyWith(
               color: BauhausColors.muted,
@@ -439,25 +442,36 @@ class _UsageSection extends ConsumerWidget {
                       ],
                     ),
                   )
-                else if (forecast.reorderInDays != null &&
-                    forecast.reorderDate != null)
+                else if (forecast.reorderDate != null)
                   Padding(
                     padding: const EdgeInsets.only(top: BauhausSpacing.sm),
                     child: Text(
-                      StringsSv.restockOrderIn(
-                        forecast.reorderInDays!,
-                        formatDate(forecast.reorderDate!),
+                      StringsSv.restockOrderBy(
+                        formatDateWeekday(forecast.reorderDate!),
                       ),
                       style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
                     ),
                   ),
+                if (forecast.orderNow && forecast.deliveryDate != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: BauhausSpacing.xs),
+                    child: Text(
+                      StringsSv.restockDelivery(
+                        formatDateWeekday(forecast.deliveryDate!),
+                      ),
+                      style: muted,
+                    ),
+                  ),
                 if (!forecast.isEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: BauhausSpacing.xs),
                     child: Text(
-                      StringsSv.restockLeadTime(defaultLeadTimeDays),
+                      StringsSv.restockLeadTime(
+                        leadTime.label,
+                        leadTime.cutoffHour,
+                      ),
                       style: muted,
                     ),
                   ),
