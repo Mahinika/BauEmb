@@ -185,6 +185,17 @@ class ArticleRepository {
     await _pushArticle(id);
   }
 
+  /// Sparar nytt mål för artikeln, t.ex. när målet ändras direkt i listan.
+  Future<void> setTarget(String id, double value) async {
+    await (_db.update(_db.articles)..where((a) => a.id.equals(id))).write(
+      ArticlesCompanion(
+        targetQuantity: Value(value),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+    await _pushArticle(id);
+  }
+
   /// Sparar artikelns anteckning, t.ex. när hyllplatsen ändras i listan.
   Future<void> setNotes(String id, String? notes) async {
     await (_db.update(_db.articles)..where((a) => a.id.equals(id))).write(

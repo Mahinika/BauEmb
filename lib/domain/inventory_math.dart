@@ -40,6 +40,20 @@ String? secondaryPiecesLabel({
   return '${_formatNum(pieces)} st';
 }
 
+/// Tolkar ett inmatat antal. Komma och punkt fungerar som decimaltecken och
+/// mellanslag (även hårt) räknas bort som tusentalsavgränsare, så att
+/// "1 200,5" blir 1200.5. Null när texten inte är ett tal.
+double? parseQuantityInput(String? text) {
+  if (text == null) return null;
+  final cleaned = text
+      .replaceAll(RegExp(r'[\s\u00A0\u202F]'), '')
+      .replaceAll(',', '.');
+  if (cleaned.isEmpty) return null;
+  final value = double.tryParse(cleaned);
+  if (value == null || value.isNaN || value.isInfinite) return null;
+  return value;
+}
+
 String formatQuantity(double value, InventoryUnit unit) {
   return '${_formatNum(value)} ${unit.labelSvPlural}';
 }

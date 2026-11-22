@@ -19,6 +19,7 @@ class ArticleCards extends StatelessWidget {
     required this.onTap,
     this.onQuickCount,
     this.onEditLocation,
+    this.onEditTarget,
   });
 
   final List<ArticleView> articles;
@@ -29,6 +30,9 @@ class ArticleCards extends StatelessWidget {
 
   /// Sätts när hyllplatsen får ändras genom att trycka på den i kortet.
   final void Function(ArticleView view)? onEditLocation;
+
+  /// Sätts när målet får ändras genom att trycka på det i kortet.
+  final void Function(ArticleView view)? onEditTarget;
 
   @override
   Widget build(BuildContext context) {
@@ -48,13 +52,17 @@ class ArticleCards extends StatelessWidget {
         final status = counted == null
             ? StockStatus.unknown
             : StockStatus.fromDelta(delta);
+        // Målet flyttar ner till raden med hyllplatsen när det går att ändra
+        // där, så det inte står två gånger.
+        final targetLabel =
+            '${StringsSv.target} ${formatQuantity(article.targetQuantity, view.unit)}';
         final subtitle = [
           article.sku,
           if (counted != null)
             '${StringsSv.latest} ${formatQuantity(counted, view.unit)}'
           else
             StringsSv.notCounted,
-          '${StringsSv.target} ${formatQuantity(article.targetQuantity, view.unit)}',
+          if (onEditTarget == null) targetLabel,
         ].join(' · ');
 
         return InkWell(
@@ -99,47 +107,39 @@ class ArticleCards extends StatelessWidget {
                           color: BauhausColors.muted,
                         ),
                       ),
-                      // Hyllplatsen, när anteckningen innehåller en. Tryck för
-                      // att ändra den direkt i listan.
-                      if (location != null) ...[
+                      // Hyllplats och mål på samma rad. Tryck på respektive
+                      // del för att ändra den direkt i listan.
+                      if (location != null || onEditTarget != null) ...[
                         const SizedBox(height: 2),
-                        InkWell(
-                          onTap: onEditLocation == null
-                              ? null
-                              : () => onEditLocation!(view),
-                          borderRadius: BauhausRadius.sm,
-                          child: Container(
-                            constraints:
-                                const BoxConstraints(minHeight: 40),
-                            alignment: Alignment.centerLeft,
-                            child: Row(
-                              children: [
-                                const Icon(
-                                  Icons.place_outlined,
-                                  size: 14,
-                                  color: BauhausColors.muted,
+                        Row(
+                          children: [
+                            if (location != null)
+                              Expanded(
+                                flex: 3,
+                                child: _MetaAction(
+                                  onTap: onEditLocation == null
+                                      ? null
+                                      : () => onEditLocation!(view),
+                                  icon: Icons.place_outlined,
+                                  label: location,
+                                  showEdit: onEditLocation != null,
                                 ),
-                                const SizedBox(width: 2),
-                                Expanded(
-                                  child: Text(
-                                    location,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      color: BauhausColors.muted,
-                                    ),
-                                  ),
+                              ),
+                            if (location != null && onEditTarget != null)
+                              const SizedBox(width: BauhausSpacing.sm),
+                            if (onEditTarget != null)
+                              Expanded(
+                                flex: 2,
+                                child: _MetaAction(
+                                  onTap: () => onEditTarget!(view),
+                                  icon: Icons.flag_outlined,
+                                  label: targetLabel,
+                                  showEdit: true,
+                                  alignRight: location != null,
+                                  tooltip: StringsSv.editTarget,
                                 ),
-                                if (onEditLocation != null)
-                                  const Icon(
-                                    Icons.edit_outlined,
-                                    size: 14,
-                                    color: BauhausColors.borderSubtle,
-                                  ),
-                              ],
-                            ),
-                          ),
+                              ),
+                          ],
                         ),
                       ],
                     ],
@@ -190,6 +190,67 @@ class ArticleCards extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// Liten tryckbar rad i kortet (hyllplats eller mål). Håller 40 dp höjd så
+/// träffytan funkar med tummen utan att kortet blir högre.
+class _MetaAction extends StatelessWidget {
+  const _MetaAction({
+    this.onTap,
+    required this.icon,
+    required this.label,
+    this.showEdit = false,
+    this.alignRight = false,
+    this.tooltip,
+  });
+
+  final VoidCallback? onTap;
+  final IconData icon;
+  final String label;
+  final bool showEdit;
+  final bool alignRight;
+  final String? tooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget content = Row(
+      mainAxisAlignment:
+          alignRight ? MainAxisAlignment.end : MainAxisAlignment.start,
+      children: [
+        Icon(icon, size: 14, color: BauhausColors.muted),
+        const SizedBox(width: 2),
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 13, color: BauhausColors.muted),
+          ),
+        ),
+        if (showEdit) ...[
+          const SizedBox(width: 2),
+          const Icon(
+            Icons.edit_outlined,
+            size: 14,
+            color: BauhausColors.borderSubtle,
+          ),
+        ],
+      ],
+    );
+    final message = tooltip;
+    if (message != null) {
+      content = Tooltip(message: message, child: content);
+    }
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BauhausRadius.sm,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 40),
+        alignment: alignRight ? Alignment.centerRight : Alignment.centerLeft,
+        child: content,
+      ),
     );
   }
 }

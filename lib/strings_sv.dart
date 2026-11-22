@@ -142,6 +142,8 @@ abstract final class StringsSv {
   static const deleteArticleConfirm = 'Ta bort artikeln permanent?';
   static const skuRequired = 'Artikelnr krävs';
   static const nameRequired = 'Namn krävs';
+  static const editTarget = 'Ändra mål';
+  static const targetSaved = 'Mål sparat';
   static const targetRequired = 'Mål krävs';
   static const invalidNumber = 'Ogiltigt tal';
   static const enterSkuFirst = 'Ange artikelnummer först';
