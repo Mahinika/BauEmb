@@ -19,6 +19,8 @@ abstract final class StringsSv {
   static const tabOrder = 'Beställ';
   static const tabBoxFinder = 'Lådor';
   static const more = 'Mer';
+  static const viewCards = 'Visa som kort';
+  static const viewTable = 'Visa som tabell';
   static const startInventoryIntro =
       'Räkna antal per artikel. Du kan pausa och fortsätta senare.';
   static String countedProgress(int counted, int total) =>
@@ -334,6 +336,8 @@ abstract final class StringsSv {
   static String forecastOrderCover(int days) =>
       'Förslag: $days dagars täckning plus leveranstid.';
   static String forecastSuggested(String quantity) => 'Föreslås $quantity';
+  static String filterOrderNowWithCount(int count) =>
+      '$filterOrderNow · $count';
   static String orderNowCount(int count) => count == 1
       ? '1 artikel att beställa'
       : '$count artiklar att beställa';

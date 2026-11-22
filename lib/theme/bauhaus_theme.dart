@@ -142,9 +142,15 @@ ThemeData bauhausTheme() {
       labelStyle: GoogleFonts.sourceSans3(
         color: BauhausColors.ink,
         fontWeight: FontWeight.w600,
-        fontSize: 14,
+        fontSize: 15,
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 4),
+      // Hela chippen ska gå att träffa med handskar: 48 dp träffyta även om
+      // den synliga ytan är mindre.
+      materialTapTargetSize: MaterialTapTargetSize.padded,
+      padding: const EdgeInsets.symmetric(
+        horizontal: BauhausSpacing.sm,
+        vertical: BauhausSpacing.xs,
+      ),
       showCheckmark: false,
     ),
     progressIndicatorTheme: const ProgressIndicatorThemeData(

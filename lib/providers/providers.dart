@@ -307,6 +307,15 @@ final onlyBelowTargetFilterProvider = StateProvider<bool>((ref) => false);
 /// Visar bara artiklar som behöver beställas nu enligt förbrukningsprognosen.
 final onlyOrderNowFilterProvider = StateProvider<bool>((ref) => false);
 
+/// Kort eller kalkylark. `null` = automatiskt: kort på telefon, tabell på
+/// surfplatta. Valet gäller både artikellistan och inventeringen.
+final cardViewProvider = StateProvider<bool?>((ref) => null);
+
+/// Sant när listan ska visas som kort. Telefoner får kort även om användaren
+/// inte valt något, eftersom tabellen kräver scroll i sidled.
+bool prefersCards(WidgetRef ref, double width) =>
+    ref.watch(cardViewProvider) ?? width < 720;
+
 List<ArticleView> filterArticleList(
   List<ArticleView> list, {
   required SupplierFilter supplierFilter,

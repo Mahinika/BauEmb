@@ -1,0 +1,129 @@
+import 'package:flutter/material.dart';
+
+import '../../data/article_repository.dart';
+import '../../domain/inventory_math.dart';
+import '../../domain/inventory_status.dart';
+import '../../strings_sv.dart';
+import '../../theme/bauhaus_theme.dart';
+import '../../theme/stock_status_ui.dart';
+
+/// Artikellistan som kort: en artikel per rad utan sidledsscroll.
+///
+/// Visar det som behövs för att välja artikel med en hand: namn, artikelnr,
+/// senaste räkning, mål och avvikelse i färg.
+class ArticleCards extends StatelessWidget {
+  const ArticleCards({
+    super.key,
+    required this.articles,
+    required this.onTap,
+  });
+
+  final List<ArticleView> articles;
+  final void Function(ArticleView view) onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView.separated(
+      padding: const EdgeInsets.only(bottom: BauhausSpacing.xl),
+      itemCount: articles.length,
+      separatorBuilder: (_, __) => const Divider(height: 1),
+      itemBuilder: (context, index) {
+        final view = articles[index];
+        final article = view.article;
+        final counted = view.lastCountedQuantity;
+        final delta = inventoryDelta(
+          targetQuantity: article.targetQuantity,
+          countedQuantity: counted,
+        );
+        final status = counted == null
+            ? StockStatus.unknown
+            : StockStatus.fromDelta(delta);
+        final subtitle = [
+          article.sku,
+          if (counted != null)
+            '${StringsSv.latest} ${formatQuantity(counted, view.unit)}'
+          else
+            StringsSv.notCounted,
+          '${StringsSv.target} ${formatQuantity(article.targetQuantity, view.unit)}',
+        ].join(' · ');
+
+        return InkWell(
+          onTap: () => onTap(view),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 72),
+            decoration: BoxDecoration(
+              border: Border(
+                left: BorderSide(color: stockStatusColor(status), width: 4),
+              ),
+            ),
+            padding: const EdgeInsets.symmetric(
+              horizontal: BauhausSpacing.md,
+              vertical: BauhausSpacing.sm,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        article.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: BauhausColors.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (article.manualOrder)
+                  const Padding(
+                    padding: EdgeInsets.only(left: BauhausSpacing.sm),
+                    child: Icon(
+                      Icons.shopping_cart_outlined,
+                      size: 18,
+                      color: BauhausColors.statusUnder,
+                    ),
+                  ),
+                if (counted != null)
+                  Padding(
+                    padding: const EdgeInsets.only(left: BauhausSpacing.sm),
+                    child: Text(
+                      deviationLabel(
+                        counted: true,
+                        delta: delta,
+                        unit: view.unit,
+                        status: status,
+                      ),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: stockStatusColor(status),
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                const Icon(
+                  Icons.chevron_right,
+                  color: BauhausColors.borderSubtle,
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}

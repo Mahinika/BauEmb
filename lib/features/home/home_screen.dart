@@ -28,6 +28,7 @@ import '../history/history_screen.dart';
 import '../settings/lead_times_screen.dart';
 import '../team/team_setup_screen.dart';
 import '../trash/trash_screen.dart';
+import 'article_cards.dart';
 import 'article_reorder_screen.dart';
 import '../../domain/article_price.dart';
 import '../sheet/sheet_table.dart';
@@ -60,11 +61,20 @@ class HomeScreen extends ConsumerWidget {
           data: (lines) => lines.length,
           orElse: () => 0,
         );
+    final useCards = prefersCards(ref, MediaQuery.sizeOf(context).width);
 
     return Scaffold(
       appBar: BauhausAppBar(
         title: const Text(StringsSv.appTitle),
         actions: [
+          IconButton(
+            tooltip: useCards ? StringsSv.viewTable : StringsSv.viewCards,
+            icon: Icon(
+              useCards ? Icons.table_rows_outlined : Icons.view_agenda_outlined,
+            ),
+            onPressed: () =>
+                ref.read(cardViewProvider.notifier).state = !useCards,
+          ),
           PopupMenuButton<String>(
             tooltip: StringsSv.more,
             onSelected: (value) {
@@ -155,6 +165,7 @@ class HomeScreen extends ConsumerWidget {
                     visualDensity: VisualDensity.compact,
                   ),
                 ),
+                const PopupMenuDivider(),
                 PopupMenuItem(
                   value: 'team',
                   child: ListTile(
@@ -200,6 +211,7 @@ class HomeScreen extends ConsumerWidget {
                     visualDensity: VisualDensity.compact,
                   ),
                 ),
+                const PopupMenuDivider(),
                 PopupMenuItem(
                   value: 'sync',
                   child: ListTile(
@@ -293,7 +305,11 @@ class HomeScreen extends ConsumerWidget {
                     ),
                     const SizedBox(width: BauhausSpacing.sm),
                     FilterChip(
-                      label: const Text(StringsSv.filterOrderNow),
+                      label: Text(
+                        orderNowCount > 0
+                            ? StringsSv.filterOrderNowWithCount(orderNowCount)
+                            : StringsSv.filterOrderNow,
+                      ),
                       selected: onlyOrderNow,
                       showCheckmark: false,
                       onSelected: (selected) => ref
@@ -307,12 +323,6 @@ class HomeScreen extends ConsumerWidget {
                 const SizedBox(height: BauhausSpacing.sm),
                 BauhausStatChip(
                   label: StringsSv.listSummary(catalogCount, orderCount),
-                ),
-              ],
-              if (orderNowCount > 0) ...[
-                const SizedBox(height: BauhausSpacing.xs),
-                BauhausStatChip(
-                  label: StringsSv.orderNowCount(orderNowCount),
                 ),
               ],
             ],
@@ -342,6 +352,18 @@ class HomeScreen extends ConsumerWidget {
                     return const CatalogEmptyState();
                   }
                   return const FilteredEmptyState();
+                }
+                if (useCards) {
+                  return ArticleCards(
+                    articles: articles,
+                    onTap: (view) => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => ArticleDetailScreen(
+                          articleId: view.article.id,
+                        ),
+                      ),
+                    ),
+                  );
                 }
                 return LayoutBuilder(
                   builder: (context, constraints) {
