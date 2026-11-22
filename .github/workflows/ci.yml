@@ -52,7 +52,8 @@ jobs:
               echo
               echo "Körning: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
               echo '```'
-              tail -n 200 analyze.log
+              grep -E '^ *(error|warning) •' analyze.log | head -n 60 || true
+              grep -E '^ *info •' analyze.log | head -n 120 || true
               echo '```'
             } > analyze-comment.md
             gh pr comment "$GITHUB_HEAD_REF" --body-file analyze-comment.md || true

@@ -1,4 +1,4 @@
-import 'merge_choice.dart';
+import '../data/sync/merge_choice.dart';
 
 /// Vad en merge-genomgång ska göra med en samling poster.
 ///
