@@ -9,6 +9,11 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+  # Behövs för att kunna skriva analyzer-felen som en kommentar i PR:en.
+  pull-requests: write
+
 jobs:
   flutter:
     name: Analyze and test
@@ -22,7 +27,27 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
       - name: Analyze
-        run: flutter analyze
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set +e
+          flutter analyze 2>&1 | tee analyze.log
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ "$status" -ne 0 ] && [ -n "$GITHUB_HEAD_REF" ]; then
+            # Loggarna är krångliga att nå från en telefon, så felen skrivs
+            # också som en kommentar i pull requesten.
+            {
+              echo "### \`flutter analyze\` hittade problem"
+              echo
+              echo "Körning: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+              echo '```'
+              tail -n 200 analyze.log
+              echo '```'
+            } > analyze-comment.md
+            gh pr comment "$GITHUB_HEAD_REF" --body-file analyze-comment.md || true
+          fi
+          exit "$status"
       - name: Test
         run: flutter test --reporter expanded
 
