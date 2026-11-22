@@ -7,6 +7,7 @@ import '../domain/article_price_patch.dart';
 import '../domain/inventory_unit.dart';
 import '../domain/product_lookup_result.dart';
 import '../domain/supplier.dart';
+import '../strings_sv.dart';
 import 'product_lookup/product_lookup_enrich.dart';
 import 'product_lookup/product_lookup_service.dart';
 import 'catalog_import.dart';
@@ -148,7 +149,7 @@ class ArticleRepository {
     await sync.pushArticle(saved);
     final verify = await getById(id);
     if (verify?.unitPriceExVat == null) {
-      throw StateError('Pris sparades inte lokalt');
+      throw StateError(StringsSv.priceNotSavedLocally);
     }
   }
 

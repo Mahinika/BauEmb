@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/sync/cloud_sync.dart';
+import '../../data/user_message.dart';
 import '../../providers/providers.dart';
 import '../../strings_sv.dart';
 import '../../theme/bauhaus_theme.dart';
@@ -39,7 +40,7 @@ class _SyncNoticeBannerState extends ConsumerState<SyncNoticeBanner> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${StringsSv.errorPrefix}$e')),
+          SnackBar(content: Text(userMessage(e))),
         );
       }
     } finally {

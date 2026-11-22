@@ -164,11 +164,18 @@ final realtimeSyncProvider = Provider<void>((ref) {
   ref.onDispose(cloud.stopRealtimeSync);
 });
 
+/// One-shot pull behind "Synka nu".
+///
+/// Callers must `ref.invalidate(manualSyncProvider)` before reading `.future`:
+/// this provider is not `autoDispose`, so a second read would otherwise hand
+/// back the cached, already-completed future and report success without
+/// touching the network. [bootstrapProvider] is deliberately not invalidated
+/// here — it calls `pullAndMerge` itself, and the drift streams already refresh
+/// the UI after the merge.
 final manualSyncProvider = FutureProvider<void>((ref) async {
   final cloud = ref.read(cloudSyncProvider);
   if (cloud == null) return;
   await cloud.pullAndMerge(ref.read(databaseProvider));
-  ref.invalidate(bootstrapProvider);
 });
 
 final databaseProvider = Provider<AppDatabase>((ref) {

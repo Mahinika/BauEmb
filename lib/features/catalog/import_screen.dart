@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/catalog_import.dart';
+import '../../data/user_message.dart';
 import '../../providers/providers.dart';
 import '../../strings_sv.dart';
 import '../../theme/bauhaus_app_bar.dart';
@@ -65,7 +66,7 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
         _lastMessage = '${StringsSv.importSuccess}: $n artiklar.';
       });
     } catch (e) {
-      setState(() => _lastMessage = '$e');
+      setState(() => _lastMessage = userMessage(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }

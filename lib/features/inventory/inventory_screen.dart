@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/article_repository.dart';
+import '../../data/inventory_repository.dart';
+import '../../data/user_message.dart';
 import '../../domain/inventory_math.dart';
 import '../../domain/inventory_status.dart';
 import '../../domain/inventory_unit.dart';
@@ -33,6 +35,18 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   final Map<String, double> _counts = {};
   final Map<String, FocusNode> _countFocusNodes = {};
   List<String> _lastFocusArticleIds = const [];
+
+  /// Coalesces keystrokes: one write per article per [_persistDebounce].
+  static const _persistDebounce = Duration(milliseconds: 450);
+  final Map<String, Timer> _persistTimers = {};
+  final Map<String, ({double? value})> _pendingWrites = {};
+
+  /// Serializes local + remote writes so a slow "1" can never land after "12".
+  Future<void> _writeQueue = Future<void>.value();
+
+  /// Last value that reached the database, used to roll the UI back when a
+  /// write fails. `null` means "no row stored".
+  final Map<String, ({double? value})> _savedWrites = {};
 
   @override
   void initState() {
@@ -84,10 +98,38 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
 
   @override
   void dispose() {
+    _flushPendingWrites();
     for (final node in _countFocusNodes.values) {
       node.dispose();
     }
     super.dispose();
+  }
+
+  /// Writes whatever is still waiting for its debounce window. Called when
+  /// leaving the screen so a count typed and immediately followed by a tab
+  /// switch is not lost.
+  void _flushPendingWrites() {
+    for (final entry in _persistTimers.entries) {
+      entry.value.cancel();
+    }
+    _persistTimers.clear();
+    if (_pendingWrites.isEmpty) return;
+    // Resolve the dependencies now: this runs from dispose(), and `ref` must
+    // not be touched once the queued futures start running.
+    final repo = ref.read(inventoryRepositoryProvider);
+    final sessionId = _sessionId;
+    final pending = Map<String, ({double? value})>.from(_pendingWrites);
+    _pendingWrites.clear();
+    for (final entry in pending.entries) {
+      unawaited(
+        _enqueueWrite(
+          repo: repo,
+          sessionId: sessionId,
+          articleId: entry.key,
+          value: entry.value.value,
+        ),
+      );
+    }
   }
 
   Future<void> _startSession() async {
@@ -105,7 +147,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
       if (!mounted) return;
       setState(() => _starting = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${StringsSv.syncSaveFailed} $e')),
+        SnackBar(content: Text(userMessage(e))),
       );
     }
   }
@@ -129,63 +171,91 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     }
   }
 
-  Future<void> _clear(String articleId) async {
-    final sessionId = _sessionId;
-    if (sessionId == null) return;
-    await ref.read(inventoryRepositoryProvider).deleteLine(
-          sessionId: sessionId,
+  /// Applies the value optimistically and schedules the actual write.
+  ///
+  /// Typing goes through here on every keystroke, so the write is debounced and
+  /// only the latest value per article is persisted.
+  void _onCount(String articleId, double? value) {
+    setState(() {
+      if (value == null) {
+        _counts.remove(articleId);
+      } else {
+        _counts[articleId] = value;
+      }
+    });
+    _pendingWrites[articleId] = (value: value);
+    _persistTimers.remove(articleId)?.cancel();
+    _persistTimers[articleId] = Timer(_persistDebounce, () {
+      _persistTimers.remove(articleId);
+      final pending = _pendingWrites.remove(articleId);
+      if (pending == null) return;
+      unawaited(
+        _enqueueWrite(
+          repo: ref.read(inventoryRepositoryProvider),
+          sessionId: _sessionId,
           articleId: articleId,
-        );
+          value: pending.value,
+        ),
+      );
+    });
   }
 
-  Future<void> _onCount(
-    BuildContext context,
-    String articleId,
-    double? value,
-  ) async {
-    if (value == null) {
-      final previous = _counts[articleId];
-      setState(() => _counts.remove(articleId));
-      try {
-        await _clear(articleId);
-      } catch (e) {
-        if (!context.mounted) return;
-        setState(() {
-          if (previous != null) _counts[articleId] = previous;
-        });
+  Future<void> _enqueueWrite({
+    required InventoryRepository repo,
+    required String? sessionId,
+    required String articleId,
+    required double? value,
+  }) {
+    final task = _writeQueue.then((_) async {
+      await _persist(
+        repo: repo,
+        sessionId: sessionId,
+        articleId: articleId,
+        value: value,
+      );
+      _savedWrites[articleId] = (value: value);
+    });
+    // Keep the chain alive when a write fails; the failure is reported below.
+    _writeQueue = task.then((_) {}, onError: (_) {});
+    return task.then(
+      (_) {},
+      onError: (Object error) {
+        if (!mounted) return;
+        final hasNewerWrite = _pendingWrites.containsKey(articleId) ||
+            _persistTimers.containsKey(articleId);
+        if (!hasNewerWrite) {
+          final saved = _savedWrites[articleId]?.value;
+          setState(() {
+            if (saved == null) {
+              _counts.remove(articleId);
+            } else {
+              _counts[articleId] = saved;
+            }
+          });
+        }
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${StringsSv.syncSaveFailed} $e')),
+          SnackBar(content: Text(userMessage(error))),
         );
-      }
+      },
+    );
+  }
+
+  Future<void> _persist({
+    required InventoryRepository repo,
+    required String? sessionId,
+    required String articleId,
+    required double? value,
+  }) async {
+    if (sessionId == null) return;
+    if (value == null) {
+      await repo.deleteLine(sessionId: sessionId, articleId: articleId);
       return;
     }
-    final previous = _counts[articleId];
-    setState(() => _counts[articleId] = value);
-    try {
-      await _persist(articleId, value);
-    } catch (e) {
-      if (!context.mounted) return;
-      setState(() {
-        if (previous == null) {
-          _counts.remove(articleId);
-        } else {
-          _counts[articleId] = previous;
-        }
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${StringsSv.syncSaveFailed} $e')),
-      );
-    }
-  }
-
-  Future<void> _persist(String articleId, double value) async {
-    final sessionId = _sessionId;
-    if (sessionId == null) return;
-    await ref.read(inventoryRepositoryProvider).upsertLine(
-          sessionId: sessionId,
-          articleId: articleId,
-          countedQuantity: value,
-        );
+    await repo.upsertLine(
+      sessionId: sessionId,
+      articleId: articleId,
+      countedQuantity: value,
+    );
   }
 
   void _focusNextCount(List<ArticleView> articles, int row) {
@@ -406,8 +476,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                               unit: view.unit,
                               initial: current,
                               lastCount: view.lastCountedQuantity,
-                              onChanged: (value) =>
-                                  _onCount(context, a.id, value),
+                              onChanged: (value) => _onCount(a.id, value),
                               onSubmitted: () =>
                                   _focusNextCount(articles, row),
                             ),
@@ -502,6 +571,16 @@ class _QuantityFieldState extends State<_QuantityField> {
     if (oldWidget.focusNode != widget.focusNode) {
       oldWidget.focusNode?.removeListener(_scrollIntoView);
       widget.focusNode?.addListener(_scrollIntoView);
+    }
+    // A teammate's count (or a rollback) arrives as a new `initial`. Refresh the
+    // field so the sheet does not keep showing a stale number — but never while
+    // this field has focus, which would fight the person typing.
+    final focused = widget.focusNode?.hasFocus ?? false;
+    if (!focused && widget.initial != oldWidget.initial) {
+      final text = _format(widget.initial);
+      if (_controller.text != text) {
+        _controller.text = text;
+      }
     }
   }
 

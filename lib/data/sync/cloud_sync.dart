@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../strings_sv.dart';
 import '../database/database.dart';
+import 'cloud_doc_mapping.dart';
 import 'merge_choice.dart';
 
 const firestoreDatabaseId = 'bauemb';
@@ -67,23 +68,45 @@ class CloudSync {
       final remoteWasEmpty = await _mergeFromServer(db);
       _setNotice(null);
       return PullResult(remoteWasEmpty: remoteWasEmpty);
+    } on FirebaseException catch (e) {
+      if (!_isTransient(e)) {
+        // permission-denied, failed-precondition, invalid-argument: retrying
+        // and pushing the phone's copy would never help, and would recreate
+        // documents deleted on the server. Surface the real problem instead.
+        _setNotice(StringsSv.syncSaveFailed);
+        throw CloudSyncException(_permanentMessage(e));
+      }
+      return _offlineFallback(db);
     } catch (e) {
-      if (await _localEmpty(db)) {
-        throw CloudSyncException(StringsSv.syncRestoreFailed);
-      }
-      try {
-        await pushAllStrict(db);
-        _setNotice(null);
-      } catch (_) {
-        _setNotice(StringsSv.syncOffline);
-      }
-      return const PullResult(remoteWasEmpty: false);
+      if (e is CloudSyncException) rethrow;
+      _setNotice(StringsSv.syncSaveFailed);
+      throw CloudSyncException(StringsSv.syncSaveFailed);
     }
+  }
+
+  /// Reached only for transient network failures: keep working on the local
+  /// copy and try to upload it, so nothing counted offline is lost.
+  Future<PullResult> _offlineFallback(AppDatabase db) async {
+    if (await _localEmpty(db)) {
+      throw CloudSyncException(StringsSv.syncRestoreFailed);
+    }
+    try {
+      await pushAllStrict(db);
+      _setNotice(null);
+    } catch (_) {
+      _setNotice(StringsSv.syncOffline);
+    }
+    return const PullResult(remoteWasEmpty: false);
+  }
+
+  String _permanentMessage(FirebaseException e) {
+    if (e.code == 'permission-denied') return StringsSv.syncNoAccess;
+    return StringsSv.syncSaveFailed;
   }
 
   Future<void> pushArticle(Article article) {
     return _bestEffort(() => _commit([
-          (batch) => batch.set(_articles.doc(article.id), _articleMap(article)),
+          (batch) => batch.set(_articles.doc(article.id), articleToMap(article)),
         ]));
   }
 
@@ -91,19 +114,19 @@ class CloudSync {
     if (articles.isEmpty) return Future.value();
     return _bestEffort(() => _commit([
           for (final article in articles)
-            (batch) => batch.set(_articles.doc(article.id), _articleMap(article)),
+            (batch) => batch.set(_articles.doc(article.id), articleToMap(article)),
         ]));
   }
 
   Future<void> pushSession(InventorySession session) {
     return _bestEffort(() => _commit([
-          (batch) => batch.set(_sessions.doc(session.id), _sessionMap(session)),
+          (batch) => batch.set(_sessions.doc(session.id), sessionToMap(session)),
         ]));
   }
 
   Future<void> pushLine(InventoryLine line) {
     return _bestEffort(() => _commit([
-          (batch) => batch.set(_lines.doc(_lineId(line)), _lineMap(line)),
+          (batch) => batch.set(_lines.doc(lineDocId(line)), lineToMap(line)),
         ]));
   }
 
@@ -111,7 +134,7 @@ class CloudSync {
     required String sessionId,
     required String articleId,
   }) {
-    final lineId = '${sessionId}_$articleId';
+    final lineId = lineDocIdFor(sessionId, articleId);
     return _deleteRemote(
       operations: [
         (batch) => batch.set(_lineTombstones.doc(lineId), {
@@ -161,11 +184,11 @@ class CloudSync {
     try {
       await _commit([
         for (final article in articles)
-          (batch) => batch.set(_articles.doc(article.id), _articleMap(article)),
+          (batch) => batch.set(_articles.doc(article.id), articleToMap(article)),
         for (final session in sessions)
-          (batch) => batch.set(_sessions.doc(session.id), _sessionMap(session)),
+          (batch) => batch.set(_sessions.doc(session.id), sessionToMap(session)),
         for (final line in lines)
-          (batch) => batch.set(_lines.doc(_lineId(line)), _lineMap(line)),
+          (batch) => batch.set(_lines.doc(lineDocId(line)), lineToMap(line)),
       ]).timeout(const Duration(seconds: 30));
     } on TimeoutException {
       throw CloudSyncException(StringsSv.syncBeforeSignOutFailed);
@@ -203,7 +226,7 @@ class CloudSync {
 
     final deletedAt = <String, DateTime>{};
     for (final doc in remoteTombstones.docs) {
-      final time = _time(doc.data()['deletedAt']);
+      final time = timestampToDateTime(doc.data()['deletedAt']);
       if (time != null) deletedAt[doc.id] = time;
     }
 
@@ -212,7 +235,7 @@ class CloudSync {
     };
     final remoteArticleRows = <String, Article>{};
     for (final doc in remoteArticles.docs) {
-      final row = _articleFromDoc(doc);
+      final row = articleFromMap(doc.id, doc.data());
       if (row != null) remoteArticleRows[row.id] = row;
     }
     await _mergeArticles(db, localArticles, remoteArticleRows, deletedAt);
@@ -222,24 +245,24 @@ class CloudSync {
     };
     final remoteSessionRows = <String, InventorySession>{};
     for (final doc in remoteSessions.docs) {
-      final row = _sessionFromDoc(doc);
+      final row = sessionFromMap(doc.id, doc.data());
       if (row != null) remoteSessionRows[row.id] = row;
     }
     await _mergeSessions(db, localSessions, remoteSessionRows);
 
     final lineDeletedAt = <String, DateTime>{};
     for (final doc in remoteLineTombstones.docs) {
-      final time = _time(doc.data()['deletedAt']);
+      final time = timestampToDateTime(doc.data()['deletedAt']);
       if (time != null) lineDeletedAt[doc.id] = time;
     }
     final localLines = {
       for (final row in await db.select(db.inventoryLines).get())
-        _lineId(row): row,
+        lineDocId(row): row,
     };
     final remoteLineRows = <String, InventoryLine>{};
     for (final doc in remoteLines.docs) {
-      final row = _lineFromDoc(doc);
-      if (row != null) remoteLineRows[_lineId(row)] = row;
+      final row = lineFromMap(doc.id, doc.data());
+      if (row != null) remoteLineRows[lineDocId(row)] = row;
     }
     await _mergeLines(db, localLines, remoteLineRows, lineDeletedAt);
     return remoteWasEmpty;
@@ -321,7 +344,7 @@ class CloudSync {
     if (toPush.isEmpty) return;
     await _bestEffort(() => _commit([
           for (final session in toPush)
-            (batch) => batch.set(_sessions.doc(session.id), _sessionMap(session)),
+            (batch) => batch.set(_sessions.doc(session.id), sessionToMap(session)),
         ]));
   }
 
@@ -361,7 +384,7 @@ class CloudSync {
     if (toPush.isEmpty) return;
     await _bestEffort(() => _commit([
           for (final line in toPush)
-            (batch) => batch.set(_lines.doc(_lineId(line)), _lineMap(line)),
+            (batch) => batch.set(_lines.doc(lineDocId(line)), lineToMap(line)),
         ]));
   }
 
@@ -398,129 +421,6 @@ class CloudSync {
     }
   }
 
-  Map<String, Object?> _articleMap(Article article) {
-    return {
-      'supplier': article.supplier,
-      'sku': article.sku,
-      'name': article.name,
-      'productUrl': article.productUrl,
-      'unit': article.unit,
-      'piecesPerPallet': article.piecesPerPallet,
-      'unitPriceExVat': article.unitPriceExVat,
-      'priceUnitLabel': article.priceUnitLabel,
-      'targetQuantity': article.targetQuantity,
-      'sortOrder': article.sortOrder,
-      'notes': article.notes,
-      'manualOrder': article.manualOrder,
-      'orderedAt': article.orderedAt,
-      'orderedBy': article.orderedBy,
-      'updatedAt': article.updatedAt,
-    };
-  }
-
-  Map<String, Object?> _sessionMap(InventorySession session) {
-    return {
-      'startedAt': session.startedAt,
-      'completedAt': session.completedAt,
-      'note': session.note,
-      'startedBy': session.startedBy,
-      'completedBy': session.completedBy,
-      'updatedAt': session.updatedAt,
-    };
-  }
-
-  Map<String, Object?> _lineMap(InventoryLine line) {
-    return {
-      'sessionId': line.sessionId,
-      'articleId': line.articleId,
-      'countedQuantity': line.countedQuantity,
-      'countedBy': line.countedBy,
-      'updatedAt': line.updatedAt,
-    };
-  }
-
-  String _lineId(InventoryLine line) => '${line.sessionId}_${line.articleId}';
-
-  Article? _articleFromDoc(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
-    final data = doc.data();
-    final updatedAt = _time(data['updatedAt']);
-    final supplier = data['supplier'];
-    final sku = data['sku'];
-    final name = data['name'];
-    final unit = data['unit'];
-    final target = data['targetQuantity'];
-    final sort = data['sortOrder'];
-    if (updatedAt == null ||
-        supplier is! String ||
-        sku is! String ||
-        name is! String ||
-        unit is! String ||
-        target is! num ||
-        sort is! num) {
-      return null;
-    }
-    final ppp = data['piecesPerPallet'];
-    final price = data['unitPriceExVat'];
-    final priceLabel = data['priceUnitLabel'];
-    return Article(
-      id: doc.id,
-      supplier: supplier,
-      sku: sku,
-      name: name,
-      productUrl: data['productUrl'] as String?,
-      unit: unit,
-      piecesPerPallet: ppp is num ? ppp.toInt() : null,
-      unitPriceExVat: price is num ? price.toDouble() : null,
-      priceUnitLabel: priceLabel is String ? priceLabel : null,
-      targetQuantity: target.toDouble(),
-      sortOrder: sort.toInt(),
-      notes: data['notes'] as String?,
-      manualOrder: data['manualOrder'] == true,
-      orderedAt: _time(data['orderedAt']),
-      orderedBy: data['orderedBy'] as String?,
-      updatedAt: updatedAt,
-    );
-  }
-
-  InventorySession? _sessionFromDoc(
-    QueryDocumentSnapshot<Map<String, dynamic>> doc,
-  ) {
-    final data = doc.data();
-    final startedAt = _time(data['startedAt']);
-    final updatedAt = _time(data['updatedAt']);
-    if (startedAt == null || updatedAt == null) return null;
-    return InventorySession(
-      id: doc.id,
-      startedAt: startedAt,
-      completedAt: _time(data['completedAt']),
-      note: data['note'] as String?,
-      startedBy: data['startedBy'] as String?,
-      completedBy: data['completedBy'] as String?,
-      updatedAt: updatedAt,
-    );
-  }
-
-  InventoryLine? _lineFromDoc(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
-    final data = doc.data();
-    final sessionId = data['sessionId'];
-    final articleId = data['articleId'];
-    final counted = data['countedQuantity'];
-    final updatedAt = _time(data['updatedAt']);
-    if (sessionId is! String ||
-        articleId is! String ||
-        counted is! num ||
-        updatedAt == null) {
-      return null;
-    }
-    return InventoryLine(
-      sessionId: sessionId,
-      articleId: articleId,
-      countedQuantity: counted.toDouble(),
-      countedBy: data['countedBy'] as String?,
-      updatedAt: updatedAt,
-    );
-  }
-
   final List<StreamSubscription<QuerySnapshot<Map<String, dynamic>>>> _listeners =
       [];
 
@@ -544,13 +444,13 @@ class CloudSync {
       _articles.snapshots().listen((snap) async {
         final remoteRows = <String, Article>{};
         for (final doc in snap.docs) {
-          final row = _articleFromDoc(doc);
+          final row = articleFromMap(doc.id, doc.data());
           if (row != null) remoteRows[row.id] = row;
         }
         final tombSnap = await _tombstones.get();
         final deletedAt = <String, DateTime>{};
         for (final doc in tombSnap.docs) {
-          final time = _time(doc.data()['deletedAt']);
+          final time = timestampToDateTime(doc.data()['deletedAt']);
           if (time != null) deletedAt[doc.id] = time;
         }
         final local = {
@@ -563,7 +463,7 @@ class CloudSync {
       _sessions.snapshots().listen((snap) async {
         final remoteRows = <String, InventorySession>{};
         for (final doc in snap.docs) {
-          final row = _sessionFromDoc(doc);
+          final row = sessionFromMap(doc.id, doc.data());
           if (row != null) remoteRows[row.id] = row;
         }
         final local = {
@@ -577,18 +477,18 @@ class CloudSync {
       _lines.snapshots().listen((snap) async {
         final remoteRows = <String, InventoryLine>{};
         for (final doc in snap.docs) {
-          final row = _lineFromDoc(doc);
-          if (row != null) remoteRows[_lineId(row)] = row;
+          final row = lineFromMap(doc.id, doc.data());
+          if (row != null) remoteRows[lineDocId(row)] = row;
         }
         final lineTombSnap = await _lineTombstones.get();
         final deletedAt = <String, DateTime>{};
         for (final doc in lineTombSnap.docs) {
-          final time = _time(doc.data()['deletedAt']);
+          final time = timestampToDateTime(doc.data()['deletedAt']);
           if (time != null) deletedAt[doc.id] = time;
         }
         final local = {
           for (final row in await db.select(db.inventoryLines).get())
-            _lineId(row): row,
+            lineDocId(row): row,
         };
         await _mergeLines(db, local, remoteRows, deletedAt);
       }),
@@ -602,11 +502,5 @@ class CloudSync {
       sub.cancel();
     }
     _listeners.clear();
-  }
-
-  DateTime? _time(Object? value) {
-    if (value is Timestamp) return value.toDate();
-    if (value is DateTime) return value;
-    return null;
   }
 }

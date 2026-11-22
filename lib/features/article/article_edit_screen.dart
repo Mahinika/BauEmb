@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../data/database/database.dart';
+import '../../data/user_message.dart';
+import '../../domain/article_limits.dart';
 import '../../domain/article_price.dart';
 import '../../domain/inventory_unit.dart';
 import '../../domain/product_lookup_result.dart';
@@ -229,28 +231,36 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
     final target = double.parse(_target.text.trim().replaceAll(',', '.'));
     final sort = int.tryParse(_sort.text.trim()) ?? 0;
 
-    await repo.upsert(
-      ArticlesCompanion.insert(
-        id: id,
-        supplier: _supplier.storageKey,
-        sku: _sku.text.trim(),
-        name: _name.text.trim(),
-        productUrl: Value(
-          _url.text.trim().isEmpty ? null : _url.text.trim(),
-        ),
-        unit: _unit.storageKey,
-        piecesPerPallet: Value(ppp),
-        unitPriceExVat: Value(unitPrice),
-        priceUnitLabel: Value(
-          canonicalPriceUnitSuffix(
-            priceUnitLabel.isEmpty ? null : priceUnitLabel,
+    try {
+      await repo.upsert(
+        ArticlesCompanion.insert(
+          id: id,
+          supplier: _supplier.storageKey,
+          sku: _sku.text.trim(),
+          name: _name.text.trim(),
+          productUrl: Value(
+            _url.text.trim().isEmpty ? null : _url.text.trim(),
           ),
+          unit: _unit.storageKey,
+          piecesPerPallet: Value(ppp),
+          unitPriceExVat: Value(unitPrice),
+          priceUnitLabel: Value(
+            canonicalPriceUnitSuffix(
+              priceUnitLabel.isEmpty ? null : priceUnitLabel,
+            ),
+          ),
+          targetQuantity: target,
+          sortOrder: Value(sort),
+          notes: Value(_notes.text.trim().isEmpty ? null : _notes.text.trim()),
         ),
-        targetQuantity: target,
-        sortOrder: Value(sort),
-        notes: Value(_notes.text.trim().isEmpty ? null : _notes.text.trim()),
-      ),
-    );
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(userMessage(e))),
+      );
+      return;
+    }
     if (mounted) Navigator.of(context).pop();
   }
 
@@ -270,7 +280,9 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
       if (mounted) Navigator.of(context).pop();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(userMessage(e))),
+      );
     }
   }
 
@@ -324,9 +336,7 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
                       decoration:
                           const InputDecoration(labelText: StringsSv.sku),
                       textCapitalization: TextCapitalization.characters,
-                      validator: (v) => v == null || v.trim().isEmpty
-                          ? StringsSv.skuRequired
-                          : null,
+                      validator: validateArticleSku,
                     ),
                   ),
                   Padding(
@@ -367,9 +377,7 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
                       controller: _name,
                       decoration:
                           const InputDecoration(labelText: StringsSv.name),
-                      validator: (v) => v == null || v.trim().isEmpty
-                          ? StringsSv.nameRequired
-                          : null,
+                      validator: validateArticleName,
                     ),
                   ),
                   Padding(
@@ -385,6 +393,7 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
                         labelText: StringsSv.productUrl,
                       ),
                       keyboardType: TextInputType.url,
+                      validator: validateProductUrl,
                     ),
                   ),
                 ],
@@ -430,6 +439,13 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
                         labelText: StringsSv.piecesPerPallet,
                       ),
                       keyboardType: TextInputType.number,
+                      validator: (v) {
+                        final raw = v?.trim() ?? '';
+                        if (raw.isEmpty) return null;
+                        final parsed = int.tryParse(raw);
+                        if (parsed == null) return StringsSv.invalidNumber;
+                        return validatePiecesPerPallet(parsed);
+                      },
                     ),
                   ),
                   Padding(
@@ -447,6 +463,13 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
+                      validator: (v) {
+                        final raw = v?.trim() ?? '';
+                        if (raw.isEmpty) return null;
+                        final parsed = double.tryParse(raw.replaceAll(',', '.'));
+                        if (parsed == null) return StringsSv.invalidNumber;
+                        return validateUnitPrice(parsed);
+                      },
                     ),
                   ),
                   Padding(
@@ -462,6 +485,7 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
                         labelText: StringsSv.priceUnitLabel,
                         hintText: StringsSv.priceUnitLabelHint,
                       ),
+                      validator: validatePriceUnitLabel,
                     ),
                   ),
                   Padding(
@@ -483,10 +507,9 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
                         if (v == null || v.trim().isEmpty) {
                           return StringsSv.targetRequired;
                         }
-                        if (double.tryParse(v.replaceAll(',', '.')) == null) {
-                          return StringsSv.invalidNumber;
-                        }
-                        return null;
+                        final parsed = double.tryParse(v.replaceAll(',', '.'));
+                        if (parsed == null) return StringsSv.invalidNumber;
+                        return validateTargetQuantity(parsed);
                       },
                     ),
                   ),
@@ -502,6 +525,13 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
                       decoration:
                           const InputDecoration(labelText: StringsSv.sortOrder),
                       keyboardType: TextInputType.number,
+                      validator: (v) {
+                        final raw = v?.trim() ?? '';
+                        if (raw.isEmpty) return null;
+                        final parsed = int.tryParse(raw);
+                        if (parsed == null) return StringsSv.invalidNumber;
+                        return validateSortOrder(parsed);
+                      },
                     ),
                   ),
                   Padding(
@@ -516,6 +546,7 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
                       decoration:
                           const InputDecoration(labelText: StringsSv.notes),
                       maxLines: 3,
+                      validator: validateNotes,
                     ),
                   ),
                 ],

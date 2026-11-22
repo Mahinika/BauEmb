@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/article_repository.dart';
+import '../../data/user_message.dart';
 import '../../data/backup/backup_export.dart';
 import '../../domain/inventory_math.dart';
 import '../../domain/inventory_status.dart';
@@ -462,6 +463,9 @@ Widget _homeCell(ArticleView view, _HomeCol kind) {
 }
 
 Future<void> _runManualSync(BuildContext context, WidgetRef ref) async {
+  // Invalidate first: `manualSyncProvider` caches its completed future, so
+  // without this the second tap would report success without syncing.
+  ref.invalidate(manualSyncProvider);
   try {
     await ref.read(manualSyncProvider.future);
     if (!context.mounted) return;
@@ -471,7 +475,7 @@ Future<void> _runManualSync(BuildContext context, WidgetRef ref) async {
   } catch (e) {
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('${StringsSv.syncSaveFailed} $e')),
+      SnackBar(content: Text(userMessage(e))),
     );
   }
 }
@@ -486,7 +490,7 @@ Future<void> _exportBackup(BuildContext context, WidgetRef ref) async {
   } catch (e) {
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$e')),
+      SnackBar(content: Text(userMessage(e))),
     );
   }
 }

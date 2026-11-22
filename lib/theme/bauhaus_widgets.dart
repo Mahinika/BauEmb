@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../domain/inventory_status.dart';
+import '../data/user_message.dart';
 import '../strings_sv.dart';
 import 'bauhaus_theme.dart';
 import 'stock_status_ui.dart';
@@ -75,7 +76,7 @@ class BauhausErrorState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('$error', textAlign: TextAlign.center),
+            Text(userMessage(error), textAlign: TextAlign.center),
             if (onRetry != null) ...[
               const SizedBox(height: BauhausSpacing.lg),
               FilledButton(

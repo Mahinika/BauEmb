@@ -1,5 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 
+import '../../strings_sv.dart';
+
 class AppUser {
   const AppUser({required this.uid, required this.email});
 
@@ -82,18 +84,19 @@ class FirebaseAuthRepository implements AuthRepository {
       await _auth.sendPasswordResetEmail(email: email.trim());
     } on FirebaseAuthException catch (e) {
       if (e.code == 'invalid-email') {
-        throw AuthFailure('Ogiltig e-postadress.');
+        throw AuthFailure(StringsSv.authInvalidEmail);
       }
       if (e.code == 'too-many-requests') {
-        throw AuthFailure('För många försök. Vänta en stund och prova igen.');
+        throw AuthFailure(StringsSv.authTooManyRequests);
       }
       if (e.code == 'network-request-failed') {
-        throw AuthFailure('Ingen nätverksanslutning.');
+        throw AuthFailure(StringsSv.authNetwork);
       }
       if (e.code == 'operation-not-allowed') {
-        throw AuthFailure('E-postinloggning är inte aktiverad.');
+        throw AuthFailure(StringsSv.authEmailSignInDisabled);
       }
-      // Same response when the address is unknown, so accounts cannot be probed.
+      // Unknown address and bad format both return normally, so accounts
+      // cannot be probed and the user still gets the neutral confirmation.
     }
   }
 
@@ -102,24 +105,24 @@ class FirebaseAuthRepository implements AuthRepository {
 
   String _signInMessage(String code) {
     return switch (code) {
-      'invalid-email' => 'Ogiltig e-postadress.',
-      'user-disabled' => 'Kontot är avstängt.',
-      'too-many-requests' => 'För många försök. Vänta en stund och prova igen.',
-      'network-request-failed' => 'Ingen nätverksanslutning.',
-      'operation-not-allowed' => 'E-postinloggning är inte aktiverad.',
-      _ => 'Fel e-post eller lösenord.',
+      'invalid-email' => StringsSv.authInvalidEmail,
+      'user-disabled' => StringsSv.authUserDisabled,
+      'too-many-requests' => StringsSv.authTooManyRequests,
+      'network-request-failed' => StringsSv.authNetwork,
+      'operation-not-allowed' => StringsSv.authEmailSignInDisabled,
+      _ => StringsSv.authWrongCredentials,
     };
   }
 
   String _signUpMessage(String code) {
     return switch (code) {
-      'invalid-email' => 'Ogiltig e-postadress.',
-      'email-already-in-use' => 'Det finns redan ett konto med den e-postadressen.',
-      'weak-password' => 'Lösenordet är för svagt. Använd minst 8 tecken.',
-      'too-many-requests' => 'För många försök. Vänta en stund och prova igen.',
-      'network-request-failed' => 'Ingen nätverksanslutning.',
-      'operation-not-allowed' => 'E-postinloggning är inte aktiverad.',
-      _ => 'Kunde inte skapa kontot.',
+      'invalid-email' => StringsSv.authInvalidEmail,
+      'email-already-in-use' => StringsSv.authEmailInUse,
+      'weak-password' => StringsSv.authWeakPassword,
+      'too-many-requests' => StringsSv.authTooManyRequests,
+      'network-request-failed' => StringsSv.authNetwork,
+      'operation-not-allowed' => StringsSv.authEmailSignInDisabled,
+      _ => StringsSv.authSignUpFailed,
     };
   }
 }

@@ -160,6 +160,8 @@ abstract final class StringsSv {
   static const syncNow = 'Synka nu';
   static const syncSuccess = 'Synkad med kontot';
   static const syncSaveFailed = 'Kunde inte spara till kontot.';
+  static const syncNoAccess =
+      'Kontot har inte behörighet till lagret. Be ägaren om en ny inbjudningskod.';
   static const syncBeforeSignOutFailed =
       'Kunde inte skicka senaste ändringarna till kontot.';
   static const tryAgain = 'Försök igen';
@@ -185,6 +187,8 @@ abstract final class StringsSv {
   static const updateDownloading = 'Laddar ner…';
   static const updateNeedInstallPermission =
       'Tillåt installation av appar från den här appen i inställningarna, tryck sedan Uppdatera igen.';
+  static const updateInvalidDownload =
+      'Nedladdningen verkar vara felaktig. Ladda ner APK från GitHub Releases i stället.';
   static const updateInstallFailed =
       'Kunde inte starta installationen. Försök igen eller ladda ner APK från GitHub Releases.';
   static const defaultTeamName = 'Packlager';
@@ -208,7 +212,8 @@ abstract final class StringsSv {
   static const teamOwner = 'Ägare';
   static const teamRemoveMemberTitle = 'Ta bort medlem?';
   static const teamRemoveMemberBody =
-      'Personen kan inte längre se lagret förrän hen går med igen med koden.';
+      'Personen kan inte längre se lagret. En ny inbjudningskod skapas automatiskt, så den gamla koden slutar gälla.';
+  static const teamMemberRemoved = 'Medlem borttagen. Ny inbjudningskod skapad.';
   static const teamMenu = 'Team och kod';
   static const historyTitle = 'Inventeringshistorik';
   static const historyEmpty = 'Inga avslutade inventeringar ännu';
@@ -240,4 +245,39 @@ abstract final class StringsSv {
   static const reorderHint = 'Dra för att sortera som i lagret';
   static const colleaguesReadmeHint =
       'Kollegor: ladda ner APK, skapa konto och ange inbjudningskoden.';
+
+  // Inloggning och konto
+  static const authInvalidEmail = 'Ogiltig e-postadress.';
+  static const authUserDisabled = 'Kontot är avstängt.';
+  static const authTooManyRequests =
+      'För många försök. Vänta en stund och prova igen.';
+  static const authNetwork = 'Ingen nätverksanslutning.';
+  static const authEmailSignInDisabled =
+      'E-postinloggning är inte aktiverad.';
+  static const authWrongCredentials = 'Fel e-post eller lösenord.';
+  static const authEmailInUse =
+      'Det finns redan ett konto med den e-postadressen.';
+  static const authWeakPassword =
+      'Lösenordet är för svagt. Använd minst 8 tecken.';
+  static const authSignUpFailed = 'Kunde inte skapa kontot.';
+
+  // Team
+  static const teamJoinInvalidCode =
+      'Ogiltig kod. Kontrollera koden och försök igen.';
+  static const teamJoinNoAccess =
+      'Kunde inte gå med i lagret. Be ägaren om en ny inbjudningskod.';
+  static const teamCreateFailed =
+      'Kunde inte skapa lagret. Kontrollera nätverket och försök igen.';
+  static const teamNotFound = 'Lagret finns inte längre.';
+  static const teamOwnerOnlyCode = 'Endast ägaren kan byta kod.';
+  static const teamOwnerOnlyRemove = 'Endast ägaren kan ta bort medlemmar.';
+  static const teamOwnerCannotRemoveSelf =
+      'Du kan inte ta bort dig själv som ägare.';
+  static const teamCodeRotated = 'Ny inbjudningskod skapad.';
+
+  // Artikelvalidering (samma gränser som i firestore.rules)
+  static String tooLong(int max) => 'Högst $max tecken.';
+  static const invalidUrl = 'Ange en länk som börjar med http:// eller https://';
+  static const valueOutOfRange = 'Värdet är utanför tillåtet intervall.';
+  static const priceNotSavedLocally = 'Priset sparades inte lokalt.';
 }
