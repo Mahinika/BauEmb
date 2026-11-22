@@ -220,8 +220,15 @@ abstract final class StringsSv {
   static const trashTitle = 'Papperskorg';
   static const trashEmpty = 'Papperskorgen är tom';
   static const trashEmptyBody =
-      'Borttagna artiklar sparas här i 30 dagar (de 50 senaste) så att du kan ångra dig.';
+      'Borttagna artiklar och räkningar sparas här i 30 dagar (de 50 senaste) '
+      'så att du kan ångra dig.';
   static const trashRestore = 'Återställ';
+  static const trashArticlesTitle = 'Artiklar';
+  static const trashLinesTitle = 'Borttagna räkningar';
+  static const trashLineClosed = 'Inventeringen är avslutad';
+  static String trashLineCount(int count) =>
+      count == 1 ? '1 räkning' : '$count räkningar';
+  static String trashLineRestored(String name) => '$name: räkningen återställd';
   static const trashClear = 'Töm';
   static const trashClearTitle = 'Töm papperskorgen?';
   static const trashClearBody =

@@ -7,6 +7,7 @@ import '../domain/inventory_unit.dart';
 import '../domain/order_suggestion.dart';
 import 'database/database.dart';
 import 'sync/cloud_sync.dart';
+import 'trash/line_trash_store.dart';
 
 const _uuid = Uuid();
 
@@ -104,6 +105,26 @@ class InventoryRepository {
     required String sessionId,
     required String articleId,
   }) async {
+    // Spara undan räkningen först, så ett feltryck med handskar går att ångra.
+    final existing = await (_db.select(_db.inventoryLines)
+          ..where((l) => l.sessionId.equals(sessionId))
+          ..where((l) => l.articleId.equals(articleId)))
+        .getSingleOrNull();
+    if (existing != null) {
+      final article = await (_db.select(_db.articles)
+            ..where((a) => a.id.equals(articleId)))
+          .getSingleOrNull();
+      await LineTrashStore(_db).save(
+        TrashedLine(
+          sessionId: sessionId,
+          articleId: articleId,
+          articleName: article?.name ?? articleId,
+          quantity: existing.countedQuantity,
+          unit: article?.unit ?? 'piece',
+          deletedAt: DateTime.now(),
+        ),
+      );
+    }
     await cloud?.deleteLine(sessionId: sessionId, articleId: articleId);
     await (_db.delete(_db.inventoryLines)
           ..where(
@@ -118,6 +139,11 @@ class InventoryRepository {
     required double countedQuantity,
   }) async {
     final now = DateTime.now();
+    // Räknas raden igen är en gammal papperskorgspost inaktuell.
+    await LineTrashStore(_db).remove(
+      sessionId: sessionId,
+      articleId: articleId,
+    );
     await _db.into(_db.inventoryLines).insertOnConflictUpdate(
           InventoryLinesCompanion.insert(
             sessionId: sessionId,

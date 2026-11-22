@@ -12,6 +12,7 @@ import '../data/product_lookup/box_finder_service.dart';
 import '../data/product_lookup/product_lookup_service.dart';
 import '../data/team/team_repository.dart';
 import '../data/sync/cloud_sync.dart';
+import '../data/trash/line_trash_store.dart';
 import '../data/trash/trash_store.dart';
 import '../domain/order_suggestion.dart';
 import '../domain/supplier.dart';
@@ -40,6 +41,15 @@ final trashStoreProvider = Provider<TrashStore>((ref) {
 /// Papperskorgens innehåll, nyast raderad först.
 final trashProvider = FutureProvider.autoDispose<List<TrashEntry>>((ref) {
   return ref.watch(trashStoreProvider).list();
+});
+
+final lineTrashStoreProvider = Provider<LineTrashStore>((ref) {
+  return LineTrashStore(ref.watch(databaseProvider));
+});
+
+/// Borttagna räkningar, nyast först.
+final lineTrashProvider = FutureProvider.autoDispose<List<TrashedLine>>((ref) {
+  return ref.watch(lineTrashStoreProvider).list();
 });
 
 /// Lever med `syncMeta`: uppdateras när en synk går igenom eller en radering
