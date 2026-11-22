@@ -2,6 +2,10 @@
 
 Android-app för snabb inventering av packemballage från **Rajapack** och **Pacson**. Varje användare loggar in med e-post och lösenord. Katalog, målantal och inventering sparas på kontot i Cloud Firestore (EU, `europe-north1`) och finns kvar efter en ominstallation.
 
+## Hämta APK till telefonen
+
+Varje push till `master` bygger en ny release-APK (`.github/workflows/apk.yml`). Filen heter `packinventering-<version>.apk` och ligger under **Releases** här i repot — öppna senaste releasen i telefonens webbläsare och tryck på APK-filen. Samma fil finns även som byggartefakt under **Actions → APK**.
+
 ## Funktioner
 
 - Artikellista med filter per leverantör
@@ -27,6 +31,7 @@ Android-app för snabb inventering av packemballage från **Rajapack** och **Pac
 - **Sortering "Minst kvar först"** i artikellistan och inventeringen: lägst räknat antal överst, aldrig räknade artiklar sist
 - **Ändra mål direkt i listan**: tryck på `Mål …` i artikelkortet och skriv det nya målet — samma rad som hyllplatsen, ingen omväg via artikeldetaljen. Komma eller punkt som decimaltecken och mellanslag i talet går bra
 - **Redigera hyllplats direkt i listan**: tryck på hyllplatsen i artikelkortet (eller knappen i artikeldetaljen) och skriv den nya — bara hyllplatsraden byts ut, resten av anteckningen behålls
+- **Automatisk APK vid varje merge**: GitHub Actions bygger och publicerar en release med APK, så telefonen kan uppdateras utan att bygga lokalt
 - **Papperskorg**: borttagna artiklar *och räkningar* sparas lokalt i 30 dagar (de 50 senaste), går att återställa – och radering erbjuder **Ångra** direkt i kvittensen
 - **Rensa gamla inventeringar** i historiken: avslutade inventeringar äldre än 12 månader tas bort med sina räkningar, efter bekräftelse
 - **Dela inventeringsjämförelsen** som CSV (`;`-avgränsad, UTF-8 med BOM) direkt från jämförelsevyn

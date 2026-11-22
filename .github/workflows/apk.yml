@@ -1,0 +1,79 @@
+name: APK
+
+# Bygger en installationsklar APK på varje push till master och lägger den som
+# tillgång på en release, så att appen kan hämtas direkt i telefonen.
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    name: Build APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Read version
+        id: version
+        run: |
+          version=$(grep '^version:' pubspec.yaml \
+            | sed 's/^version:[[:space:]]*//' \
+            | sed 's/+.*//' \
+            | tr -d '[:space:]')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Bygger version $version"
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Rename APK
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk \
+            "packinventering-${{ steps.version.outputs.version }}.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packinventering-${{ steps.version.outputs.version }}-apk
+          path: packinventering-*.apk
+          retention-days: 30
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          tag="v$VERSION"
+          apk="packinventering-$VERSION.apk"
+          sha=$(git rev-parse --short HEAD)
+          notes="Byggd automatiskt från master ($sha)."
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release upload "$tag" "$apk" --clobber
+            gh release edit "$tag" --notes "$notes" --latest
+          else
+            gh release create "$tag" "$apk" \
+              --title "Packinventering $VERSION" \
+              --notes "$notes" \
+              --latest
+          fi
+          echo "Klart: $apk"
