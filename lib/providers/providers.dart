@@ -14,6 +14,7 @@ import '../data/team/team_repository.dart';
 import '../data/sync/cloud_sync.dart';
 import '../domain/order_suggestion.dart';
 import '../domain/supplier.dart';
+import '../domain/sync_status.dart';
 import '../strings_sv.dart';
 
 /// Tests leave this false so the widget tree never talks to Firebase.
@@ -29,6 +30,17 @@ final syncNoticeProvider = Provider<ValueNotifier<String?>>((ref) {
   final notice = ValueNotifier<String?>(null);
   ref.onDispose(notice.dispose);
   return notice;
+});
+
+/// Lever med `syncMeta`: uppdateras när en synk går igenom eller en radering
+/// hamnar i kön. Grunden för den ärliga statusraden på startsidan.
+final syncStatusProvider = StreamProvider<SyncStatus>((ref) {
+  final db = ref.watch(databaseProvider);
+  return db.select(db.syncMeta).watch().map(
+        (rows) => SyncStatus.fromMeta({
+          for (final row in rows) row.key: row.value,
+        }),
+      );
 });
 
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
@@ -435,6 +447,14 @@ final articleHistoryProvider = FutureProvider.autoDispose
   ref.watch(bootstrapProvider);
   return ref.watch(articleRepositoryProvider).countHistory(articleId);
 });
+
+/// Räknat antal per artikel i en avslutad inventering, för jämförelser.
+final sessionCountsProvider = FutureProvider.family<Map<String, double>, String>(
+  (ref, sessionId) {
+    ref.watch(bootstrapProvider);
+    return ref.watch(inventoryRepositoryProvider).linesForSession(sessionId);
+  },
+);
 
 final completedSessionsProvider = FutureProvider<List<InventorySession>>((ref) {
   ref.watch(bootstrapProvider);

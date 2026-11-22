@@ -10,6 +10,7 @@ import '../../theme/bauhaus_app_bar.dart';
 import '../../theme/bauhaus_theme.dart';
 import '../../theme/bauhaus_widgets.dart';
 import '../inventory/inventory_summary_screen.dart';
+import 'compare_sessions_screen.dart';
 
 class HistoryScreen extends ConsumerWidget {
   const HistoryScreen({super.key});
@@ -18,8 +19,25 @@ class HistoryScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final sessionsAsync = ref.watch(completedSessionsProvider);
 
+    final sessionCount = sessionsAsync.asData?.value.length ?? 0;
+
     return Scaffold(
-      appBar: BauhausAppBar(title: const Text(StringsSv.historyTitle)),
+      appBar: BauhausAppBar(
+        title: const Text(StringsSv.historyTitle),
+        actions: [
+          IconButton(
+            tooltip: StringsSv.compareTitle,
+            icon: const Icon(Icons.compare_arrows),
+            onPressed: sessionCount < 2
+                ? null
+                : () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const CompareSessionsScreen(),
+                      ),
+                    ),
+          ),
+        ],
+      ),
       body: sessionsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => BauhausErrorState(error: e),

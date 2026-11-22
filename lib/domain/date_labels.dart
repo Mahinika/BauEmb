@@ -13,3 +13,20 @@ String formatDateTime(DateTime value) {
   String two(int n) => n.toString().padLeft(2, '0');
   return '${formatDate(local)} ${two(local.hour)}:${two(local.minute)}';
 }
+
+/// Klockslag HH:mm i lokal tid.
+String formatTime(DateTime value) {
+  final local = value.toLocal();
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${two(local.hour)}:${two(local.minute)}';
+}
+
+/// Kort stämpel: bara klockslag om det hände i dag, annars datum.
+String formatShortStamp(DateTime value, {DateTime? now}) {
+  final local = value.toLocal();
+  final reference = (now ?? DateTime.now()).toLocal();
+  final sameDay = local.year == reference.year &&
+      local.month == reference.month &&
+      local.day == reference.day;
+  return sameDay ? formatTime(local) : formatDate(local);
+}

@@ -217,6 +217,19 @@ abstract final class StringsSv {
   static const teamMenu = 'Team och kod';
   static const historyTitle = 'Inventeringshistorik';
   static const historyEmpty = 'Inga avslutade inventeringar ännu';
+  static const compareTitle = 'Jämför inventeringar';
+  static const compareBefore = 'Före';
+  static const compareAfter = 'Efter';
+  static const compareEmpty = 'Inga skillnader mellan inventeringarna';
+  static const compareNeedsTwo =
+      'Det behövs minst två avslutade inventeringar';
+  static const compareSameSelection = 'Välj två olika inventeringar';
+  static const compareNew = 'Inte räknad förut';
+  static const compareRemoved = 'Räknades inte nu';
+  static String compareChanged(int count) => count == 1
+      ? '1 artikel ändrades'
+      : '$count artiklar ändrades';
+  static String compareRow(String before, String after) => '$before → $after';
   static String historyLine(int counted, int underTarget) =>
       '$counted räknade · $underTarget under mål';
   static const exportBackup = 'Exportera backup (JSON)';
@@ -236,6 +249,9 @@ abstract final class StringsSv {
       '$name: $quantity räknat';
   static String countCleared(String name) => '$name: räkning borttagen';
   static String lastSynced(String time) => 'Senast synkat $time';
+  static String pendingDeletes(int count) => count == 1
+      ? '1 radering väntar på uppkoppling'
+      : '$count raderingar väntar på uppkoppling';
   static const onTheWay = 'På väg';
   static String orderedByLabel(String name, String date) =>
       'Beställd av $name · $date';
