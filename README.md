@@ -155,7 +155,8 @@ Kvar att göra innan appen används av fler än det egna teamet: slå på **App 
 
 - Lokalt: SQLite (drift). Molnet: Firestore under `teams/{teamId}`.
 - Varje rad har `updatedAt`. Vid konflikt vinner den nyare tidsstämpeln; tider inom 1,5 s räknas som samma ögonblick (`lib/data/sync/merge_choice.dart`).
-- Raderingar är **tombstones** (`tombstones/{articleId}`, `lineTombstones/{lineId}`) och vinner över äldre kopior, så en radering på en telefon sprider sig till de andra i stället för att raden kommer tillbaka.
+- Raderingar är **tombstones** (`tombstones/{articleId}`, `lineTombstones/{lineId}`, `sessionTombstones/{sessionId}`) och vinner över äldre kopior, så en radering på en telefon sprider sig till de andra i stället för att raden kommer tillbaka.
+- Raderade artiklar och räkningar sparas dessutom lokalt i papperskorgen (30 dagar, max 50 poster) så ett feltryck går att ångra utan att molnet behöver skrivas om.
 - Tidsstämplar sätts av telefonen. En telefon med fel klocka kan därför vinna eller förlora felaktigt — reglerna tillåter som mest en dag in i framtiden.
 - Realtidssynk körs med Firestore-lyssnare; appen hämtar också om allt när den återupptas (`TeamGate`) och via **Mer → Synka nu**.
 - Räknefältet i inventeringen debouncas (450 ms) och skrivningarna serialiseras, så en snabb inmatning ger en skrivning per artikel i stället för en per tangenttryckning.
@@ -187,6 +188,7 @@ Viktigt: appens import läser bara `articles`. Inventeringshistoriken i `session
 1. Höj `version:` i `pubspec.yaml` (både namn och build-nummer).
 2. Uppdatera `docs`-avsnitten ovan om beteendet ändrats.
 3. `flutter analyze && flutter test` (och regeltesterna om `firestore.rules` ändrats).
+4. `firebase deploy --only firestore:rules --project bauemb-pack` **innan** "Rensa gamla inventeringar" används – funktionen skriver till `sessionTombstones`, som är ny i reglerna.
 4. `flutter build apk --release`
 5. Publicera releasen på GitHub med taggen `v<version>` och en `.apk`-tillgång. Appen letar efter första `.apk`-tillgången i `releases/latest` och jämför taggen med installerad version, så taggen måste matcha `pubspec.yaml`.
 6. Signera med samma nyckel som tidigare — annars kan Android inte installera uppdateringen ovanpå den befintliga appen.
