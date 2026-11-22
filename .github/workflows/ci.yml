@@ -60,7 +60,29 @@ jobs:
           fi
           exit "$status"
       - name: Test
-        run: flutter test --reporter expanded
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set +e
+          flutter test --reporter expanded 2>&1 | tee test.log
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ "$status" -ne 0 ]; then
+            if [ -n "$GITHUB_HEAD_REF" ]; then
+              {
+                echo "### \`flutter test\` misslyckades"
+                echo
+                echo "Körning: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+                echo '```'
+                grep -n -A 18 -E '^[0-9:. ]*\[E\]|Expected:|Actual:' test.log | head -n 160 || true
+                echo '--- slutet av loggen ---'
+                tail -n 60 test.log
+                echo '```'
+              } > test-comment.md
+              gh pr comment "$GITHUB_HEAD_REF" --body-file test-comment.md || true
+            fi
+            exit "$status"
+          fi
 
   firestore-rules:
     name: Firestore rules
@@ -73,10 +95,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
+      # firebase-tools kräver JDK 21 eller nyare.
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
       - name: Install test dependencies
         working-directory: firestore-tests
         run: npm ci
