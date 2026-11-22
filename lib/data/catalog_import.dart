@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
+import '../domain/article_limits.dart';
 import '../domain/inventory_unit.dart';
 import '../domain/supplier.dart';
 import 'database/database.dart';
@@ -111,15 +112,24 @@ CatalogImportResult parseCatalogJson(String source) {
 
 CatalogImportResult parseCatalogCsv(String source) {
   final errors = <String>[];
-  final lines = const LineSplitter().convert(source.trim());
-  if (lines.isEmpty) {
+  // Excel writes a UTF-8 BOM. Left in place it becomes part of the first header
+  // name, that column is then invisible and every row fails validation.
+  final cleaned = source.startsWith('\uFEFF') ? source.substring(1) : source;
+  if (cleaned.trim().isEmpty) {
     return CatalogImportResult(rows: [], errors: ['Tom CSV-fil']);
   }
 
-  final delimiter = lines.first.contains(';') ? ';' : ',';
-  final header = _splitCsvLine(lines.first, delimiter)
-      .map((h) => h.trim().toLowerCase())
-      .toList();
+  final firstBreak = cleaned.indexOf('\n');
+  final headerLine =
+      firstBreak >= 0 ? cleaned.substring(0, firstBreak) : cleaned;
+  final delimiter = headerLine.contains(';') ? ';' : ',';
+
+  final records = _parseCsvRecords(cleaned, delimiter);
+  if (records.isEmpty) {
+    return CatalogImportResult(rows: [], errors: ['Tom CSV-fil']);
+  }
+
+  final header = records.first.map((h) => h.trim().toLowerCase()).toList();
 
   int col(String name, {List<String> aliases = const []}) {
     final names = [name, ...aliases];
@@ -152,10 +162,9 @@ CatalogImportResult parseCatalogCsv(String source) {
   final notesIdx = col('notes', aliases: ['anteckning', 'anteckningar']);
 
   final rows = <CatalogImportRow>[];
-  for (var i = 1; i < lines.length; i++) {
-    final line = lines[i].trim();
-    if (line.isEmpty) continue;
-    final cells = _splitCsvLine(line, delimiter);
+  for (var i = 1; i < records.length; i++) {
+    final cells = records[i];
+    if (cells.every((c) => c.trim().isEmpty)) continue;
     String cell(int idx) =>
         idx >= 0 && idx < cells.length ? cells[idx].trim() : '';
 
@@ -182,6 +191,54 @@ CatalogImportResult parseCatalogCsv(String source) {
   return CatalogImportResult(rows: rows, errors: errors);
 }
 
+/// Minimal RFC 4180 reader: handles quoted fields, `""` escapes, embedded
+/// newlines and CRLF, which a line-by-line split cannot.
+List<List<String>> _parseCsvRecords(String source, String delimiter) {
+  final records = <List<String>>[];
+  var row = <String>[];
+  final buffer = StringBuffer();
+  var inQuotes = false;
+  for (var i = 0; i < source.length; i++) {
+    final c = source[i];
+    if (inQuotes) {
+      if (c == '"') {
+        if (i + 1 < source.length && source[i + 1] == '"') {
+          buffer.write('"');
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        buffer.write(c);
+      }
+      continue;
+    }
+    if (c == '"') {
+      inQuotes = true;
+      continue;
+    }
+    if (c == '\r') continue;
+    if (c == '\n') {
+      row.add(buffer.toString());
+      buffer.clear();
+      records.add(row);
+      row = <String>[];
+      continue;
+    }
+    if (c == delimiter) {
+      row.add(buffer.toString());
+      buffer.clear();
+      continue;
+    }
+    buffer.write(c);
+  }
+  if (buffer.isNotEmpty || row.isNotEmpty) {
+    row.add(buffer.toString());
+    records.add(row);
+  }
+  return records;
+}
+
 ({CatalogImportRow? row, String? error}) _rowFromMap(
   Map<String, dynamic> map, {
   required String lineLabel,
@@ -197,6 +254,18 @@ CatalogImportResult parseCatalogCsv(String source) {
   if (sku.isEmpty || name.isEmpty) {
     return (row: null, error: '$lineLabel: sku och name krävs');
   }
+  // The same bounds firestore.rules enforces; a row that breaks them would be
+  // accepted locally and rejected on every sync.
+  final skuError = validateArticleSku(sku);
+  if (skuError != null) return (row: null, error: '$lineLabel: $skuError');
+  final nameError = validateArticleName(name);
+  if (nameError != null) return (row: null, error: '$lineLabel: $nameError');
+  final urlError = validateProductUrl(map['productUrl']?.toString());
+  if (urlError != null) return (row: null, error: '$lineLabel: $urlError');
+  final notesError = validateNotes(map['notes']?.toString());
+  if (notesError != null) return (row: null, error: '$lineLabel: $notesError');
+  final labelError = validatePriceUnitLabel(map['priceUnitLabel']?.toString());
+  if (labelError != null) return (row: null, error: '$lineLabel: $labelError');
 
   final unitRaw = map['unit']?.toString() ?? 'piece';
   final unit = InventoryUnit.tryParse(unitRaw);
@@ -207,6 +276,10 @@ CatalogImportResult parseCatalogCsv(String source) {
   final target = _parseDouble(map['targetQuantity']);
   if (target == null) {
     return (row: null, error: '$lineLabel: targetQuantity/mål saknas eller ogiltigt');
+  }
+  final targetError = validateTargetQuantity(target);
+  if (targetError != null) {
+    return (row: null, error: '$lineLabel: $targetError');
   }
 
   int? ppp;
@@ -219,9 +292,13 @@ CatalogImportResult parseCatalogCsv(String source) {
         error: '$lineLabel: piecesPerPallet måste vara positivt heltal',
       );
     }
+    final pppError = validatePiecesPerPallet(ppp);
+    if (pppError != null) return (row: null, error: '$lineLabel: $pppError');
   }
 
   final sortOrder = int.tryParse(map['sortOrder']?.toString() ?? '') ?? 0;
+  final sortError = validateSortOrder(sortOrder);
+  if (sortError != null) return (row: null, error: '$lineLabel: $sortError');
 
   double? unitPrice;
   final priceRaw = map['unitPriceExVat'] ?? map['pris'];
@@ -233,6 +310,8 @@ CatalogImportResult parseCatalogCsv(String source) {
         error: '$lineLabel: pris/unitPriceExVat ogiltigt',
       );
     }
+    final priceError = validateUnitPrice(unitPrice);
+    if (priceError != null) return (row: null, error: '$lineLabel: $priceError');
   }
 
   final priceUnitLabel = map['priceUnitLabel']?.toString().trim();
@@ -260,25 +339,4 @@ double? _parseDouble(dynamic value) {
   if (value == null) return null;
   if (value is num) return value.toDouble();
   return double.tryParse(value.toString().replaceAll(',', '.'));
-}
-
-List<String> _splitCsvLine(String line, String delimiter) {
-  final result = <String>[];
-  final buffer = StringBuffer();
-  var inQuotes = false;
-  for (var i = 0; i < line.length; i++) {
-    final c = line[i];
-    if (c == '"') {
-      inQuotes = !inQuotes;
-      continue;
-    }
-    if (!inQuotes && c == delimiter) {
-      result.add(buffer.toString());
-      buffer.clear();
-      continue;
-    }
-    buffer.write(c);
-  }
-  result.add(buffer.toString());
-  return result;
 }

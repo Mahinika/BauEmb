@@ -22,6 +22,7 @@ service cloud.firestore {
     //   joinedAt: timestamp (required)
     //
     // teams/{teamId}/articles|sessions|lines|tombstones|lineTombstones
+    //   |sessionTombstones
     //   Same fields as legacy users/{userId}/... paths.
     //
     // Legacy users/{userId}/... remains readable by owner for migration.
@@ -212,6 +213,14 @@ service cloud.firestore {
         && isPlausibleTime(data.deletedAt);
     }
 
+    function isValidSessionTombstone(sessionId, data) {
+      return isSafeId(sessionId)
+        && data.keys().hasOnly(['kind', 'deletedAt'])
+        && data.keys().hasAll(['kind', 'deletedAt'])
+        && data.kind == 'session'
+        && isPlausibleTime(data.deletedAt);
+    }
+
     function isValidLineTombstone(lineId, data) {
       return lineId is string
         && lineId.size() > 0
@@ -227,6 +236,10 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Client contract (see lib/data/team/team_repository.dart):
+    // the member document must be committed *before* the user profile that
+    // points at the team, because this rule uses exists(). The client writes
+    // team -> member -> joinCode -> user profile in sequence for that reason.
     match /users/{userId} {
       allow read: if isOwner(userId);
       allow create, update: if isOwner(userId)
@@ -260,6 +273,9 @@ service cloud.firestore {
       }
     }
 
+    // Readable by any signed-in user who knows the code: that is how a joiner
+    // resolves a team without being a member yet. Do not rely on reading
+    // teams/{teamId} for this; that read requires membership.
     match /joinCodes/{code} {
       allow read: if isAuthenticated() && isJoinCode(code);
       allow create: if isAuthenticated()
@@ -275,6 +291,8 @@ service cloud.firestore {
     }
 
     match /teams/{teamId} {
+      // Members only. A joiner must go through joinCodes/{code}; reading this
+      // document before joining is denied by design.
       allow read: if isMember(teamId);
       allow create: if isAuthenticated()
         && isSafeId(teamId)
@@ -333,6 +351,15 @@ service cloud.firestore {
         allow read: if isMember(teamId);
         allow create, update: if isMember(teamId)
           && isValidLineTombstone(lineId, request.resource.data);
+        allow delete: if false;
+      }
+
+      // Tombstone för en hel inventering, så "Rensa gamla inventeringar" inte
+      // återuppstår från servern. Samma form som de andra tombstone-tabellerna.
+      match /sessionTombstones/{sessionId} {
+        allow read: if isMember(teamId);
+        allow create, update: if isMember(teamId)
+          && isValidSessionTombstone(sessionId, request.resource.data);
         allow delete: if false;
       }
     }

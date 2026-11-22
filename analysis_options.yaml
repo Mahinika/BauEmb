@@ -10,6 +10,10 @@
 include: package:flutter_lints/flutter.yaml
 
 linter:
+  rules:
+    # Catches fire-and-forget futures in async code, which is how a debounce or
+    # a queue silently loses writes.
+    unawaited_futures: true
   # The lint rules applied to this project can be customized in the
   # section below to disable rules from the `package:flutter_lints/flutter.yaml`
   # included above or to enable additional rules. A list of all available lints
@@ -20,9 +24,14 @@ linter:
   # or a specific dart file by using the `// ignore: name_of_lint` and
   # `// ignore_for_file: name_of_lint` syntax on the line or in the file
   # producing the lint.
-  rules:
     # avoid_print: false  # Uncomment to disable the `avoid_print` rule
     # prefer_single_quotes: true  # Uncomment to enable the `prefer_single_quotes` rule
+
+# Consider enabling the stricter type modes once the codebase is clean:
+#   language:
+#     strict-casts: true
+#     strict-inference: true
+#     strict-raw-types: true
 
 # Additional information about this file can be found at
 # https://dart.dev/guides/language/analysis-options

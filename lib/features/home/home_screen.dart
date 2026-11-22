@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/article_repository.dart';
-import '../../data/backup/backup_export.dart';
 import '../../domain/inventory_math.dart';
 import '../../domain/inventory_status.dart';
 import '../../domain/inventory_unit.dart';
@@ -15,17 +14,15 @@ import '../../theme/bauhaus_chrome.dart';
 import '../../theme/bauhaus_theme.dart';
 import '../../theme/bauhaus_widgets.dart';
 import '../../theme/stock_status_ui.dart';
-import '../auth/sign_out_flow.dart';
 import '../article/article_detail_screen.dart';
 import '../article/article_edit_screen.dart';
 import '../catalog/article_list_empty_states.dart';
 import '../catalog/article_search_field.dart';
-import '../catalog/import_screen.dart';
-import '../catalog/refresh_pieces_per_pallet_screen.dart';
-import '../catalog/refresh_prices_screen.dart';
-import '../history/history_screen.dart';
-import '../team/team_setup_screen.dart';
-import 'article_reorder_screen.dart';
+import '../settings/settings_screen.dart';
+import 'article_cards.dart';
+import 'location_edit_dialog.dart';
+import 'quick_count_sheet.dart';
+import 'target_edit_dialog.dart';
 import '../../domain/article_price.dart';
 import '../sheet/sheet_table.dart';
 import 'sync_notice_banner.dart';
@@ -42,6 +39,12 @@ class HomeScreen extends ConsumerWidget {
     final filter = ref.watch(supplierFilterProvider);
     final searchQuery = ref.watch(homeSearchQueryProvider);
     final onlyToOrder = ref.watch(onlyToOrderFilterProvider);
+    final onlyOrderNow = ref.watch(onlyOrderNowFilterProvider);
+    final orderNowCount = ref.watch(restockForecastsProvider).maybeWhen(
+          data: (forecasts) =>
+              forecasts.values.where((forecast) => forecast.orderNow).length,
+          orElse: () => 0,
+        );
     final session = ref.watch(activeSessionProvider).asData?.value;
     final catalogCount = catalogAsync.maybeWhen(
       data: (list) => list.length,
@@ -51,152 +54,27 @@ class HomeScreen extends ConsumerWidget {
           data: (lines) => lines.length,
           orElse: () => 0,
         );
+    final useCards = prefersCards(ref, MediaQuery.sizeOf(context).width);
 
     return Scaffold(
       appBar: BauhausAppBar(
         title: const Text(StringsSv.appTitle),
         actions: [
-          PopupMenuButton<String>(
-            tooltip: StringsSv.more,
-            onSelected: (value) {
-              switch (value) {
-                case 'import':
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const ImportScreen(),
-                    ),
-                  );
-                case 'refreshPpp':
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) =>
-                          const RefreshPiecesPerPalletScreen(),
-                    ),
-                  );
-                case 'refreshPrices':
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const RefreshPricesScreen(),
-                    ),
-                  );
-                case 'team':
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const TeamScreen(),
-                    ),
-                  );
-                case 'history':
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const HistoryScreen(),
-                    ),
-                  );
-                case 'reorder':
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const ArticleReorderScreen(),
-                    ),
-                  );
-                case 'sync':
-                  _runManualSync(context, ref);
-                case 'export':
-                  _exportBackup(context, ref);
-                case 'signout':
-                  confirmSignOut(context, ref);
-              }
-            },
-            itemBuilder: (context) {
-              final items = <PopupMenuEntry<String>>[
-                PopupMenuItem(
-                  value: 'import',
-                  child: ListTile(
-                    leading: Icon(Icons.upload_file),
-                    title: Text(StringsSv.importCatalog),
-                    contentPadding: EdgeInsets.zero,
-                    visualDensity: VisualDensity.compact,
-                  ),
-                ),
-                PopupMenuItem(
-                  value: 'refreshPpp',
-                  child: ListTile(
-                    leading: const Icon(Icons.layers_outlined),
-                    title: const Text(StringsSv.refreshPiecesPerPalletTitle),
-                    contentPadding: EdgeInsets.zero,
-                    visualDensity: VisualDensity.compact,
-                  ),
-                ),
-                PopupMenuItem(
-                  value: 'refreshPrices',
-                  child: ListTile(
-                    leading: const Icon(Icons.payments_outlined),
-                    title: const Text(StringsSv.refreshPricesTitle),
-                    contentPadding: EdgeInsets.zero,
-                    visualDensity: VisualDensity.compact,
-                  ),
-                ),
-                PopupMenuItem(
-                  value: 'team',
-                  child: ListTile(
-                    leading: const Icon(Icons.groups_outlined),
-                    title: const Text(StringsSv.teamMenu),
-                    contentPadding: EdgeInsets.zero,
-                    visualDensity: VisualDensity.compact,
-                  ),
-                ),
-                PopupMenuItem(
-                  value: 'history',
-                  child: ListTile(
-                    leading: const Icon(Icons.history),
-                    title: const Text(StringsSv.historyTitle),
-                    contentPadding: EdgeInsets.zero,
-                    visualDensity: VisualDensity.compact,
-                  ),
-                ),
-                PopupMenuItem(
-                  value: 'reorder',
-                  child: ListTile(
-                    leading: const Icon(Icons.reorder),
-                    title: const Text(StringsSv.reorderArticles),
-                    contentPadding: EdgeInsets.zero,
-                    visualDensity: VisualDensity.compact,
-                  ),
-                ),
-                PopupMenuItem(
-                  value: 'sync',
-                  child: ListTile(
-                    leading: const Icon(Icons.sync),
-                    title: const Text(StringsSv.syncNow),
-                    contentPadding: EdgeInsets.zero,
-                    visualDensity: VisualDensity.compact,
-                  ),
-                ),
-                PopupMenuItem(
-                  value: 'export',
-                  child: ListTile(
-                    leading: const Icon(Icons.backup_outlined),
-                    title: const Text(StringsSv.exportBackup),
-                    contentPadding: EdgeInsets.zero,
-                    visualDensity: VisualDensity.compact,
-                  ),
-                ),
-              ];
-              if (ref.watch(authRequiredProvider)) {
-                final email = ref.watch(authUserProvider).asData?.value?.email;
-                items.add(
-                  PopupMenuItem(
-                    value: 'signout',
-                    child: ListTile(
-                      leading: const Icon(Icons.logout),
-                      title: Text(StringsSv.signOut),
-                      subtitle: email == null ? null : Text(email),
-                      contentPadding: EdgeInsets.zero,
-                      visualDensity: VisualDensity.compact,
-                    ),
-                  ),
-                );
-              }
-              return items;
-            },
+          IconButton(
+            tooltip: useCards ? StringsSv.viewTable : StringsSv.viewCards,
+            icon: Icon(
+              useCards ? Icons.table_rows_outlined : Icons.view_agenda_outlined,
+            ),
+            onPressed: () => toggleCardView(ref, useCards),
+          ),
+          IconButton(
+            tooltip: StringsSv.settingsTitle,
+            icon: const Icon(Icons.more_vert),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const SettingsScreen(),
+              ),
+            ),
           ),
         ],
       ),
@@ -252,6 +130,28 @@ class HomeScreen extends ConsumerWidget {
                           .read(onlyToOrderFilterProvider.notifier)
                           .state = selected,
                     ),
+                    const SizedBox(width: BauhausSpacing.sm),
+                    FilterChip(
+                      label: Text(
+                        orderNowCount > 0
+                            ? StringsSv.filterOrderNowWithCount(orderNowCount)
+                            : StringsSv.filterOrderNow,
+                      ),
+                      selected: onlyOrderNow,
+                      showCheckmark: false,
+                      onSelected: (selected) => ref
+                          .read(onlyOrderNowFilterProvider.notifier)
+                          .state = selected,
+                    ),
+                    const SizedBox(width: BauhausSpacing.sm),
+                    FilterChip(
+                      label: const Text(StringsSv.sortLowestFirst),
+                      selected: ref.watch(lowestCountedFirstProvider),
+                      showCheckmark: false,
+                      onSelected: (selected) => ref
+                          .read(lowestCountedFirstProvider.notifier)
+                          .state = selected,
+                    ),
                   ],
                 ),
               ),
@@ -288,6 +188,25 @@ class HomeScreen extends ConsumerWidget {
                     return const CatalogEmptyState();
                   }
                   return const FilteredEmptyState();
+                }
+                if (useCards) {
+                  return ArticleCards(
+                    articles: articles,
+                    onTap: (view) => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => ArticleDetailScreen(
+                          articleId: view.article.id,
+                        ),
+                      ),
+                    ),
+                    onQuickCount: session == null
+                        ? null
+                        : (view) => showQuickCountSheet(context, view),
+                    onEditLocation: (view) =>
+                        showLocationEditor(context, ref, view.article),
+                    onEditTarget: (view) =>
+                        showTargetEditor(context, ref, view),
+                  );
                 }
                 return LayoutBuilder(
                   builder: (context, constraints) {
@@ -459,34 +378,4 @@ Widget _homeCell(ArticleView view, _HomeCol kind) {
         maxLines: 2,
       ),
   };
-}
-
-Future<void> _runManualSync(BuildContext context, WidgetRef ref) async {
-  try {
-    await ref.read(manualSyncProvider.future);
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text(StringsSv.syncSuccess)),
-    );
-  } catch (e) {
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('${StringsSv.syncSaveFailed} $e')),
-    );
-  }
-}
-
-Future<void> _exportBackup(BuildContext context, WidgetRef ref) async {
-  try {
-    await BackupExportService(ref.read(databaseProvider)).shareJsonBackup();
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text(StringsSv.exportBackupDone)),
-    );
-  } catch (e) {
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$e')),
-    );
-  }
 }

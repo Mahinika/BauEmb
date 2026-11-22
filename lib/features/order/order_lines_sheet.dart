@@ -32,7 +32,7 @@ class OrderLinesSheet extends ConsumerWidget {
         SheetColumn(label: StringsSv.quantity, width: 88, align: TextAlign.right),
         SheetColumn(label: StringsSv.price, width: 100, align: TextAlign.right),
         SheetColumn(label: StringsSv.lineTotal, width: 100, align: TextAlign.right),
-        SheetColumn(label: StringsSv.copyColumn, width: 120),
+        SheetColumn(label: StringsSv.markOrdered, width: 120),
       ],
       frozenCell: (context, row) =>
           SheetText(lines[row].article.article.name),

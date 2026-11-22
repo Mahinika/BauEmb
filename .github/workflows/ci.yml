@@ -1,0 +1,108 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  # Behövs för att kunna skriva analyzer-felen som en kommentar i PR:en.
+  pull-requests: write
+
+jobs:
+  flutter:
+    name: Analyze and test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Pinnad version: nya stable-utgåvor byter API (t.ex. material_ui) och
+      # då slutar appen kompilera utan att något i koden ändrats.
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.9'
+          channel: stable
+          cache: true
+      - name: Analyze
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set +e
+          {
+            echo '$ flutter --version'
+            flutter --version
+            echo
+            echo '$ flutter pub get'
+            flutter pub get
+            echo
+            echo '$ flutter analyze'
+            flutter analyze
+          } 2>&1 | tee analyze.log
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ "$status" -ne 0 ] && [ -n "$GITHUB_HEAD_REF" ]; then
+            # Loggarna är krångliga att nå från en telefon, så felen skrivs
+            # också som en kommentar i pull requesten.
+            {
+              echo "### \`flutter analyze\` hittade problem"
+              echo
+              echo "Körning: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+              echo '```'
+              grep -E '^ *(error|warning) •' analyze.log | head -n 60 || true
+              grep -E '^ *info •' analyze.log | head -n 120 || true
+              echo '```'
+            } > analyze-comment.md
+            gh pr comment "$GITHUB_HEAD_REF" --body-file analyze-comment.md || true
+          fi
+          exit "$status"
+      - name: Test
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set +e
+          flutter test --reporter expanded 2>&1 | tee test.log
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ "$status" -ne 0 ]; then
+            if [ -n "$GITHUB_HEAD_REF" ]; then
+              {
+                echo "### \`flutter test\` misslyckades"
+                echo
+                echo "Körning: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+                echo '```'
+                grep -n -A 18 -E '^[0-9:. ]*\[E\]|Expected:|Actual:' test.log | head -n 160 || true
+                echo '--- slutet av loggen ---'
+                tail -n 60 test.log
+                echo '```'
+              } > test-comment.md
+              gh pr comment "$GITHUB_HEAD_REF" --body-file test-comment.md || true
+            fi
+            exit "$status"
+          fi
+
+  firestore-rules:
+    name: Firestore rules
+    runs-on: ubuntu-latest
+    # The rules suite needs the Firestore emulator. Remove this line once the
+    # job is green on master so a broken rule blocks the merge again.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      # firebase-tools kräver JDK 21 eller nyare.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install test dependencies
+        working-directory: firestore-tests
+        run: npm ci
+      - name: Run rules tests against the emulator
+        working-directory: firestore-tests
+        run: npx --yes firebase-tools emulators:exec --only firestore --project bauemb-rules-test "npm test"

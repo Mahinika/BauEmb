@@ -7,11 +7,13 @@ import '../domain/article_price_patch.dart';
 import '../domain/inventory_unit.dart';
 import '../domain/product_lookup_result.dart';
 import '../domain/supplier.dart';
+import '../strings_sv.dart';
 import 'product_lookup/product_lookup_enrich.dart';
 import 'product_lookup/product_lookup_service.dart';
 import 'catalog_import.dart';
 import 'database/database.dart';
 import 'sync/cloud_sync.dart';
+import 'trash/trash_store.dart';
 
 class ArticleView {
   ArticleView({
@@ -85,6 +87,9 @@ class ArticleRepository {
   }
 
   Future<void> deleteById(String id) async {
+    // Spara undan raden först så att raderingen går att ångra.
+    final row = await getById(id);
+    if (row != null) await TrashStore(_db).save(row);
     await cloud?.deleteArticle(id);
     await (_db.delete(_db.articles)..where((a) => a.id.equals(id))).go();
   }
@@ -148,7 +153,7 @@ class ArticleRepository {
     await sync.pushArticle(saved);
     final verify = await getById(id);
     if (verify?.unitPriceExVat == null) {
-      throw StateError('Pris sparades inte lokalt');
+      throw StateError(StringsSv.priceNotSavedLocally);
     }
   }
 
@@ -174,6 +179,28 @@ class ArticleRepository {
     await (_db.update(_db.articles)..where((a) => a.id.equals(id))).write(
       ArticlesCompanion(
         manualOrder: Value(value),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+    await _pushArticle(id);
+  }
+
+  /// Sparar nytt mål för artikeln, t.ex. när målet ändras direkt i listan.
+  Future<void> setTarget(String id, double value) async {
+    await (_db.update(_db.articles)..where((a) => a.id.equals(id))).write(
+      ArticlesCompanion(
+        targetQuantity: Value(value),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+    await _pushArticle(id);
+  }
+
+  /// Sparar artikelns anteckning, t.ex. när hyllplatsen ändras i listan.
+  Future<void> setNotes(String id, String? notes) async {
+    await (_db.update(_db.articles)..where((a) => a.id.equals(id))).write(
+      ArticlesCompanion(
+        notes: Value(notes),
         updatedAt: Value(DateTime.now()),
       ),
     );
@@ -215,6 +242,35 @@ class ArticleRepository {
     if (sync == null) return;
     final saved = await getById(id);
     if (saved != null) await sync.pushArticle(saved);
+  }
+
+  /// Räknade antal per artikel från alla avslutade inventeringar, äldst först.
+  ///
+  /// Ett anrop för hela katalogen i stället för ett per artikel, så
+  /// förbrukningsprognosen kan räknas för hela listan på en gång.
+  Future<Map<String, List<ArticleCountSnapshot>>> countHistories() async {
+    final sessions = await (_db.select(_db.inventorySessions)
+          ..where((s) => s.completedAt.isNotNull()))
+        .get();
+    final completedAt = {
+      for (final session in sessions) session.id: session.completedAt!,
+    };
+    final lines = await _db.select(_db.inventoryLines).get();
+    final result = <String, List<ArticleCountSnapshot>>{};
+    for (final line in lines) {
+      final at = completedAt[line.sessionId];
+      if (at == null) continue;
+      result.putIfAbsent(line.articleId, () => <ArticleCountSnapshot>[]).add(
+            ArticleCountSnapshot(
+              countedAt: at,
+              quantity: line.countedQuantity,
+            ),
+          );
+    }
+    for (final list in result.values) {
+      list.sort((a, b) => a.countedAt.compareTo(b.countedAt));
+    }
+    return result;
   }
 
   Future<List<ArticleCountSnapshot>> countHistory(String articleId) async {

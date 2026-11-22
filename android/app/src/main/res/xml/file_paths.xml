@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Only the apk/ subdirectory is URI-granted to other apps; the rest of the
+     cache directory stays private. Keep in step with AppUpdateService, which
+     downloads into cache/apk/. -->
 <paths>
-    <cache-path name="apk_cache" path="." />
+    <cache-path name="apk_cache" path="apk/" />
 </paths>

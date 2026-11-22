@@ -3,7 +3,7 @@ abstract final class StringsSv {
   static const allSuppliers = 'Alla leverantörer';
   static const filterAll = 'Alla';
   static const filterToOrder = 'Att beställa';
-  static const searchArticles = 'Sök namn eller artikelnr';
+  static const searchArticles = 'Sök namn, artikelnr eller hylla';
   static const noSearchResults = 'Inga träffar';
   static const clearFilters = 'Rensa filter';
   static const needsOrderHint =
@@ -19,6 +19,12 @@ abstract final class StringsSv {
   static const tabOrder = 'Beställ';
   static const tabBoxFinder = 'Lådor';
   static const more = 'Mer';
+  static const settingsTitle = 'Inställningar';
+  static const settingsCatalog = 'Katalog';
+  static const settingsInventory = 'Lager och historik';
+  static const settingsAccount = 'Konto';
+  static const viewCards = 'Visa som kort';
+  static const viewTable = 'Visa som tabell';
   static const startInventoryIntro =
       'Räkna antal per artikel. Du kan pausa och fortsätta senare.';
   static String countedProgress(int counted, int total) =>
@@ -136,6 +142,8 @@ abstract final class StringsSv {
   static const deleteArticleConfirm = 'Ta bort artikeln permanent?';
   static const skuRequired = 'Artikelnr krävs';
   static const nameRequired = 'Namn krävs';
+  static const editTarget = 'Ändra mål';
+  static const targetSaved = 'Mål sparat';
   static const targetRequired = 'Mål krävs';
   static const invalidNumber = 'Ogiltigt tal';
   static const enterSkuFirst = 'Ange artikelnummer först';
@@ -160,6 +168,8 @@ abstract final class StringsSv {
   static const syncNow = 'Synka nu';
   static const syncSuccess = 'Synkad med kontot';
   static const syncSaveFailed = 'Kunde inte spara till kontot.';
+  static const syncNoAccess =
+      'Kontot har inte behörighet till lagret. Be ägaren om en ny inbjudningskod.';
   static const syncBeforeSignOutFailed =
       'Kunde inte skicka senaste ändringarna till kontot.';
   static const tryAgain = 'Försök igen';
@@ -185,6 +195,8 @@ abstract final class StringsSv {
   static const updateDownloading = 'Laddar ner…';
   static const updateNeedInstallPermission =
       'Tillåt installation av appar från den här appen i inställningarna, tryck sedan Uppdatera igen.';
+  static const updateInvalidDownload =
+      'Nedladdningen verkar vara felaktig. Ladda ner APK från GitHub Releases i stället.';
   static const updateInstallFailed =
       'Kunde inte starta installationen. Försök igen eller ladda ner APK från GitHub Releases.';
   static const defaultTeamName = 'Packlager';
@@ -208,15 +220,79 @@ abstract final class StringsSv {
   static const teamOwner = 'Ägare';
   static const teamRemoveMemberTitle = 'Ta bort medlem?';
   static const teamRemoveMemberBody =
-      'Personen kan inte längre se lagret förrän hen går med igen med koden.';
+      'Personen kan inte längre se lagret. En ny inbjudningskod skapas automatiskt, så den gamla koden slutar gälla.';
+  static const teamMemberRemoved = 'Medlem borttagen. Ny inbjudningskod skapad.';
   static const teamMenu = 'Team och kod';
   static const historyTitle = 'Inventeringshistorik';
   static const historyEmpty = 'Inga avslutade inventeringar ännu';
+  static const trashTitle = 'Papperskorg';
+  static const trashEmpty = 'Papperskorgen är tom';
+  static const trashEmptyBody =
+      'Borttagna artiklar och räkningar sparas här i 30 dagar (de 50 senaste) '
+      'så att du kan ångra dig.';
+  static const trashRestore = 'Återställ';
+  static const trashArticlesTitle = 'Artiklar';
+  static const trashLinesTitle = 'Borttagna räkningar';
+  static const trashLineClosed = 'Inventeringen är avslutad';
+  static String trashLineCount(int count) =>
+      count == 1 ? '1 räkning' : '$count räkningar';
+  static String trashLineRestored(String name) => '$name: räkningen återställd';
+  static const trashClear = 'Töm';
+  static const trashClearTitle = 'Töm papperskorgen?';
+  static const trashClearBody =
+      'Artiklarna kan inte återställas efteråt. Inventeringshistoriken påverkas inte.';
+  static const trashCleared = 'Papperskorgen tömd';
+  static String trashRestored(String name) => '$name återställd';
+  static String trashDeletedAt(String time) => 'raderad $time';
+  static String trashCount(int count) =>
+      count == 1 ? '1 artikel' : '$count artiklar';
+  static const compareShare = 'Dela jämförelse';
+  static const compareShareFailed = 'Kunde inte skapa filen';
+  static const compareCsvName = 'Artikel';
+  static const compareCsvSku = 'SKU';
+  static const compareCsvBefore = 'Före';
+  static const compareCsvAfter = 'Efter';
+  static const compareCsvDelta = 'Skillnad';
+  static const retentionAction = 'Rensa gamla';
+  static const retentionTitle = 'Rensa gamla inventeringar?';
+  static const retentionConfirm = 'Rensa';
+  static String retentionBody(int count, int months) => count == 1
+      ? '1 inventering äldre än $months månader tas bort tillsammans med sina '
+          'räkningar. Det går inte att ångra.'
+      : '$count inventeringar äldre än $months månader tas bort tillsammans '
+          'med sina räkningar. Det går inte att ångra.';
+  static String retentionNothing(int months) =>
+      'Inga inventeringar äldre än $months månader';
+  static String retentionDone(int count) =>
+      count == 1 ? '1 inventering rensad' : '$count inventeringar rensade';
+  static const compareTitle = 'Jämför inventeringar';
+  static const compareBefore = 'Före';
+  static const compareAfter = 'Efter';
+  static const compareEmpty = 'Inga skillnader mellan inventeringarna';
+  static const compareNeedsTwo =
+      'Det behövs minst två avslutade inventeringar';
+  static const compareSameSelection = 'Välj två olika inventeringar';
+  static const compareNew = 'Inte räknad förut';
+  static const compareRemoved = 'Räknades inte nu';
+  static String compareChanged(int count) => count == 1
+      ? '1 artikel ändrades'
+      : '$count artiklar ändrades';
+  static String compareRow(String before, String after) => '$before → $after';
   static String historyLine(int counted, int underTarget) =>
       '$counted räknade · $underTarget under mål';
   static const exportBackup = 'Exportera backup (JSON)';
   static const exportBackupDone = 'Backup delad';
+  static const sortLowestFirst = 'Minst kvar först';
+  static const locationTitle = 'Hyllplats';
+  static const locationLabel = 'Hylla';
+  static const locationHint = 't.ex. Hylla 4';
+  static const editLocation = 'Redigera hylla';
+  static const locationSaved = 'Hyllplats sparad';
+  static const locationCleared = 'Hyllplats borttagen';
+  static const quickCountTitle = 'Räkna artikel';
+  static const clear = 'Rensa';
   static const filterUncounted = 'Ej räknade';
+  static const filterBelowTarget = 'Under mål';
   static const finishInventoryUncountedTitle = 'Oräknade artiklar';
   static const finishInventoryUncountedBody =
       'Det finns artiklar utan räknat värde. Avsluta inventeringen ändå?';
@@ -224,20 +300,119 @@ abstract final class StringsSv {
   static const reorderArticles = 'Ändra hyllordning';
   static const reorderDone = 'Ordning sparad';
   static const sameAsLastCount = 'Samma som förra';
+  static const nextUncounted = 'Nästa oräknade';
+  static const allCounted = 'Alla artiklar i vyn är räknade';
+  static String countSaved(String name, String quantity) =>
+      '$name: $quantity räknat';
+  static String countCleared(String name) => '$name: räkning borttagen';
   static String lastSynced(String time) => 'Senast synkat $time';
+  static String pendingWrites(int count) => count == 1
+      ? '1 ändring väntar på nät'
+      : '$count ändringar väntar på nät';
+  static String pendingDeletes(int count) => count == 1
+      ? '1 radering väntar på uppkoppling'
+      : '$count raderingar väntar på uppkoppling';
   static const onTheWay = 'På väg';
+  static String orderSupplierCount(int count) =>
+      count == 1 ? '1 artikel' : '$count artiklar';
   static String orderedByLabel(String name, String date) =>
       'Beställd av $name · $date';
+  static String deliveryExpected(String date) => 'Beräknas $date';
   static const shareOrder = 'Dela beställning';
+  static const shareSummary = 'Dela sammanfattning';
+  static const otherSupplier = 'Övrigt';
   static const shareOrderPerSupplier = 'Dela per leverantör';
   static String weeksOfCoverLabel(int weeks) => 'Räcker ca $weeks v';
+  static String usagePerDayLabel(String quantity) => '$quantity per dag';
+  static String daysOfCoverLabel(int days) =>
+      days == 1 ? 'Räcker 1 dag' : 'Räcker $days dagar';
+  static String restockOrderNow(int daysLeft) => daysLeft <= 0
+      ? 'Beställ nu – lagret är slut'
+      : 'Beställ nu – tar slut om '
+          '${daysLeft == 1 ? '1 dag' : '$daysLeft dagar'}';
+  static String restockOrderBy(String date) => 'Beställ senast $date';
+  static String restockLeadTime(String lead, int cutoffHour) =>
+      'Leveranstid $lead · beställ före '
+      '${cutoffHour.toString().padLeft(2, '0')}:00';
+  static String restockDelivery(String date) => 'Tidigaste leverans $date';
+  static const filterOrderNow = 'Beställ nu';
+  static const decrease = 'Minska';
+  static const increase = 'Öka';
+  static const leadTimesTitle = 'Leveranstider';
+  static const leadTimesNote =
+      'Räknat i arbetsdagar. Beställningar som läggs efter klockgränsen går '
+      'iväg nästa arbetsdag.';
+  static const leadTimeDaysLabel = 'Leveranstid';
+  static const leadTimeCutoffLabel = 'Klockgräns';
+  static const leadTimeReset = 'Återställ standard';
+  static const leadTimeResetDone = 'Standardvärden återställda';
+  static const leadTimeSaved = 'Leveranstid sparad';
+  static String leadTimeDays(int days) =>
+      days == 1 ? '1 arbetsdag' : '$days arbetsdagar';
+  static String leadTimeCutoff(int hour) =>
+      '${hour.toString().padLeft(2, '0')}:00';
+  static const forecastOrderTitle = 'Beställ nu';
+  static const forecastOrderEmpty = 'Inget behöver beställas nu';
+  static String forecastOrderCount(int count) => count == 1
+      ? '1 artikel behöver beställas nu'
+      : '$count artiklar behöver beställas nu';
+  static String forecastOrderCover(int days) =>
+      'Förslag: $days dagars täckning plus leveranstid.';
+  static String forecastSuggested(String quantity) => 'Föreslås $quantity';
+  static String filterOrderNowWithCount(int count) =>
+      '$filterOrderNow · $count';
   static const suggestTargetFromUsage = 'Föreslå mål (8 v)';
   static const articleHistory = 'Historik';
+  static const articleHistoryEmpty =
+      'Ingen avslutad inventering för artikeln ännu.';
+  static const consumptionTitle = 'Förbrukning';
+  static const consumptionUnknown =
+      'Förbrukning räknas ut när minst två inventeringar är avslutade.';
+  static const suggestTargetNoData =
+      'Underlag saknas – det behövs minst två avslutade inventeringar.';
+  static String suggestTargetApplied(String target) =>
+      'Mål satt till $target. Tryck Spara för att spara.';
   static String consumptionPerWeekLabel(double value) =>
       'Förbrukning ca ${value.toStringAsFixed(1)} / vecka';
   static const undo = 'Ångra';
   static const articleDeleted = 'Artikel borttagen';
+  static String articleDeletedName(String name) => '$name borttagen';
   static const reorderHint = 'Dra för att sortera som i lagret';
   static const colleaguesReadmeHint =
       'Kollegor: ladda ner APK, skapa konto och ange inbjudningskoden.';
+
+  // Inloggning och konto
+  static const authInvalidEmail = 'Ogiltig e-postadress.';
+  static const authUserDisabled = 'Kontot är avstängt.';
+  static const authTooManyRequests =
+      'För många försök. Vänta en stund och prova igen.';
+  static const authNetwork = 'Ingen nätverksanslutning.';
+  static const authEmailSignInDisabled =
+      'E-postinloggning är inte aktiverad.';
+  static const authWrongCredentials = 'Fel e-post eller lösenord.';
+  static const authEmailInUse =
+      'Det finns redan ett konto med den e-postadressen.';
+  static const authWeakPassword =
+      'Lösenordet är för svagt. Använd minst 8 tecken.';
+  static const authSignUpFailed = 'Kunde inte skapa kontot.';
+
+  // Team
+  static const teamJoinInvalidCode =
+      'Ogiltig kod. Kontrollera koden och försök igen.';
+  static const teamJoinNoAccess =
+      'Kunde inte gå med i lagret. Be ägaren om en ny inbjudningskod.';
+  static const teamCreateFailed =
+      'Kunde inte skapa lagret. Kontrollera nätverket och försök igen.';
+  static const teamNotFound = 'Lagret finns inte längre.';
+  static const teamOwnerOnlyCode = 'Endast ägaren kan byta kod.';
+  static const teamOwnerOnlyRemove = 'Endast ägaren kan ta bort medlemmar.';
+  static const teamOwnerCannotRemoveSelf =
+      'Du kan inte ta bort dig själv som ägare.';
+  static const teamCodeRotated = 'Ny inbjudningskod skapad.';
+
+  // Artikelvalidering (samma gränser som i firestore.rules)
+  static String tooLong(int max) => 'Högst $max tecken.';
+  static const invalidUrl = 'Ange en länk som börjar med http:// eller https://';
+  static const valueOutOfRange = 'Värdet är utanför tillåtet intervall.';
+  static const priceNotSavedLocally = 'Priset sparades inte lokalt.';
 }
