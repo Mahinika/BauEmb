@@ -3,7 +3,7 @@ abstract final class StringsSv {
   static const allSuppliers = 'Alla leverantörer';
   static const filterAll = 'Alla';
   static const filterToOrder = 'Att beställa';
-  static const searchArticles = 'Sök namn eller artikelnr';
+  static const searchArticles = 'Sök namn, artikelnr eller hylla';
   static const noSearchResults = 'Inga träffar';
   static const clearFilters = 'Rensa filter';
   static const needsOrderHint =
@@ -280,6 +280,7 @@ abstract final class StringsSv {
       '$counted räknade · $underTarget under mål';
   static const exportBackup = 'Exportera backup (JSON)';
   static const exportBackupDone = 'Backup delad';
+  static const sortLowestFirst = 'Minst kvar först';
   static const quickCountTitle = 'Räkna artikel';
   static const clear = 'Rensa';
   static const filterUncounted = 'Ej räknade';

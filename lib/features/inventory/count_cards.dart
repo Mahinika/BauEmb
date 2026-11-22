@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/article_repository.dart';
 import '../../data/database/database.dart';
+import '../../domain/article_search.dart';
 import '../../domain/inventory_math.dart';
 import '../../domain/inventory_status.dart';
 import '../../strings_sv.dart';
@@ -104,6 +105,7 @@ class _CountCardsState extends State<CountCards> {
               );
         final status = StockStatus.fromDelta(delta);
         final lastCount = view.lastCountedQuantity;
+        final location = articleLocation(article.notes);
         final subtitle = [
           '${StringsSv.target} '
               '${formatQuantity(article.targetQuantity, view.unit)}',
@@ -161,6 +163,25 @@ class _CountCardsState extends State<CountCards> {
                             fontFeatures: const [
                               FontFeature.tabularFigures(),
                             ],
+                          ),
+                        ),
+                      ),
+                    // Hyllplatsen syns tills raden är räknad, då avvikelsen
+                    // tar platsen i stället.
+                    if (current == null && location != null)
+                      Flexible(
+                        child: Padding(
+                          padding:
+                              const EdgeInsets.only(left: BauhausSpacing.sm),
+                          child: Text(
+                            location,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.right,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: BauhausColors.muted,
+                            ),
                           ),
                         ),
                       ),

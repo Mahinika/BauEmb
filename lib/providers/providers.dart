@@ -18,6 +18,7 @@ import '../data/sync/cloud_sync.dart';
 import '../data/ui_prefs_store.dart';
 import '../data/trash/line_trash_store.dart';
 import '../data/trash/trash_store.dart';
+import '../domain/article_search.dart';
 import '../domain/consumption.dart';
 import '../domain/order_suggestion.dart';
 import '../domain/restock_forecast.dart';
@@ -310,6 +311,9 @@ final onlyBelowTargetFilterProvider = StateProvider<bool>((ref) => false);
 /// Visar bara artiklar som behöver beställas nu enligt förbrukningsprognosen.
 final onlyOrderNowFilterProvider = StateProvider<bool>((ref) => false);
 
+/// Sorterar listan med minst kvar först i stället för hyllordning.
+final lowestCountedFirstProvider = StateProvider<bool>((ref) => false);
+
 final uiPrefsStoreProvider = Provider<UiPrefsStore>((ref) {
   return UiPrefsStore(ref.watch(databaseProvider));
 });
@@ -357,17 +361,22 @@ List<ArticleView> filterArticleList(
   bool onlyUncounted = false,
   bool onlyBelowTarget = false,
   bool onlyOrderNow = false,
+  bool lowestCountedFirst = false,
   Map<String, double>? sessionCounts,
   Set<String>? orderNowIds,
 }) {
-  final query = searchQuery.trim().toLowerCase();
+  final query = searchQuery.trim();
   var result = list.where((a) => supplierFilter.matches(a.supplier));
   if (query.isNotEmpty) {
-    result = result.where((a) {
-      final name = a.article.name.toLowerCase();
-      final sku = a.article.sku.toLowerCase();
-      return name.contains(query) || sku.contains(query);
-    });
+    // Sökningen tar även hyllplatsen i anteckningarna, så "h4" hittar rätt.
+    result = result.where(
+      (a) => articleMatchesQuery(
+        name: a.article.name,
+        sku: a.article.sku,
+        notes: a.article.notes,
+        query: query,
+      ),
+    );
   }
   if (onlyToOrder) {
     result = result.where((a) {
@@ -394,7 +403,20 @@ List<ArticleView> filterArticleList(
       return counted != null && counted < a.article.targetQuantity;
     });
   }
-  return result.toList();
+  final filtered = result.toList();
+  if (lowestCountedFirst) {
+    // Artiklar som aldrig räknats hamnar sist: de är inte "slut".
+    filtered.sort((a, b) {
+      final countA = a.lastCountedQuantity ?? double.infinity;
+      final countB = b.lastCountedQuantity ?? double.infinity;
+      final byCount = countA.compareTo(countB);
+      if (byCount != 0) return byCount;
+      return a.article.name.toLowerCase().compareTo(
+            b.article.name.toLowerCase(),
+          );
+    });
+  }
+  return filtered;
 }
 
 /// Första artikeln i [articles] som saknar räkning, eller null när alla är
@@ -487,6 +509,7 @@ final homeFilteredArticlesProvider = Provider<AsyncValue<List<ArticleView>>>((re
   final onlyToOrder = ref.watch(onlyToOrderFilterProvider);
   final onlyOrderNow = ref.watch(onlyOrderNowFilterProvider);
   final orderNowIds = ref.watch(orderNowArticleIdsProvider);
+  final lowestFirst = ref.watch(lowestCountedFirstProvider);
   return ref.watch(articlesProvider).whenData(
         (list) => filterArticleList(
           list,
@@ -495,6 +518,7 @@ final homeFilteredArticlesProvider = Provider<AsyncValue<List<ArticleView>>>((re
           onlyToOrder: onlyToOrder,
           onlyOrderNow: onlyOrderNow,
           orderNowIds: orderNowIds,
+          lowestCountedFirst: lowestFirst,
         ),
       );
 });
@@ -572,6 +596,7 @@ final inventoryFilteredArticlesProvider =
   final query = ref.watch(inventorySearchQueryProvider);
   final onlyUncounted = ref.watch(onlyUncountedFilterProvider);
   final onlyBelowTarget = ref.watch(onlyBelowTargetFilterProvider);
+  final lowestFirst = ref.watch(lowestCountedFirstProvider);
   final counts = ref.watch(activeSessionCountsProvider).asData?.value ?? const {};
   return ref.watch(articlesProvider).whenData(
         (list) => filterArticleList(
@@ -581,6 +606,7 @@ final inventoryFilteredArticlesProvider =
           onlyToOrder: false,
           onlyUncounted: onlyUncounted,
           onlyBelowTarget: onlyBelowTarget,
+          lowestCountedFirst: lowestFirst,
           sessionCounts: counts,
         ),
       );

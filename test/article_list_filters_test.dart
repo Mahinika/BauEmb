@@ -10,6 +10,7 @@ ArticleView _view({
   String supplier = 'rajapack',
   double target = 10,
   bool manualOrder = false,
+  String? notes,
   double? lastCountedQuantity,
 }) {
   return ArticleView(
@@ -24,7 +25,7 @@ ArticleView _view({
       piecesPerPallet: null,
       targetQuantity: target,
       sortOrder: 0,
-      notes: null,
+      notes: notes,
       manualOrder: manualOrder,
       updatedAt: DateTime(2024),
     ),
@@ -157,5 +158,41 @@ void main() {
       ),
       isFalse,
     );
+  });
+
+  test('filterArticleList hittar hyllplatsen i anteckningen', () {
+    final list = [
+      _view(id: '1', name: 'Kartong A', sku: 'K100', notes: 'Hylla 4'),
+      _view(id: '2', name: 'Pall B', sku: 'P200', notes: 'Hylla 9'),
+    ];
+
+    final filtered = filterArticleList(
+      list,
+      supplierFilter: SupplierFilter.all,
+      searchQuery: 'h4',
+      onlyToOrder: false,
+    );
+
+    expect(filtered.single.article.id, '1');
+  });
+
+  test('filterArticleList sorterar med minst kvar först', () {
+    final list = [
+      _view(id: '1', name: 'A', sku: '1', lastCountedQuantity: 40),
+      _view(id: '2', name: 'B', sku: '2', lastCountedQuantity: 2),
+      _view(id: '3', name: 'C', sku: '3'),
+      _view(id: '4', name: 'D', sku: '4', lastCountedQuantity: 10),
+    ];
+
+    final filtered = filterArticleList(
+      list,
+      supplierFilter: SupplierFilter.all,
+      searchQuery: '',
+      onlyToOrder: false,
+      lowestCountedFirst: true,
+    );
+
+    // Aldrig räknade artiklar hamnar sist.
+    expect(filtered.map((v) => v.article.id).toList(), ['2', '4', '1', '3']);
   });
 }

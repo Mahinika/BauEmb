@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../data/article_repository.dart';
+import '../../domain/article_search.dart';
 import '../../domain/inventory_math.dart';
 import '../../domain/inventory_status.dart';
 import '../../strings_sv.dart';
@@ -35,6 +36,7 @@ class ArticleCards extends StatelessWidget {
         final view = articles[index];
         final article = view.article;
         final counted = view.lastCountedQuantity;
+        final location = articleLocation(article.notes);
         final delta = inventoryDelta(
           targetQuantity: article.targetQuantity,
           countedQuantity: counted,
@@ -93,6 +95,31 @@ class ArticleCards extends StatelessWidget {
                           color: BauhausColors.muted,
                         ),
                       ),
+                      // Hyllplatsen, när anteckningen innehåller en.
+                      if (location != null) ...[
+                        const SizedBox(height: 2),
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.place_outlined,
+                              size: 13,
+                              color: BauhausColors.muted,
+                            ),
+                            const SizedBox(width: 2),
+                            Expanded(
+                              child: Text(
+                                location,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: BauhausColors.muted,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ],
                   ),
                 ),

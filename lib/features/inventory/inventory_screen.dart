@@ -538,6 +538,14 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                   .read(onlyBelowTargetFilterProvider.notifier)
                                   .state = selected,
                             ),
+                            FilterChip(
+                              label: const Text(StringsSv.sortLowestFirst),
+                              selected: ref.watch(lowestCountedFirstProvider),
+                              showCheckmark: false,
+                              onSelected: (selected) => ref
+                                  .read(lowestCountedFirstProvider.notifier)
+                                  .state = selected,
+                            ),
                           ],
                         ),
                       ),

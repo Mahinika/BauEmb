@@ -140,6 +140,15 @@ class HomeScreen extends ConsumerWidget {
                           .read(onlyOrderNowFilterProvider.notifier)
                           .state = selected,
                     ),
+                    const SizedBox(width: BauhausSpacing.sm),
+                    FilterChip(
+                      label: const Text(StringsSv.sortLowestFirst),
+                      selected: ref.watch(lowestCountedFirstProvider),
+                      showCheckmark: false,
+                      onSelected: (selected) => ref
+                          .read(lowestCountedFirstProvider.notifier)
+                          .state = selected,
+                    ),
                   ],
                 ),
               ),
