@@ -295,6 +295,8 @@ abstract final class StringsSv {
       ? '1 radering väntar på uppkoppling'
       : '$count raderingar väntar på uppkoppling';
   static const onTheWay = 'På väg';
+  static String orderSupplierCount(int count) =>
+      count == 1 ? '1 artikel' : '$count artiklar';
   static String orderedByLabel(String name, String date) =>
       'Beställd av $name · $date';
   static const shareOrder = 'Dela beställning';

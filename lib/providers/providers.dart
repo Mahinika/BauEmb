@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
@@ -13,6 +15,7 @@ import '../data/product_lookup/box_finder_service.dart';
 import '../data/product_lookup/product_lookup_service.dart';
 import '../data/team/team_repository.dart';
 import '../data/sync/cloud_sync.dart';
+import '../data/ui_prefs_store.dart';
 import '../data/trash/line_trash_store.dart';
 import '../data/trash/trash_store.dart';
 import '../domain/consumption.dart';
@@ -307,14 +310,44 @@ final onlyBelowTargetFilterProvider = StateProvider<bool>((ref) => false);
 /// Visar bara artiklar som behöver beställas nu enligt förbrukningsprognosen.
 final onlyOrderNowFilterProvider = StateProvider<bool>((ref) => false);
 
-/// Kort eller kalkylark. `null` = automatiskt: kort på telefon, tabell på
-/// surfplatta. Valet gäller både artikellistan och inventeringen.
+final uiPrefsStoreProvider = Provider<UiPrefsStore>((ref) {
+  return UiPrefsStore(ref.watch(databaseProvider));
+});
+
+/// Kort eller kalkylark. `null` = inget val gjort i den här sessionen, då
+/// används det sparade valet och annars skärmens bredd. Valet gäller
+/// artikellistan, inventeringen och beställningslistan.
 final cardViewProvider = StateProvider<bool?>((ref) => null);
 
-/// Sant när listan ska visas som kort. Telefoner får kort även om användaren
-/// inte valt något, eftersom tabellen kräver scroll i sidled.
-bool prefersCards(WidgetRef ref, double width) =>
-    ref.watch(cardViewProvider) ?? width < 720;
+/// Sparat vyval från `syncMeta`, så valet håller mellan starter.
+final savedCardViewProvider = StreamProvider<bool?>((ref) {
+  final db = ref.watch(databaseProvider);
+  return db.select(db.syncMeta).watch().map((rows) {
+    for (final row in rows) {
+      if (row.key == UiPrefsStore.cardViewKey) return row.value == '1';
+    }
+    return null;
+  });
+});
+
+/// Sant när listan ska visas som kort.
+///
+/// Telefoner får kort även om användaren inte valt något, eftersom tabellen
+/// kräver scroll i sidled.
+bool prefersCards(WidgetRef ref, double width) {
+  final selected = ref.watch(cardViewProvider);
+  if (selected != null) return selected;
+  final saved = ref.watch(savedCardViewProvider).asData?.value;
+  if (saved != null) return saved;
+  return width < 720;
+}
+
+/// Växlar vy och kommer ihåg valet till nästa gång.
+void toggleCardView(WidgetRef ref, bool current) {
+  final next = !current;
+  ref.read(cardViewProvider.notifier).state = next;
+  unawaited(ref.read(uiPrefsStoreProvider).saveCardView(cards: next));
+}
 
 List<ArticleView> filterArticleList(
   List<ArticleView> list, {

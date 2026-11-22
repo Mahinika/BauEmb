@@ -49,6 +49,9 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   /// listan måste scrollas innan fokus kan sättas.
   final ValueNotifier<int?> _scrollToRow = ValueNotifier<int?>(null);
 
+  /// Sant när sökfält och filter är ihopfällda medan listan scrollas.
+  bool _toolbarCollapsed = false;
+
   /// Serializes local + remote writes so a slow "1" can never land after "12".
   Future<void> _writeQueue = Future<void>.value();
 
@@ -162,6 +165,25 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
         SnackBar(content: Text(userMessage(e))),
       );
     }
+  }
+
+  /// Fäller ihop sökfält och filter när listan scrollas nedåt, så att fler
+  /// artiklar syns, och fäller ut dem igen högst upp.
+  bool _handleScrollNotification(ScrollNotification notification) {
+    if (notification.metrics.axis != Axis.vertical) return false;
+    final pixels = notification.metrics.pixels;
+    bool? next;
+    if (pixels <= 8) {
+      next = false;
+    } else if (notification is ScrollUpdateNotification) {
+      final delta = notification.scrollDelta ?? 0;
+      if (delta > 0 && pixels > 40) next = true;
+      if (delta < 0 && pixels < 40) next = false;
+    }
+    if (next != null && next != _toolbarCollapsed) {
+      setState(() => _toolbarCollapsed = next!);
+    }
+    return false;
   }
 
   void _syncFocusNodesIfNeeded(List<ArticleView> articles) {
@@ -427,8 +449,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
             icon: Icon(
               useCards ? Icons.table_rows_outlined : Icons.view_agenda_outlined,
             ),
-            onPressed: () =>
-                ref.read(cardViewProvider.notifier).state = !useCards,
+            onPressed: () => toggleCardView(ref, useCards),
           ),
         ],
       ),
@@ -469,173 +490,191 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
               ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              BauhausSpacing.md,
-              BauhausSpacing.sm,
-              BauhausSpacing.md,
-              0,
-            ),
-            child: ArticleSearchField(query: inventorySearchQueryProvider),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              BauhausSpacing.md,
-              BauhausSpacing.xs,
-              BauhausSpacing.md,
-              0,
-            ),
-            child: Wrap(
-              spacing: BauhausSpacing.sm,
-              runSpacing: BauhausSpacing.xs,
-              children: [
-                FilterChip(
-                  label: const Text(StringsSv.filterUncounted),
-                  selected: ref.watch(onlyUncountedFilterProvider),
-                  showCheckmark: false,
-                  onSelected: (selected) => ref
-                      .read(onlyUncountedFilterProvider.notifier)
-                      .state = selected,
-                ),
-                FilterChip(
-                  label: const Text(StringsSv.filterBelowTarget),
-                  selected: ref.watch(onlyBelowTargetFilterProvider),
-                  showCheckmark: false,
-                  onSelected: (selected) => ref
-                      .read(onlyBelowTargetFilterProvider.notifier)
-                      .state = selected,
-                ),
-              ],
-            ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 160),
+            alignment: Alignment.topCenter,
+            child: _toolbarCollapsed
+                ? const SizedBox(width: double.infinity)
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          BauhausSpacing.md,
+                          BauhausSpacing.sm,
+                          BauhausSpacing.md,
+                          0,
+                        ),
+                        child: ArticleSearchField(
+                          query: inventorySearchQueryProvider,
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          BauhausSpacing.md,
+                          BauhausSpacing.xs,
+                          BauhausSpacing.md,
+                          0,
+                        ),
+                        child: Wrap(
+                          spacing: BauhausSpacing.sm,
+                          runSpacing: BauhausSpacing.xs,
+                          children: [
+                            FilterChip(
+                              label: const Text(StringsSv.filterUncounted),
+                              selected: ref.watch(onlyUncountedFilterProvider),
+                              showCheckmark: false,
+                              onSelected: (selected) => ref
+                                  .read(onlyUncountedFilterProvider.notifier)
+                                  .state = selected,
+                            ),
+                            FilterChip(
+                              label:
+                                  const Text(StringsSv.filterBelowTarget),
+                              selected:
+                                  ref.watch(onlyBelowTargetFilterProvider),
+                              showCheckmark: false,
+                              onSelected: (selected) => ref
+                                  .read(onlyBelowTargetFilterProvider.notifier)
+                                  .state = selected,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
           ),
           Expanded(
-            child: articlesAsync.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => BauhausErrorState(error: e),
-              data: (articles) {
-                if (articles.isEmpty) {
-                  final catalogEmpty = catalogAsync.maybeWhen(
-                    data: (list) => list.isEmpty,
-                    orElse: () => false,
-                  );
-                  final filtersActive = searchQuery.trim().isNotEmpty;
-                  if (catalogEmpty || !filtersActive) {
-                    return const CatalogEmptyState();
+            child: NotificationListener<ScrollNotification>(
+              onNotification: _handleScrollNotification,
+              child: articlesAsync.when(
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (e, _) => BauhausErrorState(error: e),
+                data: (articles) {
+                  if (articles.isEmpty) {
+                    final catalogEmpty = catalogAsync.maybeWhen(
+                      data: (list) => list.isEmpty,
+                      orElse: () => false,
+                    );
+                    final filtersActive = searchQuery.trim().isNotEmpty;
+                    if (catalogEmpty || !filtersActive) {
+                      return const CatalogEmptyState();
+                    }
+                    return const FilteredEmptyState();
                   }
-                  return const FilteredEmptyState();
-                }
-                if (useCards) {
-                  return CountCards(
-                    articles: articles,
-                    counts: _counts,
-                    focusNodes: _countFocusNodes,
-                    scrollToRow: _scrollToRow,
-                    onTap: (row) =>
-                        _countFocusNodes[articles[row].article.id]
-                            ?.requestFocus(),
-                    onChanged: (article, value) => _onCount(article, value),
-                    onSubmitted: (row) => _focusNextCount(articles, row),
-                  );
-                }
-                return LayoutBuilder(
-                  builder: (context, constraints) {
-                    const skuWidth = 90.0;
-                    // Rymmer 48 dp knappar på varje sida av fältet.
-                    const countedWidth = 176.0;
-                    const deviationWidth = 108.0;
-                    const targetWidth = 76.0;
-                    const fixed =
-                        skuWidth + countedWidth + deviationWidth + targetWidth;
-                    final nameWidth = math.max(
-                      120.0,
-                      constraints.maxWidth - fixed,
-                    );
-                    return SheetTable(
-                      rowCount: articles.length,
-                      rowHeight: 64,
-                      frozenLabel: StringsSv.name,
-                      frozenWidth: nameWidth,
+                  if (useCards) {
+                    return CountCards(
+                      articles: articles,
+                      counts: _counts,
+                      focusNodes: _countFocusNodes,
                       scrollToRow: _scrollToRow,
-                      onRowTap: (row) {
-                        final view = articles[row];
-                        _countFocusNodes[view.article.id]?.requestFocus();
-                      },
-                      rowStatus: (row) {
-                        final view = articles[row];
-                        final current = _counts[view.article.id];
-                        if (current == null) return StockStatus.unknown;
-                        final delta = inventoryDelta(
-                          targetQuantity: view.article.targetQuantity,
-                          countedQuantity: current,
-                        );
-                        return StockStatus.fromDelta(delta);
-                      },
-                      columns: const [
-                        SheetColumn(label: StringsSv.sku, width: skuWidth),
-                        SheetColumn(
-                          label: StringsSv.counted,
-                          width: countedWidth,
-                          align: TextAlign.right,
-                        ),
-                        SheetColumn(
-                          label: StringsSv.deviation,
-                          width: deviationWidth,
-                          align: TextAlign.right,
-                        ),
-                        SheetColumn(
-                          label: StringsSv.target,
-                          width: targetWidth,
-                          align: TextAlign.right,
-                        ),
-                      ],
-                      frozenCell: (context, row) =>
-                          SheetText(articles[row].article.name),
-                      cellBuilder: (context, row, column) {
-                        final view = articles[row];
-                        final a = view.article;
-                        final current = _counts[a.id];
-                        final delta = current == null
-                            ? null
-                            : inventoryDelta(
-                                targetQuantity: a.targetQuantity,
-                                countedQuantity: current,
-                              );
-                        final status = StockStatus.fromDelta(delta);
-                        return switch (column) {
-                          0 => SheetText(a.sku, muted: true),
-                          1 => QuantityField(
-                              key: ValueKey(a.id),
-                              focusNode: _countFocusNodes[a.id],
-                              unit: view.unit,
-                              initial: current,
-                              lastCount: view.lastCountedQuantity,
-                              onChanged: (value) => _onCount(a, value),
-                              onSubmitted: () =>
-                                  _focusNextCount(articles, row),
-                            ),
-                          2 => SheetText(
-                              deviationLabel(
-                                counted: current != null,
-                                delta: delta,
-                                unit: view.unit,
-                                status: status,
-                              ),
-                              align: TextAlign.right,
-                              color: stockStatusColor(status),
-                              emphasis: true,
-                              tabular: true,
-                            ),
-                          _ => SheetText(
-                              formatQuantity(a.targetQuantity, view.unit),
-                              align: TextAlign.right,
-                              tabular: true,
-                            ),
-                        };
-                      },
+                      onTap: (row) =>
+                          _countFocusNodes[articles[row].article.id]
+                              ?.requestFocus(),
+                      onChanged: (article, value) => _onCount(article, value),
+                      onSubmitted: (row) => _focusNextCount(articles, row),
                     );
-                  },
-                );
-              },
+                  }
+                  return LayoutBuilder(
+                    builder: (context, constraints) {
+                      const skuWidth = 90.0;
+                      // Rymmer 48 dp knappar på varje sida av fältet.
+                      const countedWidth = 176.0;
+                      const deviationWidth = 108.0;
+                      const targetWidth = 76.0;
+                      const fixed =
+                          skuWidth + countedWidth + deviationWidth + targetWidth;
+                      final nameWidth = math.max(
+                        120.0,
+                        constraints.maxWidth - fixed,
+                      );
+                      return SheetTable(
+                        rowCount: articles.length,
+                        rowHeight: 64,
+                        frozenLabel: StringsSv.name,
+                        frozenWidth: nameWidth,
+                        scrollToRow: _scrollToRow,
+                        onRowTap: (row) {
+                          final view = articles[row];
+                          _countFocusNodes[view.article.id]?.requestFocus();
+                        },
+                        rowStatus: (row) {
+                          final view = articles[row];
+                          final current = _counts[view.article.id];
+                          if (current == null) return StockStatus.unknown;
+                          final delta = inventoryDelta(
+                            targetQuantity: view.article.targetQuantity,
+                            countedQuantity: current,
+                          );
+                          return StockStatus.fromDelta(delta);
+                        },
+                        columns: const [
+                          SheetColumn(label: StringsSv.sku, width: skuWidth),
+                          SheetColumn(
+                            label: StringsSv.counted,
+                            width: countedWidth,
+                            align: TextAlign.right,
+                          ),
+                          SheetColumn(
+                            label: StringsSv.deviation,
+                            width: deviationWidth,
+                            align: TextAlign.right,
+                          ),
+                          SheetColumn(
+                            label: StringsSv.target,
+                            width: targetWidth,
+                            align: TextAlign.right,
+                          ),
+                        ],
+                        frozenCell: (context, row) =>
+                            SheetText(articles[row].article.name),
+                        cellBuilder: (context, row, column) {
+                          final view = articles[row];
+                          final a = view.article;
+                          final current = _counts[a.id];
+                          final delta = current == null
+                              ? null
+                              : inventoryDelta(
+                                  targetQuantity: a.targetQuantity,
+                                  countedQuantity: current,
+                                );
+                          final status = StockStatus.fromDelta(delta);
+                          return switch (column) {
+                            0 => SheetText(a.sku, muted: true),
+                            1 => QuantityField(
+                                key: ValueKey(a.id),
+                                focusNode: _countFocusNodes[a.id],
+                                unit: view.unit,
+                                initial: current,
+                                lastCount: view.lastCountedQuantity,
+                                onChanged: (value) => _onCount(a, value),
+                                onSubmitted: () =>
+                                    _focusNextCount(articles, row),
+                              ),
+                            2 => SheetText(
+                                deviationLabel(
+                                  counted: current != null,
+                                  delta: delta,
+                                  unit: view.unit,
+                                  status: status,
+                                ),
+                                align: TextAlign.right,
+                                color: stockStatusColor(status),
+                                emphasis: true,
+                                tabular: true,
+                              ),
+                            _ => SheetText(
+                                formatQuantity(a.targetQuantity, view.unit),
+                                align: TextAlign.right,
+                                tabular: true,
+                              ),
+                          };
+                        },
+                      );
+                    },
+                  );
+                },
+              ),
             ),
           ),
         ],

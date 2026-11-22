@@ -12,6 +12,7 @@ import '../../theme/bauhaus_app_bar.dart';
 import '../../theme/bauhaus_theme.dart';
 import '../../theme/bauhaus_widgets.dart';
 import '../sheet/sheet_table.dart';
+import 'order_cards.dart';
 import 'order_lines_sheet.dart';
 
 class OrderListScreen extends ConsumerWidget {
@@ -25,12 +26,20 @@ class OrderListScreen extends ConsumerWidget {
     final onTheWayAsync = ref.watch(onTheWayLinesProvider);
     final members = ref.watch(teamMembersProvider).asData?.value ?? const [];
     final memberNames = {for (final m in members) m.uid: m.displayName};
+    final useCards = prefersCards(ref, MediaQuery.sizeOf(context).width);
 
     return Scaffold(
       appBar: BauhausAppBar(
         title: const Text(StringsSv.toOrder),
         automaticallyImplyLeading: !embeddedInShell,
         actions: [
+          IconButton(
+            tooltip: useCards ? StringsSv.viewTable : StringsSv.viewCards,
+            icon: Icon(
+              useCards ? Icons.table_rows_outlined : Icons.view_agenda_outlined,
+            ),
+            onPressed: () => toggleCardView(ref, useCards),
+          ),
           linesAsync.maybeWhen(
             data: (lines) {
               if (lines.isEmpty) return const SizedBox.shrink();
@@ -83,55 +92,33 @@ class OrderListScreen extends ConsumerWidget {
                 )
                 .toList(),
           );
+          final totalHeader = _TotalHeader(summary: summary);
+
+          if (useCards) {
+            return ListView(
+              children: [
+                if (lines.isNotEmpty) ...[
+                  totalHeader,
+                  OrderCards(lines: lines),
+                ],
+                if (onTheWay.isNotEmpty) ...[
+                  const _SectionHeader(label: StringsSv.onTheWay),
+                  OnTheWayList(articles: onTheWay, memberNames: memberNames),
+                ],
+                const SizedBox(height: BauhausSpacing.xl),
+              ],
+            );
+          }
+
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (lines.isNotEmpty) ...[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    BauhausSpacing.lg,
-                    BauhausSpacing.lg,
-                    BauhausSpacing.lg,
-                    BauhausSpacing.sm,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${StringsSv.orderTotalExVat}: ${formatSekExVat(summary.totalExVat)}',
-                        style:
-                            Theme.of(context).textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                      ),
-                      if (summary.skippedLineCount > 0)
-                        Text(
-                          StringsSv.orderPriceSkipped(summary.skippedLineCount),
-                          style:
-                              Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    color: BauhausColors.muted,
-                                  ),
-                        ),
-                    ],
-                  ),
-                ),
+                totalHeader,
                 Expanded(child: OrderLinesSheet(lines: lines)),
               ],
               if (onTheWay.isNotEmpty) ...[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    BauhausSpacing.lg,
-                    BauhausSpacing.md,
-                    BauhausSpacing.lg,
-                    BauhausSpacing.sm,
-                  ),
-                  child: Text(
-                    StringsSv.onTheWay,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                  ),
-                ),
+                const _SectionHeader(label: StringsSv.onTheWay),
                 SizedBox(
                   height: 160,
                   child: SheetTable(
@@ -221,6 +208,67 @@ Future<void> copyOrderSku(
   if (context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(copiedMessage)),
+    );
+  }
+}
+
+class _TotalHeader extends StatelessWidget {
+  const _TotalHeader({required this.summary});
+
+  final OrderPriceSummary summary;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        BauhausSpacing.lg,
+        BauhausSpacing.lg,
+        BauhausSpacing.lg,
+        BauhausSpacing.sm,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${StringsSv.orderTotalExVat}: '
+            '${formatSekExVat(summary.totalExVat)}',
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+          ),
+          if (summary.skippedLineCount > 0)
+            Text(
+              StringsSv.orderPriceSkipped(summary.skippedLineCount),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: BauhausColors.muted,
+                  ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        BauhausSpacing.lg,
+        BauhausSpacing.md,
+        BauhausSpacing.lg,
+        BauhausSpacing.sm,
+      ),
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+      ),
     );
   }
 }

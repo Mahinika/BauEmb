@@ -72,8 +72,7 @@ class HomeScreen extends ConsumerWidget {
             icon: Icon(
               useCards ? Icons.table_rows_outlined : Icons.view_agenda_outlined,
             ),
-            onPressed: () =>
-                ref.read(cardViewProvider.notifier).state = !useCards,
+            onPressed: () => toggleCardView(ref, useCards),
           ),
           PopupMenuButton<String>(
             tooltip: StringsSv.more,
