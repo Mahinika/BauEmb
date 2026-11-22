@@ -426,8 +426,11 @@ final onTheWayLinesProvider = Provider<AsyncValue<List<ArticleView>>>((ref) {
 
 /// Avslutade inventeringar för en artikel, nyast först. Underlag för
 /// förbrukning, "räcker X veckor" och föreslaget mål.
-final articleHistoryProvider =
-    FutureProvider.family<List<ArticleCountSnapshot>, String>((ref, articleId) {
+///
+/// `autoDispose` så att historiken hämtas om varje gång vyn öppnas — annars
+/// skulle den ligga kvar med gamla siffror efter en avslutad inventering.
+final articleHistoryProvider = FutureProvider.autoDispose
+    .family<List<ArticleCountSnapshot>, String>((ref, articleId) {
   ref.watch(bootstrapProvider);
   return ref.watch(articleRepositoryProvider).countHistory(articleId);
 });
