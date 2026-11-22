@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../data/article_repository.dart';
 import '../../data/database/database.dart';
+import '../../data/trash/trash_store.dart';
 import '../../data/user_message.dart';
 import '../../domain/article_limits.dart';
 import '../../domain/article_price.dart';
@@ -319,12 +321,74 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
       destructive: true,
     );
     if (confirm != true) return;
+
+    final name = _name.text.trim();
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    final repo = ref.read(articleRepositoryProvider);
+    final trash = ref.read(trashStoreProvider);
+    final container = ProviderScope.containerOf(context, listen: false);
     try {
-      await ref.read(articleRepositoryProvider).deleteById(id);
-      if (mounted) Navigator.of(context).pop();
+      await repo.deleteById(id);
+      if (!mounted) return;
+      navigator.pop();
+      // Skärmen är på väg bort: allt som behövs för ångra fångas här ovan.
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            name.isEmpty
+                ? StringsSv.articleDeleted
+                : StringsSv.articleDeletedName(name),
+          ),
+          duration: const Duration(seconds: 8),
+          action: SnackBarAction(
+            label: StringsSv.undo,
+            onPressed: () => _undoDelete(
+              container: container,
+              repo: repo,
+              trash: trash,
+              messenger: messenger,
+              articleId: id,
+              name: name,
+            ),
+          ),
+        ),
+      );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(userMessage(e))),
+      );
+    }
+  }
+
+  /// Lägger tillbaka en artikel som just raderats, via papperskorgen.
+  Future<void> _undoDelete({
+    required ProviderContainer container,
+    required ArticleRepository repo,
+    required TrashStore trash,
+    required ScaffoldMessengerState messenger,
+    required String articleId,
+    required String name,
+  }) async {
+    try {
+      final entry = await trash.entryFor(articleId);
+      if (entry == null) return;
+      await repo.upsert(entry.article.toCompanion(false));
+      await trash.remove(articleId);
+      container.invalidate(articlesProvider);
+      container.invalidate(trashProvider);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            name.isEmpty
+                ? StringsSv.trashRestored(entry.article.name)
+                : StringsSv.trashRestored(name),
+          ),
+        ),
+      );
+    } catch (e) {
+      messenger.showSnackBar(
         SnackBar(content: Text(userMessage(e))),
       );
     }

@@ -220,7 +220,7 @@ abstract final class StringsSv {
   static const trashTitle = 'Papperskorg';
   static const trashEmpty = 'Papperskorgen är tom';
   static const trashEmptyBody =
-      'Borttagna artiklar sparas här så att du kan ångra dig. De 50 senaste behålls.';
+      'Borttagna artiklar sparas här i 30 dagar (de 50 senaste) så att du kan ångra dig.';
   static const trashRestore = 'Återställ';
   static const trashClear = 'Töm';
   static const trashClearTitle = 'Töm papperskorgen?';
@@ -231,6 +231,13 @@ abstract final class StringsSv {
   static String trashDeletedAt(String time) => 'raderad $time';
   static String trashCount(int count) =>
       count == 1 ? '1 artikel' : '$count artiklar';
+  static const compareShare = 'Dela jämförelse';
+  static const compareShareFailed = 'Kunde inte skapa filen';
+  static const compareCsvName = 'Artikel';
+  static const compareCsvSku = 'SKU';
+  static const compareCsvBefore = 'Före';
+  static const compareCsvAfter = 'Efter';
+  static const compareCsvDelta = 'Skillnad';
   static const compareTitle = 'Jämför inventeringar';
   static const compareBefore = 'Före';
   static const compareAfter = 'Efter';
@@ -287,6 +294,7 @@ abstract final class StringsSv {
       'Förbrukning ca ${value.toStringAsFixed(1)} / vecka';
   static const undo = 'Ångra';
   static const articleDeleted = 'Artikel borttagen';
+  static String articleDeletedName(String name) => '$name borttagen';
   static const reorderHint = 'Dra för att sortera som i lagret';
   static const colleaguesReadmeHint =
       'Kollegor: ladda ner APK, skapa konto och ange inbjudningskoden.';

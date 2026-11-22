@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/article_repository.dart';
 import '../../data/database/database.dart';
+import '../../data/export/inventory_compare_export.dart';
+import '../../data/user_message.dart';
+import '../../domain/csv.dart';
 import '../../domain/date_labels.dart';
 import '../../domain/inventory_math.dart';
 import '../../domain/inventory_unit.dart';
@@ -175,11 +178,22 @@ class _DiffList extends ConsumerWidget {
         if (index == 0) {
           return Padding(
             padding: const EdgeInsets.only(bottom: BauhausSpacing.sm),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: BauhausStatChip(
-                label: StringsSv.compareChanged(diffs.length),
-              ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: BauhausStatChip(
+                    label: StringsSv.compareChanged(diffs.length),
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: () => _share(context, diffs, views),
+                  icon: const Icon(Icons.share, size: 18),
+                  label: const Text(StringsSv.compareShare),
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                  ),
+                ),
+              ],
             ),
           );
         }
@@ -221,6 +235,57 @@ class _DiffList extends ConsumerWidget {
         );
       },
     );
+  }
+
+  /// Delar jämförelsen som CSV, redo för Excel eller mejl till inköpare.
+  Future<void> _share(
+    BuildContext context,
+    List<SessionDiff> diffs,
+    Map<String, ArticleView> views,
+  ) async {
+    final csv = buildCsv([
+      [
+        StringsSv.compareCsvName,
+        StringsSv.compareCsvSku,
+        StringsSv.compareCsvBefore,
+        StringsSv.compareCsvAfter,
+        StringsSv.compareCsvDelta,
+      ],
+      for (final diff in diffs)
+        [
+          views[diff.articleId]?.article.name ?? diff.articleId,
+          views[diff.articleId]?.article.sku ?? '',
+          _csvNumber(diff.before),
+          _csvNumber(diff.after),
+          _csvNumber(diff.delta),
+        ],
+    ]);
+    final fileName =
+        'inventering-jamforelse-${formatDate(DateTime.now())}.csv';
+    try {
+      await const InventoryCompareExport().shareCsv(
+        csv: csv,
+        fileName: fileName,
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${StringsSv.compareShareFailed}. ${userMessage(e)}',
+          ),
+        ),
+      );
+    }
+  }
+
+  /// Siffror med komma som decimaltecken, eftersom filen använder semikolon.
+  String _csvNumber(double? value) {
+    if (value == null) return '';
+    final text = value == value.roundToDouble()
+        ? value.toStringAsFixed(0)
+        : value.toStringAsFixed(2);
+    return text.replaceAll('.', ',');
   }
 
   String _deltaLabel(SessionDiff diff, InventoryUnit unit) {
