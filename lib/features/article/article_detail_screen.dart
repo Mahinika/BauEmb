@@ -363,7 +363,7 @@ class _UsageSection extends ConsumerWidget {
 
     return historyAsync.when(
       loading: () => const SizedBox.shrink(),
-      error: (_, __) => const SizedBox.shrink(),
+      error: (_, _) => const SizedBox.shrink(),
       data: (history) {
         final samples = [
           for (final row in history)

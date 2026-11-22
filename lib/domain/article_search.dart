@@ -2,6 +2,7 @@
 ///
 /// Sökningen tål att man skriver "h4" i stället för "Hylla 4", struntar i
 /// å/ä/ö och matchar även anteckningarna, som ofta innehåller hyllplatsen.
+library;
 
 /// Förkortningar som gör korta sökord användbara i lagret.
 const _shortcuts = {

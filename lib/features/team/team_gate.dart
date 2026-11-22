@@ -46,7 +46,7 @@ class _TeamReadyHostState extends ConsumerState<TeamReadyHost>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    ref.listenManual(realtimeSyncProvider, (_, __) {}, fireImmediately: true);
+    ref.listenManual(realtimeSyncProvider, (_, _) {}, fireImmediately: true);
   }
 
   @override

@@ -93,7 +93,7 @@ class _SyncNoticeBannerState extends ConsumerState<SyncNoticeBanner> {
       },
     );
 
-    if (!showSync || cloud == null) return content;
+    if (!showSync) return content;
     // Väntande skrivningar visas överst: det är den enda raden som betyder att
     // något faktiskt inte är sparat på kontot.
     return ValueListenableBuilder<int>(

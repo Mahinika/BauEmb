@@ -313,6 +313,12 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
   Future<void> _delete() async {
     final id = widget.articleId;
     if (id == null) return;
+    // Allt som behöver skärmens context fångas innan dialogen, så inget
+    // används efter ett await.
+    final name = _name.text.trim();
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    final container = ProviderScope.containerOf(context, listen: false);
     final confirm = await showBauhausConfirmDialog(
       context: context,
       title: StringsSv.delete,
@@ -322,12 +328,8 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
     );
     if (confirm != true) return;
 
-    final name = _name.text.trim();
-    final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
     final repo = ref.read(articleRepositoryProvider);
     final trash = ref.read(trashStoreProvider);
-    final container = ProviderScope.containerOf(context, listen: false);
     try {
       await repo.deleteById(id);
       if (!mounted) return;

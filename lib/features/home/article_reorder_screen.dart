@@ -46,9 +46,9 @@ class _ArticleReorderScreenState extends ConsumerState<ArticleReorderScreen> {
               Expanded(
                 child: ReorderableListView.builder(
                   itemCount: items.length,
-                  onReorder: (oldIndex, newIndex) {
+                  // onReorderItem ger redan justerat nytt index.
+                  onReorderItem: (oldIndex, newIndex) {
                     setState(() {
-                      if (newIndex > oldIndex) newIndex -= 1;
                       final moved = _items!.removeAt(oldIndex);
                       _items!.insert(newIndex, moved);
                     });
