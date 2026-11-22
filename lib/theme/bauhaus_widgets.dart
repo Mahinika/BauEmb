@@ -298,3 +298,48 @@ class BauhausStatChip extends StatelessWidget {
     );
   }
 }
+
+/// Rubrik ovanför en sektion i en lista, med valfri sammanfattning till höger.
+class BauhausSectionHeader extends StatelessWidget {
+  const BauhausSectionHeader({
+    super.key,
+    required this.label,
+    this.trailing,
+  });
+
+  final String label;
+  final String? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        BauhausSpacing.lg,
+        BauhausSpacing.lg,
+        BauhausSpacing.lg,
+        BauhausSpacing.sm,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: BauhausColors.ink,
+                  ),
+            ),
+          ),
+          if (trailing != null)
+            Text(
+              trailing!,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: BauhausColors.muted,
+                  ),
+            ),
+        ],
+      ),
+    );
+  }
+}

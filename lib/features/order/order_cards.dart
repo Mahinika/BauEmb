@@ -13,9 +13,12 @@ import '../../theme/bauhaus_theme.dart';
 /// Beställningslistan som kort: en artikel per rad, grupperad per leverantör,
 /// med två 48 dp-knappar per rad (kopiera artikelnr och markera beställd).
 class OrderCards extends StatelessWidget {
-  const OrderCards({super.key, required this.lines});
+  const OrderCards({super.key, required this.lines, this.readOnly = false});
 
   final List<OrderLineView> lines;
+
+  /// Läsvy: inga knappar, används för avslutade inventeringar.
+  final bool readOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -32,7 +35,8 @@ class OrderCards extends StatelessWidget {
               label: supplier.labelSv,
               trailing: _groupSummary(groups[supplier]!),
             ),
-            for (final line in groups[supplier]!) OrderCard(line: line),
+            for (final line in groups[supplier]!)
+              OrderCard(line: line, readOnly: readOnly),
           ],
       ],
     );
@@ -63,9 +67,10 @@ class OrderCards extends StatelessWidget {
 }
 
 class OrderCard extends ConsumerWidget {
-  const OrderCard({super.key, required this.line});
+  const OrderCard({super.key, required this.line, this.readOnly = false});
 
   final OrderLineView line;
+  final bool readOnly;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -131,31 +136,33 @@ class OrderCard extends ConsumerWidget {
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(fontSize: 13, color: BauhausColors.muted),
           ),
-          const SizedBox(height: BauhausSpacing.sm),
-          Row(
-            children: [
-              IconButton(
-                tooltip: StringsSv.copySku,
-                onPressed: () => _copySku(context, article.sku),
-                icon: const Icon(Icons.copy_all, size: 20),
-                style: IconButton.styleFrom(
-                  minimumSize: const Size(48, 48),
-                  side: const BorderSide(color: BauhausColors.borderSubtle),
-                ),
-              ),
-              const SizedBox(width: BauhausSpacing.sm),
-              Expanded(
-                child: FilledButton.icon(
-                  onPressed: () => _markOrdered(context, ref),
-                  icon: const Icon(Icons.check, size: 18),
-                  label: const Text(StringsSv.markOrdered),
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(48),
+          if (!readOnly) ...[
+            const SizedBox(height: BauhausSpacing.sm),
+            Row(
+              children: [
+                IconButton(
+                  tooltip: StringsSv.copySku,
+                  onPressed: () => _copySku(context, article.sku),
+                  icon: const Icon(Icons.copy_all, size: 20),
+                  style: IconButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    side: const BorderSide(color: BauhausColors.borderSubtle),
                   ),
                 ),
-              ),
-            ],
-          ),
+                const SizedBox(width: BauhausSpacing.sm),
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: () => _markOrdered(context, ref),
+                    icon: const Icon(Icons.check, size: 18),
+                    label: const Text(StringsSv.markOrdered),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );

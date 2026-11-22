@@ -30,6 +30,7 @@ import '../team/team_setup_screen.dart';
 import '../trash/trash_screen.dart';
 import 'article_cards.dart';
 import 'article_reorder_screen.dart';
+import 'quick_count_sheet.dart';
 import '../../domain/article_price.dart';
 import '../sheet/sheet_table.dart';
 import 'sync_notice_banner.dart';
@@ -362,6 +363,9 @@ class HomeScreen extends ConsumerWidget {
                         ),
                       ),
                     ),
+                    onQuickCount: session == null
+                        ? null
+                        : (view) => showQuickCountSheet(context, view),
                   );
                 }
                 return LayoutBuilder(

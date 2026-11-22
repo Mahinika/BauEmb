@@ -16,10 +16,14 @@ class ArticleCards extends StatelessWidget {
     super.key,
     required this.articles,
     required this.onTap,
+    this.onQuickCount,
   });
 
   final List<ArticleView> articles;
   final void Function(ArticleView view) onTap;
+
+  /// Sätts när en inventering pågår: då går det att räkna direkt i listan.
+  final void Function(ArticleView view)? onQuickCount;
 
   @override
   Widget build(BuildContext context) {
@@ -49,6 +53,9 @@ class ArticleCards extends StatelessWidget {
 
         return InkWell(
           onTap: () => onTap(view),
+          onLongPress: onQuickCount == null
+              ? null
+              : () => onQuickCount!(view),
           child: Container(
             constraints: const BoxConstraints(minHeight: 72),
             decoration: BoxDecoration(
@@ -115,10 +122,20 @@ class ArticleCards extends StatelessWidget {
                       ),
                     ),
                   ),
-                const Icon(
-                  Icons.chevron_right,
-                  color: BauhausColors.borderSubtle,
-                ),
+                if (onQuickCount == null)
+                  const Icon(
+                    Icons.chevron_right,
+                    color: BauhausColors.borderSubtle,
+                  )
+                else
+                  IconButton(
+                    tooltip: StringsSv.quickCountTitle,
+                    onPressed: () => onQuickCount!(view),
+                    icon: const Icon(Icons.playlist_add_check_outlined),
+                    style: IconButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                  ),
               ],
             ),
           ),

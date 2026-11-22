@@ -17,6 +17,7 @@ class QuantityField extends StatefulWidget {
     this.lastCount,
     this.focusNode,
     this.onSubmitted,
+    this.autofocus = false,
   });
 
   final InventoryUnit unit;
@@ -25,6 +26,9 @@ class QuantityField extends StatefulWidget {
   final ValueChanged<double?> onChanged;
   final FocusNode? focusNode;
   final VoidCallback? onSubmitted;
+
+  /// Sant när fältet ska ha fokus direkt, t.ex. i snabbregistreringen.
+  final bool autofocus;
 
   @override
   State<QuantityField> createState() => _QuantityFieldState();
@@ -96,6 +100,7 @@ class _QuantityFieldState extends State<QuantityField> {
           child: TextField(
             controller: _controller,
             focusNode: widget.focusNode,
+            autofocus: widget.autofocus,
             keyboardType:
                 const TextInputType.numberWithOptions(decimal: true),
             textInputAction: TextInputAction.next,

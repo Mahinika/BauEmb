@@ -11,8 +11,8 @@ import '../../theme/bauhaus_app_bar.dart';
 import '../../theme/bauhaus_theme.dart';
 import '../../theme/bauhaus_widgets.dart';
 import '../order/forecast_order_screen.dart';
-import '../order/order_lines_sheet.dart';
-import 'surplus_lines_sheet.dart';
+import '../order/order_cards.dart';
+import 'surplus_cards.dart';
 
 class InventorySummaryScreen extends ConsumerWidget {
   const InventorySummaryScreen({
@@ -52,72 +52,42 @@ class InventorySummaryScreen extends ConsumerWidget {
               : liveOrders.asData?.value ?? const [];
           final surplus =
               rows.where((line) => line.status == StockStatus.over).toList();
-          final hasOrders = orderLines.isNotEmpty;
-          final hasSurplus = surplus.isNotEmpty;
 
-          if (!hasOrders && !hasSurplus && forecastOrders.isEmpty) {
+          if (orderLines.isEmpty &&
+              surplus.isEmpty &&
+              forecastOrders.isEmpty) {
             return const BauhausEmptyState(
               icon: Icons.check_circle_outline,
               title: StringsSv.allOk,
             );
           }
 
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          // En lista för hela sammanfattningen: prognosbandet överst, sedan
+          // att beställa och överskott med samma kort som resten av appen.
+          return ListView(
+            padding: const EdgeInsets.only(bottom: BauhausSpacing.xl),
             children: [
               if (forecastOrders.isNotEmpty)
                 _ForecastOrderBanner(
                   sessionId: sessionId,
                   count: forecastOrders.length,
                 ),
-              if (hasOrders) ...[
+              const BauhausSectionHeader(label: StringsSv.toOrder),
+              if (orderLines.isEmpty)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    BauhausSpacing.lg,
-                    BauhausSpacing.lg,
-                    BauhausSpacing.lg,
-                    BauhausSpacing.sm,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: BauhausSpacing.md,
                   ),
-                  child: Text(
-                    StringsSv.toOrder,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: BauhausColors.ink,
-                        ),
-                  ),
-                ),
-                Expanded(
-                  flex: hasSurplus ? 2 : 1,
-                  child: OrderLinesSheet(
-                    lines: orderLines,
-                    readOnly: historical,
-                  ),
-                ),
-              ] else
-                Padding(
-                  padding: const EdgeInsets.all(BauhausSpacing.lg),
                   child: Text(
                     StringsSv.nothingToOrder,
-                    style: Theme.of(context).textTheme.titleMedium,
+                    style: Theme.of(context).textTheme.bodyMedium,
                   ),
-                ),
-              if (hasSurplus) ...[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    BauhausSpacing.lg,
-                    BauhausSpacing.sm,
-                    BauhausSpacing.lg,
-                    BauhausSpacing.sm,
-                  ),
-                  child: Text(
-                    StringsSv.surplus,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: BauhausColors.ink,
-                        ),
-                  ),
-                ),
-                Expanded(child: SurplusLinesSheet(lines: surplus)),
+                )
+              else
+                OrderCards(lines: orderLines, readOnly: historical),
+              if (surplus.isNotEmpty) ...[
+                const BauhausSectionHeader(label: StringsSv.surplus),
+                SurplusCards(lines: surplus),
               ],
             ],
           );

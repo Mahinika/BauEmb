@@ -102,7 +102,7 @@ class OrderListScreen extends ConsumerWidget {
                   OrderCards(lines: lines),
                 ],
                 if (onTheWay.isNotEmpty) ...[
-                  const _SectionHeader(label: StringsSv.onTheWay),
+                  const BauhausSectionHeader(label: StringsSv.onTheWay),
                   OnTheWayList(articles: onTheWay, memberNames: memberNames),
                 ],
                 const SizedBox(height: BauhausSpacing.xl),
@@ -118,7 +118,7 @@ class OrderListScreen extends ConsumerWidget {
                 Expanded(child: OrderLinesSheet(lines: lines)),
               ],
               if (onTheWay.isNotEmpty) ...[
-                const _SectionHeader(label: StringsSv.onTheWay),
+                const BauhausSectionHeader(label: StringsSv.onTheWay),
                 SizedBox(
                   height: 160,
                   child: SheetTable(
@@ -244,30 +244,6 @@ class _TotalHeader extends StatelessWidget {
                   ),
             ),
         ],
-      ),
-    );
-  }
-}
-
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        BauhausSpacing.lg,
-        BauhausSpacing.md,
-        BauhausSpacing.lg,
-        BauhausSpacing.sm,
-      ),
-      child: Text(
-        label,
-        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
       ),
     );
   }

@@ -276,6 +276,8 @@ abstract final class StringsSv {
       '$counted räknade · $underTarget under mål';
   static const exportBackup = 'Exportera backup (JSON)';
   static const exportBackupDone = 'Backup delad';
+  static const quickCountTitle = 'Räkna artikel';
+  static const clear = 'Rensa';
   static const filterUncounted = 'Ej räknade';
   static const filterBelowTarget = 'Under mål';
   static const finishInventoryUncountedTitle = 'Oräknade artiklar';
