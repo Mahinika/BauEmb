@@ -32,6 +32,7 @@ class SheetTable extends StatefulWidget {
     this.rowHeight = 56,
     this.bottomPadding = 8,
     this.rowStatus,
+    this.scrollToRow,
   });
 
   final int rowCount;
@@ -45,6 +46,10 @@ class SheetTable extends StatefulWidget {
   final double bottomPadding;
   /// Returnerar status för vänsterkant; null eller [StockStatus.unknown] = ingen kant.
   final StockStatus? Function(int row)? rowStatus;
+
+  /// Sätt ett radindex för att scrolla listan dit. Behövs när fokus ska flyttas
+  /// till en rad som ännu inte är byggd (t.ex. "Nästa oräknade").
+  final ValueNotifier<int?>? scrollToRow;
 
   @override
   State<SheetTable> createState() => _SheetTableState();
@@ -62,6 +67,7 @@ class _SheetTableState extends State<SheetTable> {
   @override
   void initState() {
     super.initState();
+    widget.scrollToRow?.addListener(_handleScrollToRow);
     _verticalFrozen.addListener(() => _follow(_verticalFrozen, _verticalBody));
     _verticalBody.addListener(() => _follow(_verticalBody, _verticalFrozen));
     _horizontalHeader.addListener(
@@ -84,8 +90,23 @@ class _SheetTableState extends State<SheetTable> {
     _syncing = false;
   }
 
+  void _handleScrollToRow() {
+    final row = widget.scrollToRow?.value;
+    if (row == null || row < 0 || !_verticalBody.hasClients) return;
+    final target = (row * widget.rowHeight).clamp(
+      _verticalBody.position.minScrollExtent,
+      _verticalBody.position.maxScrollExtent,
+    );
+    _verticalBody.animateTo(
+      target,
+      duration: const Duration(milliseconds: 150),
+      curve: Curves.easeOut,
+    );
+  }
+
   @override
   void dispose() {
+    widget.scrollToRow?.removeListener(_handleScrollToRow);
     _verticalFrozen.dispose();
     _verticalBody.dispose();
     _horizontalHeader.dispose();

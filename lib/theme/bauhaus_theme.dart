@@ -142,9 +142,14 @@ ThemeData bauhausTheme() {
       labelStyle: GoogleFonts.sourceSans3(
         color: BauhausColors.ink,
         fontWeight: FontWeight.w600,
-        fontSize: 14,
+        fontSize: 15,
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 4),
+      // Chipsen har 48 dp träffyta som standard i Material 3, så den synliga
+      // ytan kan vara mindre utan att de blir svåra att träffa med handskar.
+      padding: const EdgeInsets.symmetric(
+        horizontal: BauhausSpacing.sm,
+        vertical: BauhausSpacing.xs,
+      ),
       showCheckmark: false,
     ),
     progressIndicatorTheme: const ProgressIndicatorThemeData(

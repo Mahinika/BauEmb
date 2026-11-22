@@ -12,6 +12,9 @@ import '../../theme/bauhaus_app_bar.dart';
 import '../../theme/bauhaus_theme.dart';
 import '../../theme/bauhaus_widgets.dart';
 import '../sheet/sheet_table.dart';
+import '../../domain/restock_forecast.dart';
+import 'on_the_way_label.dart';
+import 'order_cards.dart';
 import 'order_lines_sheet.dart';
 
 class OrderListScreen extends ConsumerWidget {
@@ -25,12 +28,22 @@ class OrderListScreen extends ConsumerWidget {
     final onTheWayAsync = ref.watch(onTheWayLinesProvider);
     final members = ref.watch(teamMembersProvider).asData?.value ?? const [];
     final memberNames = {for (final m in members) m.uid: m.displayName};
+    final useCards = prefersCards(ref, MediaQuery.sizeOf(context).width);
+    final leadTimes =
+        ref.watch(leadTimesProvider).asData?.value ?? defaultLeadTimes;
 
     return Scaffold(
       appBar: BauhausAppBar(
         title: const Text(StringsSv.toOrder),
         automaticallyImplyLeading: !embeddedInShell,
         actions: [
+          IconButton(
+            tooltip: useCards ? StringsSv.viewTable : StringsSv.viewCards,
+            icon: Icon(
+              useCards ? Icons.table_rows_outlined : Icons.view_agenda_outlined,
+            ),
+            onPressed: () => toggleCardView(ref, useCards),
+          ),
           linesAsync.maybeWhen(
             data: (lines) {
               if (lines.isEmpty) return const SizedBox.shrink();
@@ -83,55 +96,37 @@ class OrderListScreen extends ConsumerWidget {
                 )
                 .toList(),
           );
+          final totalHeader = _TotalHeader(summary: summary);
+
+          if (useCards) {
+            return ListView(
+              children: [
+                if (lines.isNotEmpty) ...[
+                  totalHeader,
+                  OrderCards(lines: lines),
+                ],
+                if (onTheWay.isNotEmpty) ...[
+                  const BauhausSectionHeader(label: StringsSv.onTheWay),
+                  OnTheWayList(
+                    articles: onTheWay,
+                    memberNames: memberNames,
+                    leadTimes: leadTimes,
+                  ),
+                ],
+                const SizedBox(height: BauhausSpacing.xl),
+              ],
+            );
+          }
+
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (lines.isNotEmpty) ...[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    BauhausSpacing.lg,
-                    BauhausSpacing.lg,
-                    BauhausSpacing.lg,
-                    BauhausSpacing.sm,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${StringsSv.orderTotalExVat}: ${formatSekExVat(summary.totalExVat)}',
-                        style:
-                            Theme.of(context).textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                      ),
-                      if (summary.skippedLineCount > 0)
-                        Text(
-                          StringsSv.orderPriceSkipped(summary.skippedLineCount),
-                          style:
-                              Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    color: BauhausColors.muted,
-                                  ),
-                        ),
-                    ],
-                  ),
-                ),
+                totalHeader,
                 Expanded(child: OrderLinesSheet(lines: lines)),
               ],
               if (onTheWay.isNotEmpty) ...[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    BauhausSpacing.lg,
-                    BauhausSpacing.md,
-                    BauhausSpacing.lg,
-                    BauhausSpacing.sm,
-                  ),
-                  child: Text(
-                    StringsSv.onTheWay,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                  ),
-                ),
+                const BauhausSectionHeader(label: StringsSv.onTheWay),
                 SizedBox(
                   height: 160,
                   child: SheetTable(
@@ -146,19 +141,16 @@ class OrderListScreen extends ConsumerWidget {
                         SheetText(onTheWay[row].article.name),
                     cellBuilder: (context, row, column) {
                       final view = onTheWay[row];
-                      final orderedAt = view.article.orderedAt;
-                      final orderedBy = view.article.orderedBy;
                       if (column == 0) {
                         return SheetText(view.article.sku);
                       }
-                      final name = orderedBy == null
-                          ? '–'
-                          : memberNames[orderedBy] ?? orderedBy;
-                      final date = orderedAt == null ? '' : _shortDate(orderedAt);
                       return SheetText(
-                        orderedAt == null
-                            ? view.supplier.labelSv
-                            : StringsSv.orderedByLabel(name, date),
+                        onTheWayLabel(
+                          view: view,
+                          memberNames: memberNames,
+                          leadTime: leadTimes[view.supplier] ??
+                              rajapackLeadTime,
+                        ),
                         maxLines: 2,
                       );
                     },
@@ -204,12 +196,9 @@ Future<void> _shareBySupplier(
     }
     buffer.writeln();
   }
-  await Share.share(buffer.toString().trim(), subject: StringsSv.shareOrder);
-}
-
-String _shortDate(DateTime value) {
-  String two(int n) => n.toString().padLeft(2, '0');
-  return '${value.year}-${two(value.month)}-${two(value.day)}';
+  await SharePlus.instance.share(
+    ShareParams(text: buffer.toString().trim(), subject: StringsSv.shareOrder),
+  );
 }
 
 Future<void> copyOrderSku(
@@ -221,6 +210,43 @@ Future<void> copyOrderSku(
   if (context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(copiedMessage)),
+    );
+  }
+}
+
+class _TotalHeader extends StatelessWidget {
+  const _TotalHeader({required this.summary});
+
+  final OrderPriceSummary summary;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        BauhausSpacing.lg,
+        BauhausSpacing.lg,
+        BauhausSpacing.lg,
+        BauhausSpacing.sm,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${StringsSv.orderTotalExVat}: '
+            '${formatSekExVat(summary.totalExVat)}',
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+          ),
+          if (summary.skippedLineCount > 0)
+            Text(
+              StringsSv.orderPriceSkipped(summary.skippedLineCount),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: BauhausColors.muted,
+                  ),
+            ),
+        ],
+      ),
     );
   }
 }

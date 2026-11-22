@@ -3,18 +3,22 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../data/article_repository.dart';
+import '../../data/database/database.dart';
 import '../../domain/article_price.dart';
 import '../../domain/consumption.dart';
+import '../../domain/date_labels.dart';
 import '../../domain/inventory_math.dart';
-import '../../domain/inventory_status.dart';
+import '../../domain/restock_forecast.dart';
 import '../../domain/supplier.dart';
+import '../../domain/inventory_status.dart';
+import '../../domain/inventory_unit.dart';
 import '../../providers/providers.dart';
 import '../../strings_sv.dart';
 import '../../theme/bauhaus_app_bar.dart';
 import '../../theme/bauhaus_theme.dart';
 import '../../theme/bauhaus_widgets.dart';
 import '../../theme/stock_status_ui.dart';
+import '../home/location_edit_dialog.dart';
 import 'article_edit_screen.dart';
 
 class ArticleDetailScreen extends ConsumerStatefulWidget {
@@ -152,7 +156,6 @@ class _ArticleDetailScreenState extends ConsumerState<ArticleDetailScreen> {
             actions: [
               IconButton(
                 icon: const Icon(Icons.edit),
-                tooltip: StringsSv.editArticleAction,
                 onPressed: () async {
                   await Navigator.of(context).push(
                     MaterialPageRoute<void>(
@@ -195,8 +198,6 @@ class _ArticleDetailScreenState extends ConsumerState<ArticleDetailScreen> {
                     ),
               ),
               const SizedBox(height: BauhausSpacing.lg),
-              _ArticleUsageSection(articleId: article.id, view: view),
-              const SizedBox(height: BauhausSpacing.lg),
               BauhausSection(
                 child: Column(
                   children: [
@@ -224,6 +225,21 @@ class _ArticleDetailScreenState extends ConsumerState<ArticleDetailScreen> {
                       ),
                   ],
                 ),
+              ),
+              const SizedBox(height: BauhausSpacing.sm),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => showLocationEditor(context, ref, article),
+                  icon: const Icon(Icons.place_outlined, size: 18),
+                  label: const Text(StringsSv.editLocation),
+                ),
+              ),
+              const SizedBox(height: BauhausSpacing.lg),
+              _UsageSection(
+                article: article,
+                counted: counted,
+                unit: view.unit,
               ),
               const SizedBox(height: BauhausSpacing.lg),
               SwitchListTile(
@@ -324,86 +340,194 @@ class _ArticleDetailScreenState extends ConsumerState<ArticleDetailScreen> {
   }
 }
 
-class _ArticleUsageSection extends ConsumerWidget {
-  const _ArticleUsageSection({
-    required this.articleId,
-    required this.view,
+/// Förbrukning, täckning och tidigare räkningar.
+///
+/// Allt underlag kommer från avslutade inventeringar (`countHistory`); innan
+/// dess finns inget att räkna på och sektionen säger det rakt ut.
+class _UsageSection extends ConsumerWidget {
+  const _UsageSection({
+    required this.article,
+    required this.counted,
+    required this.unit,
   });
 
-  final String articleId;
-  final ArticleView view;
+  final Article article;
+  final double? counted;
+  final InventoryUnit unit;
+
+  static const _historyRows = 5;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final future = ref.read(articleRepositoryProvider).countHistory(articleId);
-    return FutureBuilder<List<ArticleCountSnapshot>>(
-      future: future,
-      builder: (context, snapshot) {
-        final history = snapshot.data ?? const [];
-        if (history.isEmpty) {
-          return const SizedBox.shrink();
-        }
+    final historyAsync = ref.watch(articleHistoryProvider(article.id));
+
+    return historyAsync.when(
+      loading: () => const SizedBox.shrink(),
+      error: (_, _) => const SizedBox.shrink(),
+      data: (history) {
         final samples = [
           for (final row in history)
             ConsumptionSample(at: row.countedAt, quantity: row.quantity),
         ];
-        final rate = consumptionPerWeek(samples);
-        final latest = history.first.quantity;
-        final cover = weeksOfCover(
-          consumptionPerWeek: rate,
-          currentQuantity: latest,
+        final perWeek = consumptionPerWeek(samples);
+        final weeks = counted == null
+            ? null
+            : weeksOfCover(
+                consumptionPerWeek: perWeek,
+                currentQuantity: counted!,
+              );
+        final leadTimes =
+            ref.watch(leadTimesProvider).asData?.value ?? defaultLeadTimes;
+        final leadTime = leadTimes[
+                Supplier.tryParse(article.supplier) ?? Supplier.rajapack] ??
+            rajapackLeadTime;
+        final forecast = forecastFor(
+          samples: samples,
+          currentQuantity: counted,
+          leadTime: leadTime,
         );
+        final suggested = suggestedOrderQuantity(
+          forecast: forecast,
+          currentQuantity: counted,
+          leadTime: leadTime,
+        );
+        final muted = Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: BauhausColors.muted,
+            );
+
         return BauhausSection(
-          title: StringsSv.articleHistory,
+          title: StringsSv.consumptionTitle,
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (rate != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    BauhausSpacing.md,
-                    BauhausSpacing.sm,
-                    BauhausSpacing.md,
-                    BauhausSpacing.xs,
-                  ),
-                  child: Text(
-                    StringsSv.consumptionPerWeekLabel(rate),
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
+              if (perWeek == null) ...[
+                Text(StringsSv.consumptionUnknown, style: muted),
+              ] else ...[
+                Text(
+                  StringsSv.consumptionPerWeekLabel(perWeek),
+                  style: Theme.of(context).textTheme.bodyLarge,
                 ),
-              if (cover != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    BauhausSpacing.md,
-                    0,
-                    BauhausSpacing.md,
-                    BauhausSpacing.sm,
+                if (weeks != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: BauhausSpacing.xs),
+                    child: Text(
+                      StringsSv.weeksOfCoverLabel(weeks),
+                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                    ),
                   ),
-                  child: Text(
-                    StringsSv.weeksOfCoverLabel(cover),
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
+                if (forecast.usagePerDay != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: BauhausSpacing.xs),
+                    child: Text(
+                      StringsSv.usagePerDayLabel(
+                        formatQuantity(forecast.usagePerDay!, unit),
+                      ),
+                      style: Theme.of(context).textTheme.bodyLarge,
+                    ),
+                  ),
+                if (forecast.daysOfCover != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: BauhausSpacing.xs),
+                    child: Text(
+                      StringsSv.daysOfCoverLabel(forecast.daysOfCover!),
+                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                    ),
+                  ),
+                if (forecast.orderNow)
+                  Padding(
+                    padding: const EdgeInsets.only(top: BauhausSpacing.sm),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.notification_important_outlined,
+                          size: 20,
+                          color: BauhausColors.red,
                         ),
+                        const SizedBox(width: BauhausSpacing.xs),
+                        Expanded(
+                          child: Text(
+                            StringsSv.restockOrderNow(forecast.daysOfCover!),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: BauhausColors.red,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                else if (forecast.reorderDate != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: BauhausSpacing.sm),
+                    child: Text(
+                      StringsSv.restockOrderBy(
+                        formatDateWeekday(forecast.reorderDate!),
+                      ),
+                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                    ),
                   ),
+                if (suggested != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: BauhausSpacing.xs),
+                    child: Text(
+                      StringsSv.forecastSuggested(
+                        formatQuantity(suggested, unit),
+                      ),
+                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                    ),
+                  ),
+                if (forecast.orderNow && forecast.deliveryDate != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: BauhausSpacing.xs),
+                    child: Text(
+                      StringsSv.restockDelivery(
+                        formatDateWeekday(forecast.deliveryDate!),
+                      ),
+                      style: muted,
+                    ),
+                  ),
+                if (!forecast.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: BauhausSpacing.xs),
+                    child: Text(
+                      StringsSv.restockLeadTime(
+                        leadTime.label,
+                        leadTime.cutoffHour,
+                      ),
+                      style: muted,
+                    ),
+                  ),
+              ],
+              if (history.isNotEmpty) ...[
+                const SizedBox(height: BauhausSpacing.md),
+                Text(
+                  StringsSv.articleHistory,
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                 ),
-              for (var i = 0; i < history.length && i < 6; i++)
-                BauhausInfoRow(
-                  label: _formatDateTime(history[i].countedAt),
-                  value: formatQuantity(history[i].quantity, view.unit),
-                  showDivider: i < history.length - 1 && i < 5,
-                ),
+                const SizedBox(height: BauhausSpacing.xs),
+                for (var i = 0; i < history.length && i < _historyRows; i++)
+                  BauhausInfoRow(
+                    label: formatDate(history[i].countedAt),
+                    value: formatQuantity(history[i].quantity, unit),
+                    showDivider: i < history.length - 1 && i < _historyRows - 1,
+                  ),
+              ],
             ],
           ),
         );
       },
     );
   }
-}
-
-String _formatDateTime(DateTime value) {
-  final local = value.toLocal();
-  String two(int n) => n.toString().padLeft(2, '0');
-  return '${local.year}-${two(local.month)}-${two(local.day)}';
 }
 
 class _StatusStrip extends StatelessWidget {

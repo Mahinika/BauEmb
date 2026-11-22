@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/user_message.dart';
 import '../../providers/providers.dart';
 import '../../strings_sv.dart';
 import '../../theme/bauhaus_app_bar.dart';
@@ -40,7 +41,7 @@ class _TeamSetupScreenState extends ConsumerState<TeamSetupScreen> {
           );
       ref.invalidate(teamBootstrapProvider);
     } catch (e) {
-      setState(() => _error = '$e');
+      setState(() => _error = userMessage(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -57,7 +58,7 @@ class _TeamSetupScreenState extends ConsumerState<TeamSetupScreen> {
           );
       ref.invalidate(teamBootstrapProvider);
     } catch (e) {
-      setState(() => _error = '$e');
+      setState(() => _error = userMessage(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -155,7 +156,7 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$e')),
+        SnackBar(content: Text(userMessage(e))),
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -177,10 +178,16 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
             memberUid: memberUid,
           );
       ref.invalidate(teamMembersProvider);
+      // Removing a member rotates the join code, so the header must refresh.
+      ref.invalidate(currentTeamProvider);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text(StringsSv.teamMemberRemoved)),
+      );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$e')),
+        SnackBar(content: Text(userMessage(e))),
       );
     } finally {
       if (mounted) setState(() => _busy = false);

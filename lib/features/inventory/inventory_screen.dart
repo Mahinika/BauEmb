@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -5,6 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/article_repository.dart';
+import '../../data/database/database.dart';
+import '../../data/inventory_repository.dart';
+import '../../data/user_message.dart';
 import '../../domain/inventory_math.dart';
 import '../../domain/inventory_status.dart';
 import '../../domain/inventory_unit.dart';
@@ -17,7 +21,9 @@ import '../../theme/stock_status_ui.dart';
 import '../catalog/article_list_empty_states.dart';
 import '../catalog/article_search_field.dart';
 import '../sheet/sheet_table.dart';
+import 'count_cards.dart';
 import 'inventory_summary_screen.dart';
+import 'quantity_field.dart';
 
 class InventoryScreen extends ConsumerStatefulWidget {
   const InventoryScreen({super.key});
@@ -33,6 +39,26 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   final Map<String, double> _counts = {};
   final Map<String, FocusNode> _countFocusNodes = {};
   List<String> _lastFocusArticleIds = const [];
+
+  /// Coalesces keystrokes: one write per article per [_persistDebounce].
+  static const _persistDebounce = Duration(milliseconds: 450);
+  final Map<String, Timer> _persistTimers = {};
+  final Map<String, ({double? value, double? previous, Article article})>
+      _pendingWrites = {};
+
+  /// Används av "Nästa oräknade": rader utanför skärmen är inte byggda, så
+  /// listan måste scrollas innan fokus kan sättas.
+  final ValueNotifier<int?> _scrollToRow = ValueNotifier<int?>(null);
+
+  /// Sant när sökfält och filter är ihopfällda medan listan scrollas.
+  bool _toolbarCollapsed = false;
+
+  /// Serializes local + remote writes so a slow "1" can never land after "12".
+  Future<void> _writeQueue = Future<void>.value();
+
+  /// Last value that reached the database, used to roll the UI back when a
+  /// write fails. `null` means "no row stored".
+  final Map<String, ({double? value})> _savedWrites = {};
 
   @override
   void initState() {
@@ -84,10 +110,42 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
 
   @override
   void dispose() {
+    _flushPendingWrites();
+    _scrollToRow.dispose();
     for (final node in _countFocusNodes.values) {
       node.dispose();
     }
     super.dispose();
+  }
+
+  /// Writes whatever is still waiting for its debounce window. Called when
+  /// leaving the screen so a count typed and immediately followed by a tab
+  /// switch is not lost.
+  void _flushPendingWrites() {
+    for (final entry in _persistTimers.entries) {
+      entry.value.cancel();
+    }
+    _persistTimers.clear();
+    if (_pendingWrites.isEmpty) return;
+    // Resolve the dependencies now: this runs from dispose(), and `ref` must
+    // not be touched once the queued futures start running.
+    final repo = ref.read(inventoryRepositoryProvider);
+    final sessionId = _sessionId;
+    final pending =
+        Map<String, ({double? value, double? previous, Article article})>.from(
+      _pendingWrites,
+    );
+    _pendingWrites.clear();
+    for (final entry in pending.entries) {
+      unawaited(
+        _enqueueWrite(
+          repo: repo,
+          sessionId: sessionId,
+          articleId: entry.key,
+          value: entry.value.value,
+        ),
+      );
+    }
   }
 
   Future<void> _startSession() async {
@@ -105,9 +163,28 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
       if (!mounted) return;
       setState(() => _starting = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${StringsSv.syncSaveFailed} $e')),
+        SnackBar(content: Text(userMessage(e))),
       );
     }
+  }
+
+  /// Fäller ihop sökfält och filter när listan scrollas nedåt, så att fler
+  /// artiklar syns, och fäller ut dem igen högst upp.
+  bool _handleScrollNotification(ScrollNotification notification) {
+    if (notification.metrics.axis != Axis.vertical) return false;
+    final pixels = notification.metrics.pixels;
+    bool? next;
+    if (pixels <= 8) {
+      next = false;
+    } else if (notification is ScrollUpdateNotification) {
+      final delta = notification.scrollDelta ?? 0;
+      if (delta > 0 && pixels > 40) next = true;
+      if (delta < 0 && pixels < 40) next = false;
+    }
+    if (next != null && next != _toolbarCollapsed) {
+      setState(() => _toolbarCollapsed = next!);
+    }
+    return false;
   }
 
   void _syncFocusNodesIfNeeded(List<ArticleView> articles) {
@@ -129,70 +206,160 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     }
   }
 
-  Future<void> _clear(String articleId) async {
-    final sessionId = _sessionId;
-    if (sessionId == null) return;
-    await ref.read(inventoryRepositoryProvider).deleteLine(
-          sessionId: sessionId,
+  /// Applies the value optimistically and schedules the actual write.
+  ///
+  /// Typing goes through here on every keystroke, so the write is debounced and
+  /// only the latest value per article is persisted.
+  void _onCount(Article article, double? value) {
+    if (!mounted) return;
+    final articleId = article.id;
+    final previous = _counts[articleId];
+    setState(() {
+      if (value == null) {
+        _counts.remove(articleId);
+      } else {
+        _counts[articleId] = value;
+      }
+    });
+    _pendingWrites[articleId] = (
+      value: value,
+      previous: previous,
+      article: article,
+    );
+    _persistTimers.remove(articleId)?.cancel();
+    _persistTimers[articleId] = Timer(_persistDebounce, () {
+      _persistTimers.remove(articleId);
+      final pending = _pendingWrites.remove(articleId);
+      if (pending == null) return;
+      unawaited(
+        _enqueueWrite(
+          repo: ref.read(inventoryRepositoryProvider),
+          sessionId: _sessionId,
           articleId: articleId,
-        );
+          value: pending.value,
+        ),
+      );
+      _showUndoBar(
+        pending.article,
+        value: pending.value,
+        previous: pending.previous,
+      );
+    });
   }
 
-  Future<void> _onCount(
-    BuildContext context,
-    String articleId,
-    double? value,
-  ) async {
-    if (value == null) {
-      final previous = _counts[articleId];
-      setState(() => _counts.remove(articleId));
-      try {
-        await _clear(articleId);
-      } catch (e) {
-        if (!context.mounted) return;
-        setState(() {
-          if (previous != null) _counts[articleId] = previous;
-        });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${StringsSv.syncSaveFailed} $e')),
-        );
-      }
+  /// Kort bekräftelse med ångra, så ett feltryck med handskar går att backa.
+  void _showUndoBar(
+    Article article, {
+    required double? value,
+    required double? previous,
+  }) {
+    if (!mounted) return;
+    final unit = InventoryUnit.tryParse(article.unit) ?? InventoryUnit.piece;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 4),
+        content: Text(
+          value == null
+              ? StringsSv.countCleared(article.name)
+              : StringsSv.countSaved(
+                  article.name,
+                  formatQuantity(value, unit),
+                ),
+        ),
+        action: SnackBarAction(
+          label: StringsSv.undo,
+          onPressed: () => _onCount(article, previous),
+        ),
+      ),
+    );
+  }
+
+  /// Hoppar till första oräknade artikeln i den aktuella vyn.
+  void _focusNextUncounted(List<ArticleView> articles) {
+    final id = firstUncountedArticleId(articles, _counts);
+    if (id == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text(StringsSv.allCounted)),
+      );
       return;
     }
-    final previous = _counts[articleId];
-    setState(() => _counts[articleId] = value);
-    try {
-      await _persist(articleId, value);
-    } catch (e) {
-      if (!context.mounted) return;
-      setState(() {
-        if (previous == null) {
-          _counts.remove(articleId);
-        } else {
-          _counts[articleId] = previous;
-        }
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${StringsSv.syncSaveFailed} $e')),
-      );
-    }
+    _focusRow(articles.indexWhere((v) => v.article.id == id), id);
   }
 
-  Future<void> _persist(String articleId, double value) async {
-    final sessionId = _sessionId;
-    if (sessionId == null) return;
-    await ref.read(inventoryRepositoryProvider).upsertLine(
-          sessionId: sessionId,
-          articleId: articleId,
-          countedQuantity: value,
+  void _focusRow(int row, String articleId) {
+    if (row < 0) return;
+    _scrollToRow.value = row;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _countFocusNodes[articleId]?.requestFocus();
+    });
+  }
+
+  Future<void> _enqueueWrite({
+    required InventoryRepository repo,
+    required String? sessionId,
+    required String articleId,
+    required double? value,
+  }) {
+    final task = _writeQueue.then((_) async {
+      await _persist(
+        repo: repo,
+        sessionId: sessionId,
+        articleId: articleId,
+        value: value,
+      );
+      _savedWrites[articleId] = (value: value);
+    });
+    // Keep the chain alive when a write fails; the failure is reported below.
+    _writeQueue = task.then((_) {}, onError: (_) {});
+    return task.then(
+      (_) {},
+      onError: (Object error) {
+        if (!mounted) return;
+        final hasNewerWrite = _pendingWrites.containsKey(articleId) ||
+            _persistTimers.containsKey(articleId);
+        if (!hasNewerWrite) {
+          final saved = _savedWrites[articleId]?.value;
+          setState(() {
+            if (saved == null) {
+              _counts.remove(articleId);
+            } else {
+              _counts[articleId] = saved;
+            }
+          });
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(userMessage(error))),
         );
+      },
+    );
+  }
+
+  Future<void> _persist({
+    required InventoryRepository repo,
+    required String? sessionId,
+    required String articleId,
+    required double? value,
+  }) async {
+    if (sessionId == null) return;
+    if (value == null) {
+      await repo.deleteLine(sessionId: sessionId, articleId: articleId);
+      return;
+    }
+    await repo.upsertLine(
+      sessionId: sessionId,
+      articleId: articleId,
+      countedQuantity: value,
+    );
   }
 
   void _focusNextCount(List<ArticleView> articles, int row) {
     final next = row + 1;
     if (next >= articles.length) return;
-    final id = articles[next].article.id;
-    _countFocusNodes[id]?.requestFocus();
+    // Scrolla först: raden är ofta inte byggd ännu, och då tar fokus ingenstans.
+    _focusRow(next, articles[next].article.id);
   }
 
   Future<void> _finish() async {
@@ -310,6 +477,8 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     }
 
     final articlesAsync = ref.watch(inventoryFilteredArticlesProvider);
+    final filteredArticles =
+        articlesAsync.asData?.value ?? const <ArticleView>[];
     final catalogAsync = ref.watch(articlesProvider);
     final searchQuery = ref.watch(inventorySearchQueryProvider);
     final totalArticles = catalogAsync.maybeWhen(
@@ -317,11 +486,21 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
       orElse: () => 0,
     );
     final countedInSession = _counts.length;
+    final useCards = prefersCards(ref, MediaQuery.sizeOf(context).width);
 
     return Scaffold(
-      appBar: const BauhausAppBar(
-        title: Text(StringsSv.invent),
+      appBar: BauhausAppBar(
+        title: const Text(StringsSv.invent),
         automaticallyImplyLeading: false,
+        actions: [
+          IconButton(
+            tooltip: useCards ? StringsSv.viewTable : StringsSv.viewCards,
+            icon: Icon(
+              useCards ? Icons.table_rows_outlined : Icons.view_agenda_outlined,
+            ),
+            onPressed: () => toggleCardView(ref, useCards),
+          ),
+        ],
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -335,153 +514,224 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(
               BauhausSpacing.md,
+              BauhausSpacing.xs,
               BauhausSpacing.sm,
-              BauhausSpacing.md,
               0,
             ),
-            child: Text(
-              StringsSv.countedProgress(countedInSession, totalArticles),
-              style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    color: BauhausColors.muted,
-                    fontWeight: FontWeight.w600,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    StringsSv.countedProgress(countedInSession, totalArticles),
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                          color: BauhausColors.muted,
+                          fontWeight: FontWeight.w600,
+                        ),
                   ),
+                ),
+                TextButton.icon(
+                  onPressed: filteredArticles.isEmpty
+                      ? null
+                      : () => _focusNextUncounted(filteredArticles),
+                  icon: const Icon(Icons.keyboard_tab, size: 20),
+                  label: const Text(StringsSv.nextUncounted),
+                ),
+              ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              BauhausSpacing.md,
-              BauhausSpacing.sm,
-              BauhausSpacing.md,
-              0,
-            ),
-            child: ArticleSearchField(query: inventorySearchQueryProvider),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              BauhausSpacing.md,
-              BauhausSpacing.sm,
-              BauhausSpacing.md,
-              0,
-            ),
-            child: FilterChip(
-              label: const Text(StringsSv.filterUncounted),
-              selected: ref.watch(onlyUncountedFilterProvider),
-              showCheckmark: false,
-              onSelected: (selected) => ref
-                  .read(onlyUncountedFilterProvider.notifier)
-                  .state = selected,
-            ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 160),
+            alignment: Alignment.topCenter,
+            child: _toolbarCollapsed
+                ? const SizedBox(width: double.infinity)
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          BauhausSpacing.md,
+                          BauhausSpacing.sm,
+                          BauhausSpacing.md,
+                          0,
+                        ),
+                        child: ArticleSearchField(
+                          query: inventorySearchQueryProvider,
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          BauhausSpacing.md,
+                          BauhausSpacing.xs,
+                          BauhausSpacing.md,
+                          0,
+                        ),
+                        child: Wrap(
+                          spacing: BauhausSpacing.sm,
+                          runSpacing: BauhausSpacing.xs,
+                          children: [
+                            FilterChip(
+                              label: const Text(StringsSv.filterUncounted),
+                              selected: ref.watch(onlyUncountedFilterProvider),
+                              showCheckmark: false,
+                              onSelected: (selected) => ref
+                                  .read(onlyUncountedFilterProvider.notifier)
+                                  .state = selected,
+                            ),
+                            FilterChip(
+                              label:
+                                  const Text(StringsSv.filterBelowTarget),
+                              selected:
+                                  ref.watch(onlyBelowTargetFilterProvider),
+                              showCheckmark: false,
+                              onSelected: (selected) => ref
+                                  .read(onlyBelowTargetFilterProvider.notifier)
+                                  .state = selected,
+                            ),
+                            FilterChip(
+                              label: const Text(StringsSv.sortLowestFirst),
+                              selected: ref.watch(lowestCountedFirstProvider),
+                              showCheckmark: false,
+                              onSelected: (selected) => ref
+                                  .read(lowestCountedFirstProvider.notifier)
+                                  .state = selected,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
           ),
           Expanded(
-            child: articlesAsync.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => BauhausErrorState(error: e),
-              data: (articles) {
-                if (articles.isEmpty) {
-                  final catalogEmpty = catalogAsync.maybeWhen(
-                    data: (list) => list.isEmpty,
-                    orElse: () => false,
-                  );
-                  final filtersActive = searchQuery.trim().isNotEmpty;
-                  if (catalogEmpty || !filtersActive) {
-                    return const CatalogEmptyState();
+            child: NotificationListener<ScrollNotification>(
+              onNotification: _handleScrollNotification,
+              child: articlesAsync.when(
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (e, _) => BauhausErrorState(error: e),
+                data: (articles) {
+                  if (articles.isEmpty) {
+                    final catalogEmpty = catalogAsync.maybeWhen(
+                      data: (list) => list.isEmpty,
+                      orElse: () => false,
+                    );
+                    final filtersActive = searchQuery.trim().isNotEmpty;
+                    if (catalogEmpty || !filtersActive) {
+                      return const CatalogEmptyState();
+                    }
+                    return const FilteredEmptyState();
                   }
-                  return const FilteredEmptyState();
-                }
-                return LayoutBuilder(
-                  builder: (context, constraints) {
-                    const skuWidth = 90.0;
-                    const countedWidth = 148.0;
-                    const deviationWidth = 108.0;
-                    const targetWidth = 76.0;
-                    const fixed =
-                        skuWidth + countedWidth + deviationWidth + targetWidth;
-                    final nameWidth = math.max(
-                      120.0,
-                      constraints.maxWidth - fixed,
+                  if (useCards) {
+                    return CountCards(
+                      articles: articles,
+                      counts: _counts,
+                      focusNodes: _countFocusNodes,
+                      scrollToRow: _scrollToRow,
+                      onTap: (row) =>
+                          _countFocusNodes[articles[row].article.id]
+                              ?.requestFocus(),
+                      onChanged: (article, value) => _onCount(article, value),
+                      onSubmitted: (row) => _focusNextCount(articles, row),
                     );
-                    return SheetTable(
-                      rowCount: articles.length,
-                      rowHeight: 64,
-                      frozenLabel: StringsSv.name,
-                      frozenWidth: nameWidth,
-                      rowStatus: (row) {
-                        final view = articles[row];
-                        final current = _counts[view.article.id];
-                        if (current == null) return StockStatus.unknown;
-                        final delta = inventoryDelta(
-                          targetQuantity: view.article.targetQuantity,
-                          countedQuantity: current,
-                        );
-                        return StockStatus.fromDelta(delta);
-                      },
-                      columns: const [
-                        SheetColumn(label: StringsSv.sku, width: skuWidth),
-                        SheetColumn(
-                          label: StringsSv.counted,
-                          width: countedWidth,
-                          align: TextAlign.right,
-                        ),
-                        SheetColumn(
-                          label: StringsSv.deviation,
-                          width: deviationWidth,
-                          align: TextAlign.right,
-                        ),
-                        SheetColumn(
-                          label: StringsSv.target,
-                          width: targetWidth,
-                          align: TextAlign.right,
-                        ),
-                      ],
-                      frozenCell: (context, row) =>
-                          SheetText(articles[row].article.name),
-                      cellBuilder: (context, row, column) {
-                        final view = articles[row];
-                        final a = view.article;
-                        final current = _counts[a.id];
-                        final delta = current == null
-                            ? null
-                            : inventoryDelta(
-                                targetQuantity: a.targetQuantity,
-                                countedQuantity: current,
-                              );
-                        final status = StockStatus.fromDelta(delta);
-                        return switch (column) {
-                          0 => SheetText(a.sku, muted: true),
-                          1 => _QuantityField(
-                              key: ValueKey(a.id),
-                              focusNode: _countFocusNodes[a.id],
-                              unit: view.unit,
-                              initial: current,
-                              lastCount: view.lastCountedQuantity,
-                              onChanged: (value) =>
-                                  _onCount(context, a.id, value),
-                              onSubmitted: () =>
-                                  _focusNextCount(articles, row),
-                            ),
-                          2 => SheetText(
-                              deviationLabel(
-                                counted: current != null,
-                                delta: delta,
+                  }
+                  return LayoutBuilder(
+                    builder: (context, constraints) {
+                      const skuWidth = 90.0;
+                      // Rymmer 48 dp knappar på varje sida av fältet.
+                      const countedWidth = 176.0;
+                      const deviationWidth = 108.0;
+                      const targetWidth = 76.0;
+                      const fixed =
+                          skuWidth + countedWidth + deviationWidth + targetWidth;
+                      final nameWidth = math.max(
+                        120.0,
+                        constraints.maxWidth - fixed,
+                      );
+                      return SheetTable(
+                        rowCount: articles.length,
+                        rowHeight: 64,
+                        frozenLabel: StringsSv.name,
+                        frozenWidth: nameWidth,
+                        scrollToRow: _scrollToRow,
+                        onRowTap: (row) {
+                          final view = articles[row];
+                          _countFocusNodes[view.article.id]?.requestFocus();
+                        },
+                        rowStatus: (row) {
+                          final view = articles[row];
+                          final current = _counts[view.article.id];
+                          if (current == null) return StockStatus.unknown;
+                          final delta = inventoryDelta(
+                            targetQuantity: view.article.targetQuantity,
+                            countedQuantity: current,
+                          );
+                          return StockStatus.fromDelta(delta);
+                        },
+                        columns: const [
+                          SheetColumn(label: StringsSv.sku, width: skuWidth),
+                          SheetColumn(
+                            label: StringsSv.counted,
+                            width: countedWidth,
+                            align: TextAlign.right,
+                          ),
+                          SheetColumn(
+                            label: StringsSv.deviation,
+                            width: deviationWidth,
+                            align: TextAlign.right,
+                          ),
+                          SheetColumn(
+                            label: StringsSv.target,
+                            width: targetWidth,
+                            align: TextAlign.right,
+                          ),
+                        ],
+                        frozenCell: (context, row) =>
+                            SheetText(articles[row].article.name),
+                        cellBuilder: (context, row, column) {
+                          final view = articles[row];
+                          final a = view.article;
+                          final current = _counts[a.id];
+                          final delta = current == null
+                              ? null
+                              : inventoryDelta(
+                                  targetQuantity: a.targetQuantity,
+                                  countedQuantity: current,
+                                );
+                          final status = StockStatus.fromDelta(delta);
+                          return switch (column) {
+                            0 => SheetText(a.sku, muted: true),
+                            1 => QuantityField(
+                                key: ValueKey(a.id),
+                                focusNode: _countFocusNodes[a.id],
                                 unit: view.unit,
-                                status: status,
+                                initial: current,
+                                lastCount: view.lastCountedQuantity,
+                                onChanged: (value) => _onCount(a, value),
+                                onSubmitted: () =>
+                                    _focusNextCount(articles, row),
                               ),
-                              align: TextAlign.right,
-                              color: stockStatusColor(status),
-                              emphasis: true,
-                              tabular: true,
-                            ),
-                          _ => SheetText(
-                              formatQuantity(a.targetQuantity, view.unit),
-                              align: TextAlign.right,
-                              tabular: true,
-                            ),
-                        };
-                      },
-                    );
-                  },
-                );
-              },
+                            2 => SheetText(
+                                deviationLabel(
+                                  counted: current != null,
+                                  delta: delta,
+                                  unit: view.unit,
+                                  status: status,
+                                ),
+                                align: TextAlign.right,
+                                color: stockStatusColor(status),
+                                emphasis: true,
+                                tabular: true,
+                              ),
+                            _ => SheetText(
+                                formatQuantity(a.targetQuantity, view.unit),
+                                align: TextAlign.right,
+                                tabular: true,
+                              ),
+                          };
+                        },
+                      );
+                    },
+                  );
+                },
+              ),
             ),
           ),
         ],
@@ -522,151 +772,5 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
         ),
       ),
     );
-  }
-}
-
-class _QuantityField extends StatefulWidget {
-  const _QuantityField({
-    super.key,
-    required this.unit,
-    required this.initial,
-    required this.onChanged,
-    this.lastCount,
-    this.focusNode,
-    this.onSubmitted,
-  });
-
-  final InventoryUnit unit;
-  final double? initial;
-  final double? lastCount;
-  final ValueChanged<double?> onChanged;
-  final FocusNode? focusNode;
-  final VoidCallback? onSubmitted;
-
-  @override
-  State<_QuantityField> createState() => _QuantityFieldState();
-}
-
-class _QuantityFieldState extends State<_QuantityField> {
-  late final TextEditingController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = TextEditingController(text: _format(widget.initial));
-    widget.focusNode?.addListener(_scrollIntoView);
-  }
-
-  @override
-  void didUpdateWidget(_QuantityField oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.focusNode != widget.focusNode) {
-      oldWidget.focusNode?.removeListener(_scrollIntoView);
-      widget.focusNode?.addListener(_scrollIntoView);
-    }
-  }
-
-  @override
-  void dispose() {
-    widget.focusNode?.removeListener(_scrollIntoView);
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _scrollIntoView() {
-    final node = widget.focusNode;
-    if (node == null || !node.hasFocus) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !node.hasFocus) return;
-      final target = node.context;
-      if (target == null) return;
-      Scrollable.ensureVisible(
-        target,
-        alignment: 0.25,
-        duration: const Duration(milliseconds: 200),
-      );
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        IconButton(
-          visualDensity: VisualDensity.compact,
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-          icon: const Icon(Icons.remove, size: 18),
-          tooltip: StringsSv.decreaseCount,
-          onPressed: () => _bump(-1),
-        ),
-        Expanded(
-          child: TextField(
-            controller: _controller,
-            focusNode: widget.focusNode,
-            keyboardType:
-                const TextInputType.numberWithOptions(decimal: true),
-            textInputAction: TextInputAction.next,
-            textAlign: TextAlign.right,
-            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-            decoration: InputDecoration(
-              isDense: true,
-              hintText: widget.lastCount == null
-                  ? StringsSv.countedHint
-                  : _format(widget.lastCount),
-              suffixText: widget.unit.labelSv,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: BauhausSpacing.sm,
-                vertical: BauhausSpacing.sm,
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BauhausRadius.sm,
-                borderSide:
-                    const BorderSide(color: BauhausColors.red, width: 2),
-              ),
-            ),
-            onSubmitted: (_) => widget.onSubmitted?.call(),
-            onChanged: (raw) {
-              final trimmed = raw.trim();
-              if (trimmed.isEmpty) {
-                widget.onChanged(null);
-                return;
-              }
-              final value = double.tryParse(trimmed.replaceAll(',', '.'));
-              if (value == null || value < 0) return;
-              widget.onChanged(value);
-            },
-          ),
-        ),
-        IconButton(
-          visualDensity: VisualDensity.compact,
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-          icon: const Icon(Icons.add, size: 18),
-          tooltip: StringsSv.increaseCount,
-          onPressed: () => _bump(1),
-        ),
-      ],
-    );
-  }
-
-  void _bump(num delta) {
-    final current =
-        double.tryParse(_controller.text.replaceAll(',', '.')) ??
-            widget.initial ??
-            widget.lastCount ??
-            0;
-    final next = (current + delta).clamp(0, double.infinity);
-    final asDouble = next.toDouble();
-    _controller.text = _format(asDouble);
-    widget.onChanged(asDouble);
-  }
-
-  String _format(double? value) {
-    if (value == null) return '';
-    if (value == value.roundToDouble()) return value.round().toString();
-    return value.toString();
   }
 }

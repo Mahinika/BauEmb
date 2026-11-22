@@ -3,9 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../data/article_repository.dart';
 import '../../data/database/database.dart';
+import '../../data/trash/trash_store.dart';
+import '../../data/user_message.dart';
+import '../../domain/article_limits.dart';
 import '../../domain/article_price.dart';
 import '../../domain/consumption.dart';
+import '../../domain/inventory_math.dart';
 import '../../domain/inventory_unit.dart';
 import '../../domain/product_lookup_result.dart';
 import '../../domain/supplier.dart';
@@ -53,6 +58,7 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
   InventoryUnit _unit = InventoryUnit.piece;
   bool _loading = true;
   bool _fetchingInfo = false;
+  bool _suggestingTarget = false;
 
   @override
   void initState() {
@@ -217,33 +223,45 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
     });
   }
 
-  Future<void> _suggestTargetFromUsage() async {
+  /// Föreslår ett mål som räcker åtta veckor, utifrån förbrukningen i
+  /// avslutade inventeringar. Fyller bara i fältet — inget sparas förrän
+  /// användaren trycker Spara.
+  Future<void> _suggestTarget() async {
     final id = widget.articleId;
     if (id == null) return;
-    final history =
-        await ref.read(articleRepositoryProvider).countHistory(id);
-    if (!mounted) return;
-    if (history.length < 2) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text(StringsSv.suggestTargetNeedsHistory)),
+    setState(() => _suggestingTarget = true);
+    try {
+      final history = await ref.read(articleRepositoryProvider).countHistory(id);
+      final perWeek = consumptionPerWeek([
+        for (final row in history)
+          ConsumptionSample(at: row.countedAt, quantity: row.quantity),
+      ]);
+      final suggested = targetForWeeks(
+        consumptionPerWeek: perWeek,
+        maxTarget: ArticleLimits.maxTargetQuantity,
       );
-      return;
-    }
-    final samples = [
-      for (final row in history)
-        ConsumptionSample(at: row.countedAt, quantity: row.quantity),
-    ];
-    final rate = consumptionPerWeek(samples);
-    if (rate == null) {
+      if (!mounted) return;
+      if (suggested == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text(StringsSv.suggestTargetNoData)),
+        );
+        return;
+      }
+      setState(() {
+        _target.text = _formatNum(suggested);
+      });
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text(StringsSv.suggestTargetNeedsHistory)),
+        SnackBar(
+          content: Text(
+            StringsSv.suggestTargetApplied(
+              formatQuantity(suggested, _unit),
+            ),
+          ),
+        ),
       );
-      return;
+    } finally {
+      if (mounted) setState(() => _suggestingTarget = false);
     }
-    final latest = history.first.quantity;
-    const coverWeeks = 8;
-    final suggested = latest + rate * coverWeeks;
-    setState(() => _target.text = _formatNum(suggested.ceilToDouble()));
   }
 
   Future<void> _save() async {
@@ -259,34 +277,48 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
     final target = double.parse(_target.text.trim().replaceAll(',', '.'));
     final sort = int.tryParse(_sort.text.trim()) ?? 0;
 
-    await repo.upsert(
-      ArticlesCompanion.insert(
-        id: id,
-        supplier: _supplier.storageKey,
-        sku: _sku.text.trim(),
-        name: _name.text.trim(),
-        productUrl: Value(
-          _url.text.trim().isEmpty ? null : _url.text.trim(),
-        ),
-        unit: _unit.storageKey,
-        piecesPerPallet: Value(ppp),
-        unitPriceExVat: Value(unitPrice),
-        priceUnitLabel: Value(
-          canonicalPriceUnitSuffix(
-            priceUnitLabel.isEmpty ? null : priceUnitLabel,
+    try {
+      await repo.upsert(
+        ArticlesCompanion.insert(
+          id: id,
+          supplier: _supplier.storageKey,
+          sku: _sku.text.trim(),
+          name: _name.text.trim(),
+          productUrl: Value(
+            _url.text.trim().isEmpty ? null : _url.text.trim(),
           ),
+          unit: _unit.storageKey,
+          piecesPerPallet: Value(ppp),
+          unitPriceExVat: Value(unitPrice),
+          priceUnitLabel: Value(
+            canonicalPriceUnitSuffix(
+              priceUnitLabel.isEmpty ? null : priceUnitLabel,
+            ),
+          ),
+          targetQuantity: target,
+          sortOrder: Value(sort),
+          notes: Value(_notes.text.trim().isEmpty ? null : _notes.text.trim()),
         ),
-        targetQuantity: target,
-        sortOrder: Value(sort),
-        notes: Value(_notes.text.trim().isEmpty ? null : _notes.text.trim()),
-      ),
-    );
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(userMessage(e))),
+      );
+      return;
+    }
     if (mounted) Navigator.of(context).pop();
   }
 
   Future<void> _delete() async {
     final id = widget.articleId;
     if (id == null) return;
+    // Allt som behöver skärmens context fångas innan dialogen, så inget
+    // används efter ett await.
+    final name = _name.text.trim();
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    final container = ProviderScope.containerOf(context, listen: false);
     final confirm = await showBauhausConfirmDialog(
       context: context,
       title: StringsSv.delete,
@@ -295,12 +327,72 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
       destructive: true,
     );
     if (confirm != true) return;
+
+    final repo = ref.read(articleRepositoryProvider);
+    final trash = ref.read(trashStoreProvider);
     try {
-      await ref.read(articleRepositoryProvider).deleteById(id);
-      if (mounted) Navigator.of(context).pop();
+      await repo.deleteById(id);
+      if (!mounted) return;
+      navigator.pop();
+      // Skärmen är på väg bort: allt som behövs för ångra fångas här ovan.
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            name.isEmpty
+                ? StringsSv.articleDeleted
+                : StringsSv.articleDeletedName(name),
+          ),
+          duration: const Duration(seconds: 8),
+          action: SnackBarAction(
+            label: StringsSv.undo,
+            onPressed: () => _undoDelete(
+              container: container,
+              repo: repo,
+              trash: trash,
+              messenger: messenger,
+              articleId: id,
+              name: name,
+            ),
+          ),
+        ),
+      );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(userMessage(e))),
+      );
+    }
+  }
+
+  /// Lägger tillbaka en artikel som just raderats, via papperskorgen.
+  Future<void> _undoDelete({
+    required ProviderContainer container,
+    required ArticleRepository repo,
+    required TrashStore trash,
+    required ScaffoldMessengerState messenger,
+    required String articleId,
+    required String name,
+  }) async {
+    try {
+      final entry = await trash.entryFor(articleId);
+      if (entry == null) return;
+      await repo.upsert(entry.article.toCompanion(false));
+      await trash.remove(articleId);
+      container.invalidate(articlesProvider);
+      container.invalidate(trashProvider);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            name.isEmpty
+                ? StringsSv.trashRestored(entry.article.name)
+                : StringsSv.trashRestored(name),
+          ),
+        ),
+      );
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(userMessage(e))),
+      );
     }
   }
 
@@ -354,9 +446,7 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
                       decoration:
                           const InputDecoration(labelText: StringsSv.sku),
                       textCapitalization: TextCapitalization.characters,
-                      validator: (v) => v == null || v.trim().isEmpty
-                          ? StringsSv.skuRequired
-                          : null,
+                      validator: validateArticleSku,
                     ),
                   ),
                   Padding(
@@ -397,9 +487,7 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
                       controller: _name,
                       decoration:
                           const InputDecoration(labelText: StringsSv.name),
-                      validator: (v) => v == null || v.trim().isEmpty
-                          ? StringsSv.nameRequired
-                          : null,
+                      validator: validateArticleName,
                     ),
                   ),
                   Padding(
@@ -415,6 +503,7 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
                         labelText: StringsSv.productUrl,
                       ),
                       keyboardType: TextInputType.url,
+                      validator: validateProductUrl,
                     ),
                   ),
                 ],
@@ -460,6 +549,13 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
                         labelText: StringsSv.piecesPerPallet,
                       ),
                       keyboardType: TextInputType.number,
+                      validator: (v) {
+                        final raw = v?.trim() ?? '';
+                        if (raw.isEmpty) return null;
+                        final parsed = int.tryParse(raw);
+                        if (parsed == null) return StringsSv.invalidNumber;
+                        return validatePiecesPerPallet(parsed);
+                      },
                     ),
                   ),
                   Padding(
@@ -477,6 +573,13 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
+                      validator: (v) {
+                        final raw = v?.trim() ?? '';
+                        if (raw.isEmpty) return null;
+                        final parsed = double.tryParse(raw.replaceAll(',', '.'));
+                        if (parsed == null) return StringsSv.invalidNumber;
+                        return validateUnitPrice(parsed);
+                      },
                     ),
                   ),
                   Padding(
@@ -492,6 +595,7 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
                         labelText: StringsSv.priceUnitLabel,
                         hintText: StringsSv.priceUnitLabelHint,
                       ),
+                      validator: validatePriceUnitLabel,
                     ),
                   ),
                   Padding(
@@ -513,29 +617,30 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
                         if (v == null || v.trim().isEmpty) {
                           return StringsSv.targetRequired;
                         }
-                        if (double.tryParse(v.replaceAll(',', '.')) == null) {
-                          return StringsSv.invalidNumber;
-                        }
-                        return null;
+                        final parsed = double.tryParse(v.replaceAll(',', '.'));
+                        if (parsed == null) return StringsSv.invalidNumber;
+                        return validateTargetQuantity(parsed);
                       },
                     ),
                   ),
-                  if (widget.articleId != null)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        BauhausSpacing.md,
-                        0,
-                        BauhausSpacing.md,
-                        BauhausSpacing.sm,
-                      ),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: OutlinedButton(
-                          onPressed: _suggestTargetFromUsage,
-                          child: const Text(StringsSv.suggestTargetFromUsage),
-                        ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      BauhausSpacing.md,
+                      0,
+                      BauhausSpacing.md,
+                      0,
+                    ),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: _suggestingTarget || widget.articleId == null
+                            ? null
+                            : _suggestTarget,
+                        icon: const Icon(Icons.auto_graph, size: 18),
+                        label: const Text(StringsSv.suggestTargetFromUsage),
                       ),
                     ),
+                  ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(
                       BauhausSpacing.md,
@@ -548,6 +653,13 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
                       decoration:
                           const InputDecoration(labelText: StringsSv.sortOrder),
                       keyboardType: TextInputType.number,
+                      validator: (v) {
+                        final raw = v?.trim() ?? '';
+                        if (raw.isEmpty) return null;
+                        final parsed = int.tryParse(raw);
+                        if (parsed == null) return StringsSv.invalidNumber;
+                        return validateSortOrder(parsed);
+                      },
                     ),
                   ),
                   Padding(
@@ -562,6 +674,7 @@ class _ArticleEditScreenState extends ConsumerState<ArticleEditScreen> {
                       decoration:
                           const InputDecoration(labelText: StringsSv.notes),
                       maxLines: 3,
+                      validator: validateNotes,
                     ),
                   ),
                 ],

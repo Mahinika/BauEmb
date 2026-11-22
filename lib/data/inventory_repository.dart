@@ -5,8 +5,10 @@ import '../domain/inventory_math.dart';
 import '../domain/inventory_status.dart';
 import '../domain/inventory_unit.dart';
 import '../domain/order_suggestion.dart';
+import '../domain/restock_forecast.dart';
 import 'database/database.dart';
 import 'sync/cloud_sync.dart';
+import 'trash/line_trash_store.dart';
 
 const _uuid = Uuid();
 
@@ -27,6 +29,25 @@ class InventoryLineView {
       );
 
   StockStatus get status => StockStatus.fromDelta(delta);
+}
+
+/// En artikel som behöver beställas nu, med prognos och förslag på mängd.
+class ForecastOrder {
+  ForecastOrder({
+    required this.line,
+    required this.leadTime,
+    required this.forecast,
+    this.suggestedQuantity,
+  });
+
+  final InventoryLineView line;
+  final LeadTime leadTime;
+  final RestockForecast forecast;
+  final double? suggestedQuantity;
+
+  Article get article => line.article;
+
+  InventoryUnit get unit => line.unit;
 }
 
 class InventoryRepository {
@@ -114,6 +135,26 @@ class InventoryRepository {
     required String sessionId,
     required String articleId,
   }) async {
+    // Spara undan räkningen först, så ett feltryck med handskar går att ångra.
+    final existing = await (_db.select(_db.inventoryLines)
+          ..where((l) => l.sessionId.equals(sessionId))
+          ..where((l) => l.articleId.equals(articleId)))
+        .getSingleOrNull();
+    if (existing != null) {
+      final article = await (_db.select(_db.articles)
+            ..where((a) => a.id.equals(articleId)))
+          .getSingleOrNull();
+      await LineTrashStore(_db).save(
+        TrashedLine(
+          sessionId: sessionId,
+          articleId: articleId,
+          articleName: article?.name ?? articleId,
+          quantity: existing.countedQuantity,
+          unit: article?.unit ?? 'piece',
+          deletedAt: DateTime.now(),
+        ),
+      );
+    }
     await cloud?.deleteLine(sessionId: sessionId, articleId: articleId);
     await (_db.delete(_db.inventoryLines)
           ..where(
@@ -128,6 +169,11 @@ class InventoryRepository {
     required double countedQuantity,
   }) async {
     final now = DateTime.now();
+    // Räknas raden igen är en gammal papperskorgspost inaktuell.
+    await LineTrashStore(_db).remove(
+      sessionId: sessionId,
+      articleId: articleId,
+    );
     await _db.into(_db.inventoryLines).insertOnConflictUpdate(
           InventoryLinesCompanion.insert(
             sessionId: sessionId,
@@ -227,6 +273,31 @@ class InventoryRepository {
         .getSingleOrNull();
     if (session != null) await cloud?.pushSession(session);
     if (changed.isNotEmpty) await cloud?.pushArticles(changed);
+  }
+
+  /// Rensar gamla inventeringar: räkningar och session, lokalt och i molnet.
+  ///
+  /// Används av "Rensa gamla inventeringar" i historiken. Molnanropen köas om
+  /// de misslyckas, så inget återuppstår vid nästa synk.
+  Future<int> purgeSessions(List<String> sessionIds) async {
+    var removed = 0;
+    for (final id in sessionIds) {
+      final lines = await (_db.select(_db.inventoryLines)
+            ..where((l) => l.sessionId.equals(id)))
+          .get();
+      await cloud?.deleteSessionWithLines(
+        sessionId: id,
+        articleIds: [for (final line in lines) line.articleId],
+      );
+      await (_db.delete(_db.inventoryLines)
+            ..where((l) => l.sessionId.equals(id)))
+          .go();
+      await (_db.delete(_db.inventorySessions)
+            ..where((s) => s.id.equals(id)))
+          .go();
+      removed++;
+    }
+    return removed;
   }
 
   Future<Map<String, double>> linesForSession(String sessionId) async {
