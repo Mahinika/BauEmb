@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'business_days.dart';
 import 'consumption.dart';
 import 'supplier.dart';
@@ -22,8 +24,52 @@ const rajapackLeadTime = LeadTime(days: 2);
 /// Pacson: 3–4 dagar, räknar med 4 för marginal.
 const pacsonLeadTime = LeadTime(days: 4);
 
+/// Standardleveranstider när inget annat sparats i inställningarna.
+const defaultLeadTimes = <Supplier, LeadTime>{
+  Supplier.rajapack: rajapackLeadTime,
+  Supplier.pacson: pacsonLeadTime,
+};
+
 LeadTime leadTimeFor(Supplier supplier) =>
     supplier == Supplier.pacson ? pacsonLeadTime : rajapackLeadTime;
+
+/// Nyckeln i `syncMeta` där en leverantörs leveranstid sparas.
+String leadTimeStorageKey(Supplier supplier) => 'leadTime:${supplier.name}';
+
+Map<String, Object?> leadTimeToJson(LeadTime leadTime) => {
+      'days': leadTime.days,
+      'cutoffHour': leadTime.cutoffHour,
+    };
+
+/// Null när posten är trasig eller orimlig, så en felaktig rad aldrig ger en
+/// konstig prognos.
+LeadTime? leadTimeFromJson(String value) {
+  Object? decoded;
+  try {
+    decoded = jsonDecode(value);
+  } catch (_) {
+    return null;
+  }
+  if (decoded is! Map) return null;
+  final days = decoded['days'];
+  final cutoffHour = decoded['cutoffHour'];
+  if (days is! int || cutoffHour is! int) return null;
+  if (days < 0 || days > 30) return null;
+  if (cutoffHour < 0 || cutoffHour > 23) return null;
+  return LeadTime(days: days, cutoffHour: cutoffHour);
+}
+
+/// Leveranstider från `syncMeta`, med standardvärden för det som saknas.
+Map<Supplier, LeadTime> leadTimesFromMeta(Map<String, String> rows) {
+  final result = <Supplier, LeadTime>{...defaultLeadTimes};
+  for (final supplier in Supplier.values) {
+    final raw = rows[leadTimeStorageKey(supplier)];
+    if (raw == null) continue;
+    final parsed = leadTimeFromJson(raw);
+    if (parsed != null) result[supplier] = parsed;
+  }
+  return result;
+}
 
 /// Prognos för när en artikel behöver beställas.
 class RestockForecast {
@@ -113,4 +159,27 @@ DateTime latestDispatchDay(DateTime stockOut, LeadTime leadTime) {
     candidate = previousBusinessDay(candidate);
   }
   return candidate;
+}
+
+/// Hur många dagar lagret ska räcka efter leverans, som standard.
+const defaultOrderCoverDays = 14;
+
+/// Föreslagen beställningsmängd så att lagret räcker [coverDays] dagar efter
+/// att leveransen kommit.
+///
+/// Null när det inte behövs någon beställning (lagret räcker ändå).
+double? suggestedOrderQuantity({
+  required RestockForecast forecast,
+  required double? currentQuantity,
+  required LeadTime leadTime,
+  int coverDays = defaultOrderCoverDays,
+  double maxQuantity = 10000000,
+}) {
+  final perDay = forecast.usagePerDay;
+  final current = currentQuantity;
+  if (perDay == null || perDay <= 0 || current == null) return null;
+  final need = perDay * (leadTime.days + coverDays) - current;
+  if (need <= 0) return null;
+  final rounded = need.ceilToDouble();
+  return rounded > maxQuantity ? maxQuantity : rounded;
 }

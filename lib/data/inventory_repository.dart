@@ -5,6 +5,7 @@ import '../domain/inventory_math.dart';
 import '../domain/inventory_status.dart';
 import '../domain/inventory_unit.dart';
 import '../domain/order_suggestion.dart';
+import '../domain/restock_forecast.dart';
 import 'database/database.dart';
 import 'sync/cloud_sync.dart';
 import 'trash/line_trash_store.dart';
@@ -28,6 +29,25 @@ class InventoryLineView {
       );
 
   StockStatus get status => StockStatus.fromDelta(delta);
+}
+
+/// En artikel som behöver beställas nu, med prognos och förslag på mängd.
+class ForecastOrder {
+  ForecastOrder({
+    required this.line,
+    required this.leadTime,
+    required this.forecast,
+    this.suggestedQuantity,
+  });
+
+  final InventoryLineView line;
+  final LeadTime leadTime;
+  final RestockForecast forecast;
+  final double? suggestedQuantity;
+
+  Article get article => line.article;
+
+  InventoryUnit get unit => line.unit;
 }
 
 class InventoryRepository {

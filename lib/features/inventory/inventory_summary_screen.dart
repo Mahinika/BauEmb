@@ -10,6 +10,7 @@ import '../../strings_sv.dart';
 import '../../theme/bauhaus_app_bar.dart';
 import '../../theme/bauhaus_theme.dart';
 import '../../theme/bauhaus_widgets.dart';
+import '../order/forecast_order_screen.dart';
 import '../order/order_lines_sheet.dart';
 import 'surplus_lines_sheet.dart';
 
@@ -28,6 +29,11 @@ class InventorySummaryScreen extends ConsumerWidget {
     final summaryFuture =
         ref.read(inventoryRepositoryProvider).summaryForSession(sessionId);
     final liveOrders = ref.watch(orderLinesProvider);
+    // Bara pågående inventeringar: gamla inventeringar ska inte ge inköpsförslag.
+    final forecastOrders = historical
+        ? const <ForecastOrder>[]
+        : ref.watch(sessionForecastOrdersProvider(sessionId)).asData?.value ??
+            const <ForecastOrder>[];
 
     return Scaffold(
       appBar: BauhausAppBar(title: const Text(StringsSv.summary)),
@@ -49,7 +55,7 @@ class InventorySummaryScreen extends ConsumerWidget {
           final hasOrders = orderLines.isNotEmpty;
           final hasSurplus = surplus.isNotEmpty;
 
-          if (!hasOrders && !hasSurplus) {
+          if (!hasOrders && !hasSurplus && forecastOrders.isEmpty) {
             return const BauhausEmptyState(
               icon: Icons.check_circle_outline,
               title: StringsSv.allOk,
@@ -59,6 +65,11 @@ class InventorySummaryScreen extends ConsumerWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (forecastOrders.isNotEmpty)
+                _ForecastOrderBanner(
+                  sessionId: sessionId,
+                  count: forecastOrders.length,
+                ),
               if (hasOrders) ...[
                 Padding(
                   padding: const EdgeInsets.fromLTRB(
@@ -153,4 +164,45 @@ List<OrderLineView> _historicalOrderLines(List<InventoryLineView> rows) {
     );
   }
   return lines;
+}
+
+/// Tunt band överst i sammanfattningen: artiklarna som behöver beställas nu
+/// enligt förbrukningsprognosen, med länk till förslagen.
+class _ForecastOrderBanner extends StatelessWidget {
+  const _ForecastOrderBanner({required this.sessionId, required this.count});
+
+  final String sessionId;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ForecastOrderScreen(sessionId: sessionId),
+        ),
+      ),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 48),
+        color: BauhausColors.yellow,
+        padding: const EdgeInsets.symmetric(horizontal: BauhausSpacing.lg),
+        child: Row(
+          children: [
+            const Icon(Icons.shopping_cart_outlined, color: BauhausColors.ink),
+            const SizedBox(width: BauhausSpacing.sm),
+            Expanded(
+              child: Text(
+                StringsSv.forecastOrderCount(count),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: BauhausColors.ink,
+                ),
+              ),
+            ),
+            const Icon(Icons.chevron_right, color: BauhausColors.ink),
+          ],
+        ),
+      ),
+    );
+  }
 }

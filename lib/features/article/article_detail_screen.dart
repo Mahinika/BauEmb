@@ -12,7 +12,6 @@ import '../../domain/restock_forecast.dart';
 import '../../domain/supplier.dart';
 import '../../domain/inventory_status.dart';
 import '../../domain/inventory_unit.dart';
-import '../../domain/supplier.dart';
 import '../../providers/providers.dart';
 import '../../strings_sv.dart';
 import '../../theme/bauhaus_app_bar.dart';
@@ -367,9 +366,18 @@ class _UsageSection extends ConsumerWidget {
                 consumptionPerWeek: perWeek,
                 currentQuantity: counted!,
               );
-        final leadTime = leadTimeFor(Supplier.values.byName(article.supplier));
+        final leadTimes =
+            ref.watch(leadTimesProvider).asData?.value ?? defaultLeadTimes;
+        final leadTime = leadTimes[
+                Supplier.tryParse(article.supplier) ?? Supplier.rajapack] ??
+            rajapackLeadTime;
         final forecast = forecastFor(
           samples: samples,
+          currentQuantity: counted,
+          leadTime: leadTime,
+        );
+        final suggested = suggestedOrderQuantity(
+          forecast: forecast,
           currentQuantity: counted,
           leadTime: leadTime,
         );
@@ -448,6 +456,18 @@ class _UsageSection extends ConsumerWidget {
                     child: Text(
                       StringsSv.restockOrderBy(
                         formatDateWeekday(forecast.reorderDate!),
+                      ),
+                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                    ),
+                  ),
+                if (suggested != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: BauhausSpacing.xs),
+                    child: Text(
+                      StringsSv.forecastSuggested(
+                        formatQuantity(suggested, unit),
                       ),
                       style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                             fontWeight: FontWeight.w700,

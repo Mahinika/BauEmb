@@ -8,6 +8,7 @@ import '../data/article_repository.dart';
 import '../data/auth/auth_repository.dart';
 import '../data/database/database.dart';
 import '../data/inventory_repository.dart';
+import '../data/lead_time_store.dart';
 import '../data/product_lookup/box_finder_service.dart';
 import '../data/product_lookup/product_lookup_service.dart';
 import '../data/team/team_repository.dart';
@@ -381,6 +382,21 @@ final articlesProvider = StreamProvider<List<ArticleView>>((ref) {
   return ref.watch(articleRepositoryProvider).watchArticlesWithLatestCounts();
 });
 
+final leadTimeStoreProvider = Provider<LeadTimeStore>((ref) {
+  return LeadTimeStore(ref.watch(databaseProvider));
+});
+
+/// Leveranstider per leverantör. Strömmar från `syncMeta`, så prognosen räknas
+/// om direkt när de ändras i inställningarna.
+final leadTimesProvider = StreamProvider<Map<Supplier, LeadTime>>((ref) {
+  final db = ref.watch(databaseProvider);
+  return db.select(db.syncMeta).watch().map(
+        (rows) => leadTimesFromMeta({
+          for (final row in rows) row.key: row.value,
+        }),
+      );
+});
+
 /// Förbrukning per dag och när nästa beställning bör göras, per artikel.
 ///
 /// Underlaget är de avslutade inventeringarna. Artiklar utan användbart
@@ -388,6 +404,8 @@ final articlesProvider = StreamProvider<List<ArticleView>>((ref) {
 final restockForecastsProvider =
     FutureProvider.autoDispose<Map<String, RestockForecast>>((ref) async {
   ref.watch(bootstrapProvider);
+  final leadTimes =
+      ref.watch(leadTimesProvider).asData?.value ?? defaultLeadTimes;
   final histories = await ref.watch(articleRepositoryProvider).countHistories();
   final views = await ref.watch(articlesProvider.future);
   final now = DateTime.now();
@@ -401,7 +419,7 @@ final restockForecastsProvider =
           ConsumptionSample(at: snapshot.countedAt, quantity: snapshot.quantity),
       ],
       currentQuantity: view.lastCountedQuantity,
-      leadTime: leadTimeFor(view.supplier),
+      leadTime: leadTimes[view.supplier] ?? rajapackLeadTime,
       now: now,
     );
     if (forecast.isEmpty) continue;
@@ -437,6 +455,58 @@ final homeFilteredArticlesProvider = Provider<AsyncValue<List<ArticleView>>>((re
           orderNowIds: orderNowIds,
         ),
       );
+});
+
+/// Artiklar som behöver beställas nu enligt prognosen, för en avslutad
+/// inventering. Används i sammanfattningen direkt efter avslutad räkning.
+final sessionForecastOrdersProvider = FutureProvider.autoDispose
+    .family<List<ForecastOrder>, String>((ref, sessionId) async {
+  ref.watch(bootstrapProvider);
+  final leadTimes =
+      ref.watch(leadTimesProvider).asData?.value ?? defaultLeadTimes;
+  final histories = await ref.watch(articleRepositoryProvider).countHistories();
+  final lines =
+      await ref.watch(inventoryRepositoryProvider).summaryForSession(sessionId);
+  final now = DateTime.now();
+  final orders = <ForecastOrder>[];
+  for (final line in lines) {
+    final supplier =
+        Supplier.tryParse(line.article.supplier) ?? Supplier.rajapack;
+    final leadTime = leadTimes[supplier] ?? rajapackLeadTime;
+    final forecast = forecastFor(
+      samples: [
+        for (final snapshot
+            in histories[line.article.id] ?? const <ArticleCountSnapshot>[])
+          ConsumptionSample(
+            at: snapshot.countedAt,
+            quantity: snapshot.quantity,
+          ),
+      ],
+      currentQuantity: line.countedQuantity,
+      leadTime: leadTime,
+      now: now,
+    );
+    if (!forecast.orderNow) continue;
+    orders.add(
+      ForecastOrder(
+        line: line,
+        leadTime: leadTime,
+        forecast: forecast,
+        suggestedQuantity: suggestedOrderQuantity(
+          forecast: forecast,
+          currentQuantity: line.countedQuantity,
+          leadTime: leadTime,
+        ),
+      ),
+    );
+  }
+  orders.sort((a, b) {
+    final byDays = (a.forecast.daysOfCover ?? 0)
+        .compareTo(b.forecast.daysOfCover ?? 0);
+    if (byDays != 0) return byDays;
+    return a.article.name.compareTo(b.article.name);
+  });
+  return orders;
 });
 
 final activeSessionProvider = StreamProvider<InventorySession?>((ref) {

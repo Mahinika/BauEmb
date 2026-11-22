@@ -12,6 +12,7 @@ Android-app för snabb inventering av packemballage från **Rajapack** och **Pac
 - Produktlänk, kopiera artikelnr, anteckningar
 - Artikelvyn visar **förbrukning per vecka**, **Räcker ca X v** och de senaste räkningarna (kräver minst två avslutade inventeringar)
 - **Förbrukningsprognos**: förbrukning per dag, hur många dagar lagret räcker och **beställ senast vilken dag** – med leverantörens leveranstid och klockgräns (Rajapack 2 arbetsdagar, Pacson 4, beställning före 10:00), samt filtret **Beställ nu** i artikellistan
+- **Inställbara leveranstider**: leveranstid i arbetsdagar och klockgräns per leverantör, ändras under menyn → *Leveranstider* och slår igenom direkt i prognosen. **Förslag på beställningsmängd** (`Föreslås 1 600 st`) i artikeldetaljen och i bandet *Beställ nu* överst i inventeringssammanfattningen
 - **Papperskorg**: borttagna artiklar *och räkningar* sparas lokalt i 30 dagar (de 50 senaste), går att återställa – och radering erbjuder **Ångra** direkt i kvittensen
 - **Rensa gamla inventeringar** i historiken: avslutade inventeringar äldre än 12 månader tas bort med sina räkningar, efter bekräftelse
 - **Dela inventeringsjämförelsen** som CSV (`;`-avgränsad, UTF-8 med BOM) direkt från jämförelsevyn

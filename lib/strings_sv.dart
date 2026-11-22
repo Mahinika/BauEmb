@@ -311,6 +311,29 @@ abstract final class StringsSv {
       '${cutoffHour.toString().padLeft(2, '0')}:00';
   static String restockDelivery(String date) => 'Tidigaste leverans $date';
   static const filterOrderNow = 'Beställ nu';
+  static const decrease = 'Minska';
+  static const increase = 'Öka';
+  static const leadTimesTitle = 'Leveranstider';
+  static const leadTimesNote =
+      'Räknat i arbetsdagar. Beställningar som läggs efter klockgränsen går '
+      'iväg nästa arbetsdag.';
+  static const leadTimeDaysLabel = 'Leveranstid';
+  static const leadTimeCutoffLabel = 'Klockgräns';
+  static const leadTimeReset = 'Återställ standard';
+  static const leadTimeResetDone = 'Standardvärden återställda';
+  static const leadTimeSaved = 'Leveranstid sparad';
+  static String leadTimeDays(int days) =>
+      days == 1 ? '1 arbetsdag' : '$days arbetsdagar';
+  static String leadTimeCutoff(int hour) =>
+      '${hour.toString().padLeft(2, '0')}:00';
+  static const forecastOrderTitle = 'Beställ nu';
+  static const forecastOrderEmpty = 'Inget behöver beställas nu';
+  static String forecastOrderCount(int count) => count == 1
+      ? '1 artikel behöver beställas nu'
+      : '$count artiklar behöver beställas nu';
+  static String forecastOrderCover(int days) =>
+      'Förslag: $days dagars täckning plus leveranstid.';
+  static String forecastSuggested(String quantity) => 'Föreslås $quantity';
   static String orderNowCount(int count) => count == 1
       ? '1 artikel att beställa'
       : '$count artiklar att beställa';

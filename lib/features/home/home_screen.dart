@@ -25,6 +25,7 @@ import '../catalog/import_screen.dart';
 import '../catalog/refresh_pieces_per_pallet_screen.dart';
 import '../catalog/refresh_prices_screen.dart';
 import '../history/history_screen.dart';
+import '../settings/lead_times_screen.dart';
 import '../team/team_setup_screen.dart';
 import '../trash/trash_screen.dart';
 import 'article_reorder_screen.dart';
@@ -105,6 +106,12 @@ class HomeScreen extends ConsumerWidget {
                       builder: (_) => const ArticleReorderScreen(),
                     ),
                   );
+                case 'leadTimes':
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const LeadTimesScreen(),
+                    ),
+                  );
                 case 'trash':
                   Navigator.of(context).push(
                     MaterialPageRoute<void>(
@@ -171,6 +178,15 @@ class HomeScreen extends ConsumerWidget {
                   child: ListTile(
                     leading: const Icon(Icons.reorder),
                     title: const Text(StringsSv.reorderArticles),
+                    contentPadding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'leadTimes',
+                  child: ListTile(
+                    leading: const Icon(Icons.local_shipping_outlined),
+                    title: const Text(StringsSv.leadTimesTitle),
                     contentPadding: EdgeInsets.zero,
                     visualDensity: VisualDensity.compact,
                   ),
