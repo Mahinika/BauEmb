@@ -222,6 +222,7 @@ abstract final class StringsSv {
   static const exportBackup = 'Exportera backup (JSON)';
   static const exportBackupDone = 'Backup delad';
   static const filterUncounted = 'Ej räknade';
+  static const filterBelowTarget = 'Under mål';
   static const finishInventoryUncountedTitle = 'Oräknade artiklar';
   static const finishInventoryUncountedBody =
       'Det finns artiklar utan räknat värde. Avsluta inventeringen ändå?';
@@ -229,6 +230,11 @@ abstract final class StringsSv {
   static const reorderArticles = 'Ändra hyllordning';
   static const reorderDone = 'Ordning sparad';
   static const sameAsLastCount = 'Samma som förra';
+  static const nextUncounted = 'Nästa oräknade';
+  static const allCounted = 'Alla artiklar i vyn är räknade';
+  static String countSaved(String name, String quantity) =>
+      '$name: $quantity räknat';
+  static String countCleared(String name) => '$name: räkning borttagen';
   static String lastSynced(String time) => 'Senast synkat $time';
   static const onTheWay = 'På väg';
   static String orderedByLabel(String name, String date) =>

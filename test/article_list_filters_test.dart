@@ -10,8 +10,10 @@ ArticleView _view({
   String supplier = 'rajapack',
   double target = 10,
   bool manualOrder = false,
+  double? lastCountedQuantity,
 }) {
   return ArticleView(
+    lastCountedQuantity: lastCountedQuantity,
     article: Article(
       id: id,
       supplier: supplier,
@@ -43,6 +45,66 @@ void main() {
     );
     expect(filtered.length, 1);
     expect(filtered.single.article.sku, 'P200');
+  });
+
+  test('filterArticleList visar bara artiklar under mål', () {
+    final list = [
+      _view(id: '1', name: 'A', sku: '1', target: 10, lastCountedQuantity: 4),
+      _view(id: '2', name: 'B', sku: '2', target: 10, lastCountedQuantity: 10),
+      _view(id: '3', name: 'C', sku: '3', target: 10, lastCountedQuantity: 12),
+      _view(id: '4', name: 'D', sku: '4', target: 10),
+    ];
+
+    final filtered = filterArticleList(
+      list,
+      supplierFilter: SupplierFilter.all,
+      searchQuery: '',
+      onlyToOrder: false,
+      onlyBelowTarget: true,
+    );
+
+    expect(filtered.map((v) => v.article.id), ['1']);
+  });
+
+  test('filterArticleList använder pågående session när den finns', () {
+    final list = [
+      // Senaste avslutade räkningen är över mål ...
+      _view(id: '1', name: 'A', sku: '1', target: 10, lastCountedQuantity: 12),
+      // ... men i den pågående sessionen är den under.
+      _view(id: '2', name: 'B', sku: '2', target: 10, lastCountedQuantity: 12),
+    ];
+
+    final filtered = filterArticleList(
+      list,
+      supplierFilter: SupplierFilter.all,
+      searchQuery: '',
+      onlyToOrder: false,
+      onlyBelowTarget: true,
+      sessionCounts: const <String, double>{'2': 3},
+    );
+
+    expect(filtered.map((v) => v.article.id), ['2']);
+  });
+
+  test('firstUncountedArticleId hittar första oräknade', () {
+    final list = [
+      _view(id: '1', name: 'A', sku: '1'),
+      _view(id: '2', name: 'B', sku: '2'),
+      _view(id: '3', name: 'C', sku: '3'),
+    ];
+
+    expect(firstUncountedArticleId(list, const <String, double>{'1': 4}), '2');
+    expect(
+      firstUncountedArticleId(list, const <String, double>{'1': 4, '2': 0}),
+      '3',
+    );
+    expect(
+      firstUncountedArticleId(
+        list,
+        const <String, double>{'1': 4, '2': 5, '3': 6},
+      ),
+      isNull,
+    );
   });
 
   test('articleListFiltersActive när sök är ifyllt', () {

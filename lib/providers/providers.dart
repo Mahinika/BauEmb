@@ -264,12 +264,17 @@ void clearArticleListFilters(WidgetRef ref) {
 
 final onlyUncountedFilterProvider = StateProvider<bool>((ref) => false);
 
+/// Visar artiklar där den aktuella räkningen är under mål, så att avvikelserna
+/// kan gås igenom utan att scrolla hela listan.
+final onlyBelowTargetFilterProvider = StateProvider<bool>((ref) => false);
+
 List<ArticleView> filterArticleList(
   List<ArticleView> list, {
   required SupplierFilter supplierFilter,
   required String searchQuery,
   required bool onlyToOrder,
   bool onlyUncounted = false,
+  bool onlyBelowTarget = false,
   Map<String, double>? sessionCounts,
 }) {
   final query = searchQuery.trim().toLowerCase();
@@ -295,7 +300,27 @@ List<ArticleView> filterArticleList(
   if (onlyUncounted && sessionCounts != null) {
     result = result.where((a) => !sessionCounts.containsKey(a.article.id));
   }
+  if (onlyBelowTarget) {
+    result = result.where((a) {
+      final counted = sessionCounts != null
+          ? sessionCounts[a.article.id]
+          : a.lastCountedQuantity;
+      return counted != null && counted < a.article.targetQuantity;
+    });
+  }
   return result.toList();
+}
+
+/// Första artikeln i [articles] som saknar räkning, eller null när alla är
+/// räknade. Används av "Nästa oräknade" i räkneläget.
+String? firstUncountedArticleId(
+  List<ArticleView> articles,
+  Map<String, double> counts,
+) {
+  for (final view in articles) {
+    if (!counts.containsKey(view.article.id)) return view.article.id;
+  }
+  return null;
 }
 
 bool articleListFiltersActive({
@@ -347,6 +372,7 @@ final inventoryFilteredArticlesProvider =
     Provider<AsyncValue<List<ArticleView>>>((ref) {
   final query = ref.watch(inventorySearchQueryProvider);
   final onlyUncounted = ref.watch(onlyUncountedFilterProvider);
+  final onlyBelowTarget = ref.watch(onlyBelowTargetFilterProvider);
   final counts = ref.watch(activeSessionCountsProvider).asData?.value ?? const {};
   return ref.watch(articlesProvider).whenData(
         (list) => filterArticleList(
@@ -355,6 +381,7 @@ final inventoryFilteredArticlesProvider =
           searchQuery: query,
           onlyToOrder: false,
           onlyUncounted: onlyUncounted,
+          onlyBelowTarget: onlyBelowTarget,
           sessionCounts: counts,
         ),
       );

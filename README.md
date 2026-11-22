@@ -7,6 +7,7 @@ Android-app för snabb inventering av packemballage från **Rajapack** och **Pac
 - Artikellista med filter per leverantör
 - Målantal per artikel (styck eller pall) med valfri omräkning styck/pall
 - Kalkylarkslik lista med kolumner; inventering med fältet **Räknat** (Tab/Enter nedåt i kolumnen)
+- Räkneläget är byggt för telefon i handen: 48 dp träffytor för **−/+**, tryck var som helst på raden för att hoppa till räkningsfältet, **Nästa oräknade**, ångra senaste räkningen och filter för **Ej räknade** / **Under mål**
 - Sök på namn eller artikelnr, filter per leverantör och **Att beställa**
 - Produktlänk, kopiera artikelnr, anteckningar
 - Importera katalog från JSON eller CSV (uppdaterar befintliga rader med samma leverantör + artikelnr)
