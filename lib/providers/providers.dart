@@ -104,9 +104,17 @@ final teamBootstrapProvider = FutureProvider<String?>((ref) async {
   final user = ref.watch(authUserProvider).asData?.value;
   if (user == null) return null;
   final repo = ref.watch(teamRepositoryProvider);
+  final displayName = user.email?.split('@').first ?? 'Användare';
   var teamId = await repo.readTeamId(user.uid);
   if (teamId != null) {
-    if (await repo.isMember(teamId, user.uid)) {
+    // `restoreOwnMembership` returnerar true även när raden redan finns, och
+    // lagar annars en saknad medlemsrad åt lagrets ägare.
+    final isMember = await repo.restoreOwnMembership(
+      uid: user.uid,
+      displayName: displayName,
+      teamId: teamId,
+    );
+    if (isMember) {
       await repo.finishLegacyMigrationIfNeeded(uid: user.uid, teamId: teamId);
       return teamId;
     }
@@ -114,7 +122,7 @@ final teamBootstrapProvider = FutureProvider<String?>((ref) async {
   }
   teamId = await repo.migrateLegacyPersonalData(
     uid: user.uid,
-    displayName: user.email?.split('@').first ?? 'Användare',
+    displayName: displayName,
     teamName: StringsSv.defaultTeamName,
   );
   return teamId;

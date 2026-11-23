@@ -14,9 +14,19 @@ import 'pending_deletes_store.dart';
 const firestoreDatabaseId = 'bauemb';
 
 class CloudSyncException implements Exception {
-  CloudSyncException(this.message);
+  CloudSyncException(this.message, {this.code, this.path});
 
   final String message;
+
+  /// Firestore-koden bakom felet, t.ex. `permission-denied`. Null för fel som
+  /// inte kommer från ett serveranrop.
+  final String? code;
+
+  /// Samlingen som nekades, t.ex. `teams/<id>/sessionTombstones`, så bandet kan
+  /// säga vilken del av lagret reglerna stoppar.
+  final String? path;
+
+  bool get isPermissionDenied => code == 'permission-denied';
 
   @override
   String toString() => message;
@@ -44,6 +54,11 @@ class CloudSync {
   /// Antal skrivningar som inte nått servern sedan senaste lyckade synk. Räknas
   /// upp av [_bestEffort], så statusraden kan visa sanningen och erbjuda retry.
   final ValueNotifier<int> failedWrites = ValueNotifier<int>(0);
+
+  /// Sant när servern svarat `permission-denied`, alltså när kontot saknar
+  /// medlemskap i lagret. Bandet använder flaggan för att erbjuda en ny
+  /// inbjudningskod i stället för att bara visa ett fel.
+  final ValueNotifier<bool> accessDenied = ValueNotifier<bool>(false);
   final FirebaseFirestore firestore;
 
   /// Lokal databas, när CloudSync skapats med en sådan. Behövs för att komma
@@ -94,18 +109,25 @@ class CloudSync {
     try {
       final remoteWasEmpty = await _mergeFromServer(db);
       _setNotice(null);
+      accessDenied.value = false;
       return PullResult(remoteWasEmpty: remoteWasEmpty);
+    } on CloudSyncException catch (e) {
+      // Redan märkt med kod och samling: visa exakt vad som nekades.
+      _setNotice(e.message);
+      accessDenied.value = e.isPermissionDenied;
+      rethrow;
     } on FirebaseException catch (e) {
       if (!_isTransient(e)) {
         // permission-denied, failed-precondition, invalid-argument: retrying
         // and pushing the phone's copy would never help, and would recreate
         // documents deleted on the server. Surface the real problem instead.
-        _setNotice(StringsSv.syncSaveFailed);
-        throw CloudSyncException(_permanentMessage(e));
+        final wrapped = CloudSyncException(_permanentMessage(e), code: e.code);
+        _setNotice(wrapped.message);
+        accessDenied.value = wrapped.isPermissionDenied;
+        throw wrapped;
       }
       return _offlineFallback(db);
     } catch (e) {
-      if (e is CloudSyncException) rethrow;
       _setNotice(StringsSv.syncSaveFailed);
       throw CloudSyncException(StringsSv.syncSaveFailed);
     }
@@ -126,9 +148,27 @@ class CloudSync {
     return const PullResult(remoteWasEmpty: false);
   }
 
-  String _permanentMessage(FirebaseException e) {
-    if (e.code == 'permission-denied') return StringsSv.syncNoAccess;
-    return StringsSv.syncSaveFailed;
+  String _permanentMessage(FirebaseException e, [String? path]) {
+    final where = (path == null || path.isEmpty) ? '' : ' ($path)';
+    if (e.code == 'permission-denied') return '${StringsSv.syncNoAccess}$where';
+    return '${StringsSv.syncSaveFailed} (${e.code})$where';
+  }
+
+  /// Läser en samling och märker felet med sökvägen. Utan den blev varje
+  /// `permission-denied` samma text, oavsett vilken del av lagret reglerna
+  /// stoppade.
+  Future<QuerySnapshot<Map<String, dynamic>>> _read(
+    CollectionReference<Map<String, dynamic>> collection,
+  ) async {
+    try {
+      return await collection.get();
+    } on FirebaseException catch (e) {
+      throw CloudSyncException(
+        _permanentMessage(e, collection.path),
+        code: e.code,
+        path: collection.path,
+      );
+    }
   }
 
   Future<void> pushArticle(Article article) {
@@ -368,12 +408,12 @@ class CloudSync {
   }
 
   Future<bool> _mergeFromServer(AppDatabase db) async {
-    final remoteArticles = await _articles.get();
-    final remoteSessions = await _sessions.get();
-    final remoteLines = await _lines.get();
-    final remoteTombstones = await _tombstones.get();
-    final remoteLineTombstones = await _lineTombstones.get();
-    final remoteSessionTombstones = await _sessionTombstones.get();
+    final remoteArticles = await _read(_articles);
+    final remoteSessions = await _read(_sessions);
+    final remoteLines = await _read(_lines);
+    final remoteTombstones = await _read(_tombstones);
+    final remoteLineTombstones = await _read(_lineTombstones);
+    final remoteSessionTombstones = await _read(_sessionTombstones);
     final remoteWasEmpty = remoteArticles.docs.isEmpty &&
         remoteSessions.docs.isEmpty &&
         remoteLines.docs.isEmpty &&

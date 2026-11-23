@@ -88,13 +88,20 @@ class ArticleCards extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(
-                        article.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
+                      // Två rader är reserverade även för korta namn, så
+                      // korten har samma höjd och listan inte hoppar när man
+                      // scrollar. Kortet blir aldrig högre av ett långt namn.
+                      SizedBox(
+                        height: 40,
+                        width: double.infinity,
+                        child: Text(
+                          article.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -164,6 +171,11 @@ class ArticleCards extends StatelessWidget {
                         unit: view.unit,
                         status: status,
                       ),
+                      // En rad alltid: avvikelsen får aldrig ändra kortets
+                      // höjd, bara bredden.
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.fade,
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
                         color: stockStatusColor(status),

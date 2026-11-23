@@ -50,6 +50,36 @@ class _SyncNoticeBannerState extends ConsumerState<SyncNoticeBanner> {
     }
   }
 
+  /// Låter användaren ange en inbjudningskod utan att lämna listan, och synkar
+  /// om direkt när kontot blivit medlem.
+  Future<void> _enterJoinCode() async {
+    final code = await showDialog<String>(
+      context: context,
+      builder: (_) => const _JoinCodeDialog(),
+    );
+    if (code == null || code.trim().isEmpty) return;
+    try {
+      await ref
+          .read(teamActionsProvider)
+          .joinTeamForCurrentUser(joinCode: code.trim());
+      ref.invalidate(teamBootstrapProvider);
+      ref.invalidate(currentTeamProvider);
+      ref.invalidate(bootstrapProvider);
+      ref.invalidate(articlesProvider);
+      ref.read(syncNoticeProvider).value = null;
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text(StringsSv.teamJoined)),
+      );
+      await _syncNow();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(userMessage(e))),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final cloud = ref.watch(cloudSyncProvider);
@@ -71,6 +101,14 @@ class _SyncNoticeBannerState extends ConsumerState<SyncNoticeBanner> {
             style: const TextStyle(fontWeight: FontWeight.w600),
           ),
           actions: [
+            // Saknar kontot medlemskap i lagret hjälper ingen omsynk: då behövs
+            // en ny inbjudningskod, och den ska gå att ange direkt här.
+            if (showSync && cloud.accessDenied.value)
+              TextButton(
+                style: actionStyle,
+                onPressed: _syncing ? null : _enterJoinCode,
+                child: const Text(StringsSv.teamJoinShort),
+              ),
             if (showSync)
               TextButton(
                 style: actionStyle,
@@ -204,6 +242,53 @@ class _SyncNoticeBannerState extends ConsumerState<SyncNoticeBanner> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _JoinCodeDialog extends StatefulWidget {
+  const _JoinCodeDialog();
+
+  @override
+  State<_JoinCodeDialog> createState() => _JoinCodeDialogState();
+}
+
+class _JoinCodeDialogState extends State<_JoinCodeDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() => Navigator.of(context).pop(_controller.text.trim());
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text(StringsSv.teamJoinCode),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        textCapitalization: TextCapitalization.characters,
+        textInputAction: TextInputAction.done,
+        decoration: const InputDecoration(
+          labelText: StringsSv.teamJoinCode,
+          hintText: 't.ex. ZTZNCG75',
+        ),
+        onSubmitted: (_) => _submit(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text(StringsSv.cancel),
+        ),
+        FilledButton(
+          onPressed: _submit,
+          child: const Text(StringsSv.teamJoin),
+        ),
+      ],
     );
   }
 }

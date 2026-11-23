@@ -55,14 +55,15 @@ pacson;P2;Namn;st;50;10
   });
 
   test('parseCatalogCsv handles quoting, escapes and embedded newlines', () {
-    const csv = 'supplier;sku;name;notes\n'
-        'rajapack;A1;"Kartong ""stor""; 30x20";"rad 1\nrad 2"\n';
+    const csv = 'supplier;sku;name;notes;targetQuantity\n'
+        'rajapack;A1;"Kartong ""stor""; 30x20";"rad 1\nrad 2";7\n';
 
     final result = parseCatalogCsv(csv);
     expect(result.errors, isEmpty);
     expect(result.rows, hasLength(1));
     expect(result.rows.first.name, 'Kartong "stor"; 30x20');
     expect(result.rows.first.notes, 'rad 1\nrad 2');
+    expect(result.rows.first.targetQuantity, 7);
   });
 
   test('parseCatalogCsv accepts CRLF line endings', () {

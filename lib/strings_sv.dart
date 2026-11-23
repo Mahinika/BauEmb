@@ -211,6 +211,8 @@ abstract final class StringsSv {
   static const teamJoinCode = 'Inbjudningskod';
   static const teamCreateAction = 'Skapa lager';
   static const teamJoinAction = 'Gå med i lager';
+  static const teamJoinShort = 'Ange kod';
+  static const teamJoined = 'Du är med i lagret.';
   static const teamTitle = 'Team';
   static const teamMissing = 'Inget lager valt';
   static const teamInviteHint =
@@ -411,6 +413,15 @@ abstract final class StringsSv {
   static const authSignUpFailed = 'Kunde inte skapa kontot.';
 
   // Team
+  // Exempelkatalogen
+  static const removeExamples = 'Ta bort exempelartiklar';
+  static const removeExamplesNone = 'Inga exempelartiklar kvar.';
+  static String removeExamplesConfirm(int count) =>
+      'Ta bort $count exempelartiklar? De hamnar i papperskorgen och går att '
+      'återställa i 30 dagar.';
+  static String removeExamplesDone(int count) =>
+      'Tog bort $count exempelartiklar.';
+
   static const teamJoinInvalidCode =
       'Ogiltig kod. Kontrollera koden och försök igen.';
   static const teamJoinNoAccess =

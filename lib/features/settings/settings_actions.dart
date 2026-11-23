@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/article_repository.dart';
 import '../../data/backup/backup_export.dart';
 import '../../data/user_message.dart';
+import '../../domain/catalog_examples.dart';
+import '../../theme/bauhaus_widgets.dart';
 import '../../providers/providers.dart';
 import '../../strings_sv.dart';
 
@@ -39,4 +42,40 @@ Future<void> exportBackup(BuildContext context, WidgetRef ref) async {
       SnackBar(content: Text(userMessage(e))),
     );
   }
+}
+
+/// Tar bort raderna som kommer från exempelkatalogen, så listan bara visar
+/// lagrets egna artiklar. Raderingen går via papperskorgen, alltså samma
+/// ångra-väg som allt annat.
+Future<void> removeExampleArticles(BuildContext context, WidgetRef ref) async {
+  final views = ref.read(articlesProvider).asData?.value ??
+      const <ArticleView>[];
+  final examples = views
+      .where((view) => isExampleArticleName(view.article.name))
+      .toList(growable: false);
+
+  if (examples.isEmpty) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text(StringsSv.removeExamplesNone)),
+    );
+    return;
+  }
+
+  final confirmed = await showBauhausConfirmDialog(
+    context: context,
+    title: StringsSv.removeExamples,
+    message: StringsSv.removeExamplesConfirm(examples.length),
+    confirmLabel: StringsSv.removeExamples,
+    destructive: true,
+  );
+  if (confirmed != true) return;
+
+  final repo = ref.read(articleRepositoryProvider);
+  for (final view in examples) {
+    await repo.deleteById(view.article.id);
+  }
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text(StringsSv.removeExamplesDone(examples.length))),
+  );
 }

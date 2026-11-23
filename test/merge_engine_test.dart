@@ -86,7 +86,7 @@ void main() {
 
   test('blandade poster sorteras och delas upp', () {
     final plan = planMerge<_Row>(
-      local: {'b': _Row(at(10)), 'c': _Row(at(1))},
+      local: {'b': _Row(at(10)), 'c': _Row(at(1)), 'd': _Row(at(1))},
       remote: {'a': _Row(at(1)), 'c': _Row(at(10))},
       deletedAt: {'d': at(5)},
       updatedAtOf: (row) => row.updatedAt,

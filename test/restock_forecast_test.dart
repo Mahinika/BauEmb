@@ -3,13 +3,13 @@ import 'package:bau_emb/domain/restock_forecast.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // November 2026: 23 = måndag, 25 = onsdag, 27 = fredag, 28 = lördag.
-final _mondayMorning = DateTime.utc(2026, 11, 23, 8);
-final _mondayAfterCutoff = DateTime.utc(2026, 11, 23, 11);
-DateTime _d(int day, [int month = 11]) => DateTime.utc(2026, month, day);
+final _mondayMorning = DateTime(2026, 11, 23, 8);
+final _mondayAfterCutoff = DateTime(2026, 11, 23, 11);
+DateTime _d(int day, [int month = 11]) => DateTime(2026, month, day);
 
 List<ConsumptionSample> _hundredPerDay() => [
-      ConsumptionSample(at: DateTime.utc(2026, 11, 10), quantity: 1000),
-      ConsumptionSample(at: DateTime.utc(2026, 11, 15), quantity: 500),
+      ConsumptionSample(at: DateTime(2026, 11, 10), quantity: 1000),
+      ConsumptionSample(at: DateTime(2026, 11, 15), quantity: 500),
     ];
 
 void main() {
@@ -80,7 +80,7 @@ void main() {
       samples: _hundredPerDay(),
       currentQuantity: 500,
       leadTime: rajapackLeadTime,
-      now: DateTime.utc(2026, 11, 21, 9),
+      now: DateTime(2026, 11, 21, 9),
     );
 
     expect(forecast.deliveryDate, _d(25));
@@ -90,10 +90,10 @@ void main() {
   test('leverans mellan räkningarna räknas inte som förbrukning', () {
     final forecast = forecastFor(
       samples: [
-        ConsumptionSample(at: DateTime.utc(2026, 11, 10), quantity: 1000),
-        ConsumptionSample(at: DateTime.utc(2026, 11, 14), quantity: 800),
-        ConsumptionSample(at: DateTime.utc(2026, 11, 16), quantity: 2000),
-        ConsumptionSample(at: DateTime.utc(2026, 11, 19), quantity: 1850),
+        ConsumptionSample(at: DateTime(2026, 11, 10), quantity: 1000),
+        ConsumptionSample(at: DateTime(2026, 11, 14), quantity: 800),
+        ConsumptionSample(at: DateTime(2026, 11, 16), quantity: 2000),
+        ConsumptionSample(at: DateTime(2026, 11, 19), quantity: 1850),
       ],
       currentQuantity: 1850,
       leadTime: rajapackLeadTime,
@@ -119,7 +119,7 @@ void main() {
 
   test('underlag med bara en räkning ger tom prognos', () {
     final forecast = forecastFor(
-      samples: [ConsumptionSample(at: DateTime.utc(2026, 11, 10), quantity: 1000)],
+      samples: [ConsumptionSample(at: DateTime(2026, 11, 10), quantity: 1000)],
       currentQuantity: 1000,
       now: _mondayMorning,
     );
@@ -162,10 +162,10 @@ void main() {
     // Lördag 28 nov blir avsändning måndag 30, framme onsdag 2 december.
     expect(
       expectedDelivery(
-        orderedAt: DateTime.utc(2026, 11, 28, 9),
+        orderedAt: DateTime(2026, 11, 28, 9),
         leadTime: rajapackLeadTime,
       ),
-      DateTime.utc(2026, 12, 2),
+      DateTime(2026, 12, 2),
     );
   });
 }

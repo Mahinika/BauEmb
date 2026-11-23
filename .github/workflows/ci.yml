@@ -60,11 +60,13 @@ jobs:
           fi
           exit "$status"
       - name: Test
+        # En hängande test ska fallera, inte blockera jobbet i timmar.
+        timeout-minutes: 15
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set +e
-          flutter test --reporter expanded 2>&1 | tee test.log
+          timeout 480 flutter test --reporter expanded --timeout 90s 2>&1 | tee test.log
           status=${PIPESTATUS[0]}
           set -e
           if [ "$status" -ne 0 ]; then
@@ -74,9 +76,14 @@ jobs:
                 echo
                 echo "Körning: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
                 echo '```'
-                grep -n -A 18 -E '^[0-9:. ]*\[E\]|Expected:|Actual:' test.log | head -n 160 || true
+                echo '--- misslyckade tester ---'
+                grep -oE 'test/[A-Za-z0-9_]+\.dart: [^[]*\[E\]' test.log | sort -u || true
+                echo '--- felkontext ---'
+                grep -B 30 -A 2 '\[E\]' test.log | head -n 200 || true
+                echo '--- början av loggen ---'
+                head -n 60 test.log
                 echo '--- slutet av loggen ---'
-                tail -n 60 test.log
+                tail -n 30 test.log
                 echo '```'
               } > test-comment.md
               gh pr comment "$GITHUB_HEAD_REF" --body-file test-comment.md || true
@@ -105,4 +112,25 @@ jobs:
         run: npm ci
       - name: Run rules tests against the emulator
         working-directory: firestore-tests
-        run: npx --yes firebase-tools emulators:exec --only firestore --project bauemb-rules-test "npm test"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set +e
+          npx --yes firebase-tools emulators:exec --only firestore \
+            --project bauemb-rules-test "npm test" 2>&1 | tee rules-test.log
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ "$status" -ne 0 ] && [ -n "$GITHUB_HEAD_REF" ]; then
+            {
+              echo "### Firestore-reglerna fallerade"
+              echo
+              echo "Körning: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+              echo '```'
+              grep -n -A 20 -E 'not ok|AssertionError|Expected|Error:' rules-test.log | head -n 140 || true
+              echo '--- slutet av loggen ---'
+              tail -n 40 rules-test.log
+              echo '```'
+            } > rules-comment.md
+            gh pr comment "$GITHUB_HEAD_REF" --body-file rules-comment.md || true
+          fi
+          exit "$status"
