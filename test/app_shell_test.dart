@@ -15,6 +15,11 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   testWidgets('AppShell visar titel och flikar', (tester) async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
+    // Telefonstorlek: appen är byggd för mobil, standardfönstret 800x600 ger
+    // layout som aldrig händer på en telefon.
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
 
     await tester.pumpWidget(
       ProviderScope(
@@ -37,6 +42,11 @@ void main() {
 
   testWidgets('inventeringsflik visar start innan session', (tester) async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
+    // Telefonstorlek: appen är byggd för mobil, standardfönstret 800x600 ger
+    // layout som aldrig händer på en telefon.
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
 
     await tester.pumpWidget(
       ProviderScope(
@@ -66,6 +76,11 @@ void main() {
 
   testWidgets('flikbyte till beställ', (tester) async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
+    // Telefonstorlek: appen är byggd för mobil, standardfönstret 800x600 ger
+    // layout som aldrig händer på en telefon.
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
 
     await tester.pumpWidget(
       ProviderScope(
