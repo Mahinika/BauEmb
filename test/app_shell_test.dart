@@ -15,7 +15,6 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   testWidgets('AppShell visar titel och flikar', (tester) async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
-    addTearDown(db.close);
 
     await tester.pumpWidget(
       ProviderScope(
@@ -30,11 +29,14 @@ void main() {
     expect(find.text(StringsSv.tabInventory), findsOneWidget);
     expect(find.text(StringsSv.tabOrder), findsOneWidget);
     expect(find.text(StringsSv.tabBoxFinder), findsOneWidget);
+    // Montera av trädet i testet: drift schemalägger en timer när strömmarna
+    // stängs, och den måste hinna köras innan testet tar slut.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
   });
 
   testWidgets('inventeringsflik visar start innan session', (tester) async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
-    addTearDown(db.close);
 
     await tester.pumpWidget(
       ProviderScope(
@@ -56,11 +58,14 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(StringsSv.finishInventory), findsOneWidget);
+    // Montera av trädet i testet: drift schemalägger en timer när strömmarna
+    // stängs, och den måste hinna köras innan testet tar slut.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
   });
 
   testWidgets('flikbyte till beställ', (tester) async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
-    addTearDown(db.close);
 
     await tester.pumpWidget(
       ProviderScope(
@@ -75,6 +80,10 @@ void main() {
 
     expect(find.text(StringsSv.toOrder), findsOneWidget);
     expect(find.text(StringsSv.nothingToOrder), findsOneWidget);
+    // Montera av trädet i testet: drift schemalägger en timer när strömmarna
+    // stängs, och den måste hinna köras innan testet tar slut.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
   });
 
   testWidgets('BauhausEmptyState renderar titel', (tester) async {
