@@ -11,7 +11,6 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   testWidgets('app visar titel', (tester) async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
-    addTearDown(db.close);
 
     await tester.pumpWidget(
       ProviderScope(
@@ -38,9 +37,11 @@ void main() {
     expect(find.text(StringsSv.appTitle), findsOneWidget);
     expect(find.text(StringsSv.tabArticles), findsOneWidget);
 
-    // Drift stänger sina strömmar med en timer i dispose: montera av trädet och
-    // pumpa en bildruta, annars klagar flutter_test på en kvarglömd timer.
+    // Drift schemalägger en timer när strömmarna stängs. Montera av trädet och
+    // stäng databasen inne i testet, annars klagar flutter_test på en
+    // kvarglömd timer när testet tar slut.
     await tester.pumpWidget(const SizedBox.shrink());
+    await tester.runAsync(db.close);
     await tester.pump();
   });
 }
