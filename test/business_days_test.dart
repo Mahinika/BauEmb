@@ -31,7 +31,8 @@ void main() {
   test('arbetsdagar räknas utan helger', () {
     expect(addBusinessDays(_d(23), 2), _d(25));
     expect(addBusinessDays(_d(20), 2), _d(24));
-    expect(addBusinessDays(_d(27), 4), _d(1, 12));
+    // Fre 27 nov + 1 = mån 30 nov, + 2 = tis 1 dec, + 4 = tors 3 dec.
+    expect(addBusinessDays(_d(27), 4), _d(3, 12));
     expect(addBusinessDays(_d(23), 0), _d(23));
   });
 
