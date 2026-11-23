@@ -82,6 +82,14 @@ service cloud.firestore {
         && teamDoc(teamId).data.ownerUid == request.auth.uid;
     }
 
+    // Lagrets ägare ska aldrig kunna låsas ute ur sitt eget lager. En avbruten
+    // migrering kan lämna kvar `users/{uid}.teamId` utan att medlemsraden
+    // skrevs; klienten lagar raden själv (TeamRepository.restoreOwnMembership),
+    // men läsningarna måste fungera redan innan dess.
+    function canAccessTeam(teamId) {
+      return isMember(teamId) || isTeamOwner(teamId);
+    }
+
     function isValidTeam(data) {
       return data.keys().hasOnly(['name', 'ownerUid', 'joinCode', 'updatedAt'])
         && data.keys().hasAll(['name', 'ownerUid', 'joinCode', 'updatedAt'])
@@ -245,7 +253,8 @@ service cloud.firestore {
       allow create, update: if isOwner(userId)
         && isValidUserProfile(request.resource.data)
         && (
-          exists(/databases/$(database)/documents/teams/$(request.resource.data.teamId)/members/$(userId))
+          teamDoc(request.resource.data.teamId).data.ownerUid == userId
+          || exists(/databases/$(database)/documents/teams/$(request.resource.data.teamId)/members/$(userId))
           || existsAfter(/databases/$(database)/documents/teams/$(request.resource.data.teamId)/members/$(userId))
         );
       allow delete: if false;
@@ -300,7 +309,7 @@ service cloud.firestore {
         && resource.data.ownerUid == request.auth.uid;
       // Members only. A joiner must go through joinCodes/{code}; reading this
       // document before joining is denied by design.
-      allow read: if isMember(teamId);
+      allow read: if canAccessTeam(teamId);
       allow create: if isAuthenticated()
         && isSafeId(teamId)
         && isValidTeam(request.resource.data)
@@ -332,38 +341,38 @@ service cloud.firestore {
       }
 
       match /articles/{articleId} {
-        allow read: if isMember(teamId);
-        allow create, update: if isMember(teamId)
+        allow read: if canAccessTeam(teamId);
+        allow create, update: if canAccessTeam(teamId)
           && isSafeId(articleId)
           && isValidArticle(request.resource.data);
-        allow delete: if isMember(teamId) && isSafeId(articleId);
+        allow delete: if canAccessTeam(teamId) && isSafeId(articleId);
       }
 
       match /sessions/{sessionId} {
-        allow read: if isMember(teamId);
-        allow create, update: if isMember(teamId)
+        allow read: if canAccessTeam(teamId);
+        allow create, update: if canAccessTeam(teamId)
           && isSafeId(sessionId)
           && isValidSession(request.resource.data);
         allow delete: if false;
       }
 
       match /lines/{lineId} {
-        allow read: if isMember(teamId);
-        allow create, update: if isMember(teamId)
+        allow read: if canAccessTeam(teamId);
+        allow create, update: if canAccessTeam(teamId)
           && isValidLine(lineId, request.resource.data);
-        allow delete: if isMember(teamId) && isValidLineId(lineId);
+        allow delete: if canAccessTeam(teamId) && isValidLineId(lineId);
       }
 
       match /tombstones/{articleId} {
-        allow read: if isMember(teamId);
-        allow create, update: if isMember(teamId)
+        allow read: if canAccessTeam(teamId);
+        allow create, update: if canAccessTeam(teamId)
           && isValidArticleTombstone(articleId, request.resource.data);
         allow delete: if false;
       }
 
       match /lineTombstones/{lineId} {
-        allow read: if isMember(teamId);
-        allow create, update: if isMember(teamId)
+        allow read: if canAccessTeam(teamId);
+        allow create, update: if canAccessTeam(teamId)
           && isValidLineTombstone(lineId, request.resource.data);
         allow delete: if false;
       }
@@ -371,8 +380,8 @@ service cloud.firestore {
       // Tombstone för en hel inventering, så "Rensa gamla inventeringar" inte
       // återuppstår från servern. Samma form som de andra tombstone-tabellerna.
       match /sessionTombstones/{sessionId} {
-        allow read: if isMember(teamId);
-        allow create, update: if isMember(teamId)
+        allow read: if canAccessTeam(teamId);
+        allow create, update: if canAccessTeam(teamId)
           && isValidSessionTombstone(sessionId, request.resource.data);
         allow delete: if false;
       }

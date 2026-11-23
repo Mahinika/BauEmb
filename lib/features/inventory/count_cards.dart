@@ -157,6 +157,9 @@ class _CountCardsState extends State<CountCards> {
                             unit: view.unit,
                             status: status,
                           ),
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.fade,
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
                             color: stockStatusColor(status),

@@ -32,6 +32,10 @@ Varje push till `master` bygger en ny release-APK (`.github/workflows/apk.yml`).
 - **Ändra mål direkt i listan**: tryck på `Mål …` i artikelkortet och skriv det nya målet — samma rad som hyllplatsen, ingen omväg via artikeldetaljen. Komma eller punkt som decimaltecken och mellanslag i talet går bra
 - **Redigera hyllplats direkt i listan**: tryck på hyllplatsen i artikelkortet (eller knappen i artikeldetaljen) och skriv den nya — bara hyllplatsraden byts ut, resten av anteckningen behålls
 - **Automatisk APK vid varje merge**: GitHub Actions bygger och publicerar en release med APK, så telefonen kan uppdateras utan att bygga lokalt
+- **Lagret lagar sig själv**: pekar kontot på ett lager där medlemsraden saknas (vanligt efter en avbruten migrering) skriver appen tillbaka raden åt lagrets ägare, och reglerna släpper in ägaren även utan medlemsrad — ingen kan låsas ute ur sitt eget lager
+- **Felbandet säger vad som nekades**: synkfelet visar vilken samling reglerna stoppade (`teams/<id>/sessionTombstones`) och erbjuder *Ange kod* direkt i bandet, så en ny inbjudningskod kan anges utan att lämna listan
+- **Ta bort exempelartiklarna** under Mer → *Ta bort exempelartiklar*: rensar raderna från exempelkatalogen via papperskorgen, så bara lagrets egna artiklar syns
+- **Korten har fast höjd**: två rader namn och en rad avvikelse reserveras alltid, så listan inte hoppar när man scrollar förbi långa namn
 - **Papperskorg**: borttagna artiklar *och räkningar* sparas lokalt i 30 dagar (de 50 senaste), går att återställa – och radering erbjuder **Ångra** direkt i kvittensen
 - **Rensa gamla inventeringar** i historiken: avslutade inventeringar äldre än 12 månader tas bort med sina räkningar, efter bekräftelse
 - **Dela inventeringsjämförelsen** som CSV (`;`-avgränsad, UTF-8 med BOM) direkt från jämförelsevyn

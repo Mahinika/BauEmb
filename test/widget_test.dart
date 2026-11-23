@@ -36,5 +36,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(StringsSv.appTitle), findsOneWidget);
     expect(find.text(StringsSv.tabArticles), findsOneWidget);
+
+    // Drift stänger sina strömmar med en timer i dispose: montera av trädet och
+    // pumpa en bildruta, annars klagar flutter_test på en kvarglömd timer.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
   });
 }

@@ -49,6 +49,11 @@ class SettingsScreen extends ConsumerWidget {
             label: StringsSv.refreshPricesTitle,
             builder: (_) => const RefreshPricesScreen(),
           ),
+          _ActionTile(
+            icon: Icons.cleaning_services_outlined,
+            label: StringsSv.removeExamples,
+            onTap: () => removeExampleArticles(context, ref),
+          ),
           const BauhausSectionHeader(label: StringsSv.settingsInventory),
           _ScreenTile(
             icon: Icons.groups_outlined,

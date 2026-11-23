@@ -181,6 +181,37 @@ test('non-member cannot read the team document', async () => {
   await assertFails(getDoc(doc(strangerDb, 'teams', teamId)));
 });
 
+test('owner without a member document can still read the team', async () => {
+  // En avbruten migrering kan lämna users/{uid}.teamId pekande på ett lager
+  // där medlemsraden aldrig skrevs. Ägaren får inte låsas ute: klienten lagar
+  // raden själv, men läsningarna måste fungera redan innan dess.
+  const teamId = 'team-g';
+  const owner = 'owner-g';
+  const code = 'OWNER123';
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore(databaseId);
+    await setDoc(doc(db, 'teams', teamId), {
+      name: 'Eget lager',
+      ownerUid: owner,
+      joinCode: code,
+      updatedAt: now(),
+    });
+    await setDoc(doc(db, 'users', owner), { teamId });
+    await setDoc(doc(db, 'teams', teamId, 'articles', 'art-g'), sampleArticle());
+  });
+
+  const ownerDb = testEnv.authenticatedContext(owner).firestore(databaseId);
+  await assertSucceeds(getDoc(doc(ownerDb, 'teams', teamId)));
+  await assertSucceeds(getDoc(doc(ownerDb, 'teams', teamId, 'articles', 'art-g')));
+  // Ägaren får skriva tillbaka sin egen medlemsrad utan inbjudningskod.
+  await assertSucceeds(
+    setDoc(doc(ownerDb, 'teams', teamId, 'members', owner), {
+      displayName: 'Owner',
+      joinedAt: now(),
+    }),
+  );
+});
+
 test('owner can create a team in the order the client uses', async () => {
   const teamId = 'team-f';
   const owner = 'owner-f';

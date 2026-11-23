@@ -125,6 +125,34 @@ class TeamRepository {
     return snap.exists;
   }
 
+  /// Ser till att [uid] finns som medlem i [teamId].
+  ///
+  /// En avbruten migrering kan lämna `users/{uid}.teamId` pekande på ett lager
+  /// där medlemsraden aldrig skrevs — då nekar reglerna allt och kontot är
+  /// utelåst. Reglerna tillåter ägaren att lägga till sig själv utan
+  /// inbjudningskod, så appen kan laga raden själv i stället för att be om en
+  /// kod som bara en medlem kan läsa.
+  ///
+  /// Returnerar true när kontot är medlem efter anropet.
+  Future<bool> restoreOwnMembership({
+    required String uid,
+    required String displayName,
+    required String teamId,
+  }) async {
+    try {
+      if (await isMember(teamId, uid)) return true;
+      final team = await _teamDoc(teamId).get();
+      if (!team.exists || team.data()?['ownerUid'] != uid) return false;
+      await _teamDoc(teamId).collection('members').doc(uid).set({
+        'displayName': _displayName(displayName),
+        'joinedAt': FieldValue.serverTimestamp(),
+      });
+      return true;
+    } on FirebaseException {
+      return false;
+    }
+  }
+
   /// Creates a team, its first member, the join-code lookup and the user's
   /// pointer to the team.
   ///
