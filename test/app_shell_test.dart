@@ -1,5 +1,8 @@
 import 'package:bau_emb/data/article_repository.dart';
 import 'package:bau_emb/data/database/database.dart';
+import 'package:bau_emb/domain/restock_forecast.dart';
+import 'package:bau_emb/domain/supplier.dart';
+import 'package:bau_emb/domain/sync_status.dart';
 import 'package:bau_emb/features/shell/app_shell.dart';
 import 'package:bau_emb/providers/providers.dart';
 import 'package:bau_emb/strings_sv.dart';
@@ -107,6 +110,16 @@ List<Override> _shellOverrides(AppDatabase db) {
     ),
     orderLinesProvider.overrideWith(
       (ref) => const AsyncData<List<OrderLineView>>([]),
+    ),
+    // Allt som läser syncMeta via drift ersätts: annars lämnar drift en timer i
+    // fejktiden och flutter_test klagar ("A Timer is still pending").
+    syncStatusProvider.overrideWith(
+      (ref) => Stream<SyncStatus>.value(
+        SyncStatus.fromMeta(const <String, String>{}),
+      ),
+    ),
+    leadTimesProvider.overrideWith(
+      (ref) => Stream<Map<Supplier, LeadTime>>.value(defaultLeadTimes),
     ),
   ];
 }

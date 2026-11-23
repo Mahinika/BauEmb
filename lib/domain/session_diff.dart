@@ -42,11 +42,18 @@ List<SessionDiff> compareSessionCounts({
     diffs.add(SessionDiff(articleId: id, before: from, after: to));
   }
   diffs.sort((a, b) {
-    final deltaA = a.delta?.abs() ?? double.infinity;
-    final deltaB = b.delta?.abs() ?? double.infinity;
-    final bySize = deltaB.compareTo(deltaA);
+    // Nya artiklar är det man letar efter först, sedan borttagna.
+    final byRank = _rank(a).compareTo(_rank(b));
+    if (byRank != 0) return byRank;
+    final bySize = (b.delta?.abs() ?? 0).compareTo(a.delta?.abs() ?? 0);
     if (bySize != 0) return bySize;
     return a.articleId.compareTo(b.articleId);
   });
   return diffs;
+}
+
+int _rank(SessionDiff diff) {
+  if (diff.isNew) return 0;
+  if (diff.isRemoved) return 1;
+  return 2;
 }

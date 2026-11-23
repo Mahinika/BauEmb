@@ -18,14 +18,19 @@ TrashedLine _line({
     articleName: 'Tejp 50 m',
     quantity: quantity,
     unit: 'piece',
-    deletedAt: deletedAt ?? DateTime.utc(2026, 1, 4, 10),
+    // Färskt datum: listan rensar poster äldre än 30 dagar.
+    deletedAt: deletedAt ?? DateTime.now(),
   );
 }
 
 void main() {
   group('JSON-kodning', () {
     test('räkningen kan sparas och läsas tillbaka', () {
-      final back = trashedLineFromJson(jsonEncode(trashedLineToJson(_line())));
+      final back = trashedLineFromJson(
+        jsonEncode(
+          trashedLineToJson(_line(deletedAt: DateTime.utc(2026, 1, 4, 10))),
+        ),
+      );
 
       expect(back, isNotNull);
       expect(back!.sessionId, 's1');
