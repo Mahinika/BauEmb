@@ -17,8 +17,15 @@ String lineDocId(InventoryLine line) =>
     lineDocIdFor(line.sessionId, line.articleId);
 
 DateTime? timestampToDateTime(Object? value) {
-  if (value is Timestamp) return value.toDate();
-  if (value is DateTime) return value;
+  // Firestores `toDate()` ger lokal tid. Vi håller oss till UTC så att
+  // jämförelser (och DateTime ==) inte beror på telefonens tidszon.
+  if (value is Timestamp) {
+    return DateTime.fromMillisecondsSinceEpoch(
+      value.millisecondsSinceEpoch,
+      isUtc: true,
+    );
+  }
+  if (value is DateTime) return value.toUtc();
   return null;
 }
 
