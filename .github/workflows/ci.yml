@@ -105,4 +105,25 @@ jobs:
         run: npm ci
       - name: Run rules tests against the emulator
         working-directory: firestore-tests
-        run: npx --yes firebase-tools emulators:exec --only firestore --project bauemb-rules-test "npm test"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set +e
+          npx --yes firebase-tools emulators:exec --only firestore \
+            --project bauemb-rules-test "npm test" 2>&1 | tee rules-test.log
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ "$status" -ne 0 ] && [ -n "$GITHUB_HEAD_REF" ]; then
+            {
+              echo "### Firestore-reglerna fallerade"
+              echo
+              echo "Körning: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+              echo '```'
+              grep -n -A 20 -E 'not ok|AssertionError|Expected|Error:' rules-test.log | head -n 140 || true
+              echo '--- slutet av loggen ---'
+              tail -n 40 rules-test.log
+              echo '```'
+            } > rules-comment.md
+            gh pr comment "$GITHUB_HEAD_REF" --body-file rules-comment.md || true
+          fi
+          exit "$status"

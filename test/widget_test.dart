@@ -4,6 +4,7 @@ import 'package:bau_emb/data/database/database.dart';
 import 'package:bau_emb/providers/providers.dart';
 import 'package:bau_emb/strings_sv.dart';
 import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 

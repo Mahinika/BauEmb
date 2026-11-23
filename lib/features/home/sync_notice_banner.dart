@@ -103,7 +103,7 @@ class _SyncNoticeBannerState extends ConsumerState<SyncNoticeBanner> {
           actions: [
             // Saknar kontot medlemskap i lagret hjälper ingen omsynk: då behövs
             // en ny inbjudningskod, och den ska gå att ange direkt här.
-            if (showSync && (cloud?.accessDenied.value ?? false))
+            if (showSync && cloud.accessDenied.value)
               TextButton(
                 style: actionStyle,
                 onPressed: _syncing ? null : _enterJoinCode,
