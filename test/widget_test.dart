@@ -1,6 +1,9 @@
 import 'package:bau_emb/app.dart';
 import 'package:bau_emb/data/article_repository.dart';
 import 'package:bau_emb/data/database/database.dart';
+import 'package:bau_emb/domain/restock_forecast.dart';
+import 'package:bau_emb/domain/supplier.dart';
+import 'package:bau_emb/domain/sync_status.dart';
 import 'package:bau_emb/providers/providers.dart';
 import 'package:bau_emb/strings_sv.dart';
 import 'package:drift/native.dart';
@@ -11,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   testWidgets('app visar titel', (tester) async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
 
     await tester.pumpWidget(
       ProviderScope(
@@ -29,6 +33,16 @@ void main() {
           orderLinesProvider.overrideWith(
             (ref) => const AsyncData<List<OrderLineView>>([]),
           ),
+          // Allt som läser syncMeta via drift ersätts: annars öppnar testet en
+          // riktig databasström och drift lämnar en timer i fejktiden.
+          syncStatusProvider.overrideWith(
+            (ref) => Stream<SyncStatus>.value(
+              SyncStatus.fromMeta(const <String, String>{}),
+            ),
+          ),
+          leadTimesProvider.overrideWith(
+            (ref) => Stream<Map<Supplier, LeadTime>>.value(defaultLeadTimes),
+          ),
         ],
         child: const BauEmbApp(),
       ),
@@ -37,11 +51,9 @@ void main() {
     expect(find.text(StringsSv.appTitle), findsOneWidget);
     expect(find.text(StringsSv.tabArticles), findsOneWidget);
 
-    // Drift schemalägger en timer när strömmarna stängs. Montera av trädet och
-    // stäng databasen inne i testet, annars klagar flutter_test på en
-    // kvarglömd timer när testet tar slut.
+    // Montera av trädet medan testet kör, så inget ligger kvar och tickar när
+    // flutter_test kontrollerar att inga timers väntar.
     await tester.pumpWidget(const SizedBox.shrink());
-    await tester.runAsync(db.close);
-    await tester.pump();
+    await tester.pumpAndSettle();
   });
 }
