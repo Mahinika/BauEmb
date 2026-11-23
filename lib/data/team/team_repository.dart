@@ -279,6 +279,25 @@ class TeamRepository {
   /// through a transform that fills in defaults and drops rows the current
   /// rules would reject — otherwise one bad document fails the whole batch
   /// with `permission-denied` and blocks the upgrade.
+  /// Flyttar kvarvarande `users/{uid}/...` till befintligt lagret om migreringen
+  /// avbröts efter att [teamId] skrevs på kontot (vanligt vid manuell lagerväg).
+  Future<bool> finishLegacyMigrationIfNeeded({
+    required String uid,
+    required String teamId,
+  }) async {
+    final legacyArticles = await _legacyArticles(uid).limit(1).get();
+    if (legacyArticles.docs.isEmpty) return false;
+
+    final teamArticles =
+        await _teamDoc(teamId).collection('articles').limit(1).get();
+    await _copyLegacyUserDataToTeam(
+      uid: uid,
+      teamId: teamId,
+      onlyMissing: teamArticles.docs.isNotEmpty,
+    );
+    return true;
+  }
+
   Future<String?> migrateLegacyPersonalData({
     required String uid,
     required String displayName,
@@ -297,28 +316,42 @@ class TeamRepository {
       teamName: teamName,
     );
 
+    await _copyLegacyUserDataToTeam(uid: uid, teamId: teamId);
+
+    return teamId;
+  }
+
+  Future<void> _copyLegacyUserDataToTeam({
+    required String uid,
+    required String teamId,
+    bool onlyMissing = false,
+  }) async {
     await _copyCollection(
       uid: uid,
       teamId: teamId,
       name: 'articles',
+      onlyMissing: onlyMissing,
       transform: (_, data) => _legacyArticle(data),
     );
     await _copyCollection(
       uid: uid,
       teamId: teamId,
       name: 'sessions',
+      onlyMissing: onlyMissing,
       transform: (_, data) => _legacySession(data),
     );
     await _copyCollection(
       uid: uid,
       teamId: teamId,
       name: 'lines',
+      onlyMissing: onlyMissing,
       transform: _legacyLine,
     );
     await _copyCollection(
       uid: uid,
       teamId: teamId,
       name: 'tombstones',
+      onlyMissing: onlyMissing,
       transform: (_, data) => {
         'kind': 'article',
         'deletedAt': _time(data['deletedAt']) ?? DateTime.now(),
@@ -328,13 +361,12 @@ class TeamRepository {
       uid: uid,
       teamId: teamId,
       name: 'lineTombstones',
+      onlyMissing: onlyMissing,
       transform: (_, data) => {
         'kind': 'line',
         'deletedAt': _time(data['deletedAt']) ?? DateTime.now(),
       },
     );
-
-    return teamId;
   }
 
   /// Copies one collection in chunks, skipping rows the transform rejects.
@@ -348,13 +380,21 @@ class TeamRepository {
     required String name,
     required Map<String, dynamic>? Function(String id, Map<String, dynamic> data)
         transform,
+    bool onlyMissing = false,
   }) async {
     final maxIdLength = name.endsWith('lines') || name == 'lineTombstones'
         ? 161
         : 80;
+    final existingIds = onlyMissing
+        ? (await _teamDoc(teamId).collection(name).get())
+            .docs
+            .map((doc) => doc.id)
+            .toSet()
+        : <String>{};
     final legacy = await _userDoc(uid).collection(name).get();
     final rows = <MapEntry<String, Map<String, dynamic>>>[];
     for (final doc in legacy.docs) {
+      if (onlyMissing && existingIds.contains(doc.id)) continue;
       if (!_isSafeId(doc.id, maxIdLength)) continue;
       final transformed = transform(doc.id, doc.data());
       if (transformed == null) continue;
