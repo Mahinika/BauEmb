@@ -23,6 +23,7 @@ import '../domain/count_priority.dart';
 import '../domain/consumption.dart';
 import '../domain/order_suggestion.dart';
 import '../domain/restock_forecast.dart';
+import '../domain/shelf_order.dart';
 import '../domain/supplier.dart';
 import '../domain/sync_status.dart';
 import '../strings_sv.dart';
@@ -318,6 +319,8 @@ void clearArticleListFilters(WidgetRef ref) {
   ref.read(supplierFilterProvider.notifier).state = SupplierFilter.all;
   ref.read(onlyToOrderFilterProvider.notifier).state = false;
   ref.read(onlyOrderNowFilterProvider.notifier).state = false;
+  ref.read(onlyCountSoonFilterProvider.notifier).state = false;
+  ref.read(shelfOrderProvider.notifier).state = false;
   ref.read(lowestCountedFirstProvider.notifier).state = false;
 }
 
@@ -329,6 +332,13 @@ final onlyBelowTargetFilterProvider = StateProvider<bool>((ref) => false);
 
 /// Visar bara artiklar som behöver beställas nu enligt förbrukningsprognosen.
 final onlyOrderNowFilterProvider = StateProvider<bool>((ref) => false);
+
+/// Visar bara artiklar som borde inventeras snart (lagret tar slut inom
+/// [countSoonDays] dagar).
+final onlyCountSoonFilterProvider = StateProvider<bool>((ref) => false);
+
+/// Sorterar listan i hyllordning (H2 före H10) i stället för bokstavsordning.
+final shelfOrderProvider = StateProvider<bool>((ref) => false);
 
 /// Sorterar listan med minst kvar först i stället för hyllordning.
 final lowestCountedFirstProvider = StateProvider<bool>((ref) => false);
@@ -380,9 +390,12 @@ List<ArticleView> filterArticleList(
   bool onlyUncounted = false,
   bool onlyBelowTarget = false,
   bool onlyOrderNow = false,
+  bool onlyCountSoon = false,
   bool lowestCountedFirst = false,
+  bool shelfOrder = false,
   Map<String, double>? sessionCounts,
   Set<String>? orderNowIds,
+  Set<String>? countSoonIds,
 }) {
   final query = searchQuery.trim();
   var result = list.where((a) => supplierFilter.matches(a.supplier));
@@ -414,6 +427,9 @@ List<ArticleView> filterArticleList(
   if (onlyOrderNow && orderNowIds != null) {
     result = result.where((a) => orderNowIds.contains(a.article.id));
   }
+  if (onlyCountSoon && countSoonIds != null) {
+    result = result.where((a) => countSoonIds.contains(a.article.id));
+  }
   if (onlyBelowTarget) {
     result = result.where((a) {
       final counted = sessionCounts != null
@@ -423,7 +439,19 @@ List<ArticleView> filterArticleList(
     });
   }
   final filtered = result.toList();
-  if (lowestCountedFirst) {
+  if (shelfOrder) {
+    // Hyllordning vinner över "minst kvar först": den följer gången i lagret.
+    filtered.sort((a, b) {
+      final byShelf = compareShelfLabels(
+        articleLocation(a.article.notes),
+        articleLocation(b.article.notes),
+      );
+      if (byShelf != 0) return byShelf;
+      return a.article.name.toLowerCase().compareTo(
+            b.article.name.toLowerCase(),
+          );
+    });
+  } else if (lowestCountedFirst) {
     // Artiklar som aldrig räknats hamnar sist: de är inte "slut".
     filtered.sort((a, b) {
       final countA = a.lastCountedQuantity ?? double.infinity;
@@ -524,6 +552,20 @@ final countPriorityProvider = Provider<List<CountPriority<ArticleView>>>((ref) {
   );
 });
 
+/// Hur många dagar framåt som räknas som "borde inventeras snart".
+const countSoonDays = 14;
+
+/// Artiklar vars lager tar slut inom [countSoonDays] dagar. Null så länge
+/// prognosen räknas, så filtret inte visar en tom lista medan underlaget hämtas.
+final countSoonArticleIdsProvider = Provider<Set<String>?>((ref) {
+  final ranked = ref.watch(countPriorityProvider);
+  if (ref.watch(restockForecastsProvider).isLoading) return null;
+  return {
+    for (final entry in ranked)
+      if (entry.daysLeft <= countSoonDays) entry.item.article.id,
+  };
+});
+
 /// Id:n för artiklar som behöver beställas nu. Null så länge prognosen räknas,
 /// så filtret inte visar en tom lista medan underlaget hämtas.
 final orderNowArticleIdsProvider = Provider<Set<String>?>((ref) {
@@ -541,6 +583,8 @@ final homeFilteredArticlesProvider = Provider<AsyncValue<List<ArticleView>>>((re
   final onlyToOrder = ref.watch(onlyToOrderFilterProvider);
   final onlyOrderNow = ref.watch(onlyOrderNowFilterProvider);
   final orderNowIds = ref.watch(orderNowArticleIdsProvider);
+  final onlyCountSoon = ref.watch(onlyCountSoonFilterProvider);
+  final countSoonIds = ref.watch(countSoonArticleIdsProvider);
   final lowestFirst = ref.watch(lowestCountedFirstProvider);
   return ref.watch(articlesProvider).whenData(
         (list) => filterArticleList(
@@ -550,6 +594,8 @@ final homeFilteredArticlesProvider = Provider<AsyncValue<List<ArticleView>>>((re
           onlyToOrder: onlyToOrder,
           onlyOrderNow: onlyOrderNow,
           orderNowIds: orderNowIds,
+          onlyCountSoon: onlyCountSoon,
+          countSoonIds: countSoonIds,
           lowestCountedFirst: lowestFirst,
         ),
       );
@@ -629,6 +675,7 @@ final inventoryFilteredArticlesProvider =
   final onlyUncounted = ref.watch(onlyUncountedFilterProvider);
   final onlyBelowTarget = ref.watch(onlyBelowTargetFilterProvider);
   final lowestFirst = ref.watch(lowestCountedFirstProvider);
+  final shelfOrder = ref.watch(shelfOrderProvider);
   final counts = ref.watch(activeSessionCountsProvider).asData?.value ?? const {};
   return ref.watch(articlesProvider).whenData(
         (list) => filterArticleList(
@@ -639,6 +686,7 @@ final inventoryFilteredArticlesProvider =
           onlyUncounted: onlyUncounted,
           onlyBelowTarget: onlyBelowTarget,
           lowestCountedFirst: lowestFirst,
+          shelfOrder: shelfOrder,
           sessionCounts: counts,
         ),
       );

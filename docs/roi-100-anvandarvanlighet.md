@@ -34,11 +34,11 @@ Utgångspunkt: appen används i handen, med handskar, i ett lager — varje extr
 ## B. Räkna i lagret (21–40)
 
 21. ✅ **Räkna per hylla med rubriker** — *M* — "HYLLA 4 · 2 av 5 räknade" delar listan i avbetningsbara block.
-22. **Hyllordning som sortering** — *S* — naturlig sortering (H2 före H10) så räkningen följer gången i lagret.
-23. **"Klar med hyllan" → nästa hylla** — *S* — ett tryck i stället för att scrolla vidare.
+22. ✅ **Hyllordning som sortering** — *S* — naturlig sortering (H2 före H10) så räkningen följer gången i lagret.
+23. ✅ **"Klar med hyllan" → nästa hylla** — *S* — ett tryck i stället för att scrolla vidare.
 24. **Förra räkningen som grå siffra i fältet** — *S* — man ser vad som ändras medan man skriver.
 25. **Nästa rad automatiskt när fältet töms** — *M* — tangentbordet stannar uppe, ingen extra touch.
-26. **"18 av 42 räknade" i verktygsfältet** — *S* — återstoden alltid synlig.
+26. ✅ **"18 av 42 räknade" i verktygsfältet** — *S* — återstoden alltid synlig.
 27. **Filtret "Endast denna hylla"** — *S* — räkna bara det man har framför sig.
 28. **Snabbknappar +1 / +5 / +10** — *S* — pallvis räkning utan tangentbord.
 29. **Förra inventeringens antal i räkningsvyn** — *S* — referens innan man skriver.

@@ -36,6 +36,10 @@ Varje push till `master` bygger en ny release-APK (`.github/workflows/apk.yml`).
 - **Felbandet säger vad som nekades**: synkfelet visar vilken samling reglerna stoppade (`teams/<id>/sessionTombstones`) och erbjuder *Ange kod* direkt i bandet, så en ny inbjudningskod kan anges utan att lämna listan
 - **Ta bort exempelartiklarna** under Mer → *Ta bort exempelartiklar*: rensar raderna från exempelkatalogen via papperskorgen, så bara lagrets egna artiklar syns
 - **Korten har fast höjd**: två rader namn och en rad avvikelse reserveras alltid, så listan inte hoppar när man scrollar förbi långa namn
+- **Filter för "Borde inventeras"** i artikellistan: visar bara artiklar vars lager tar slut inom två veckor, med antal i chipet
+- **Hyllordning som sortering** i inventeringen: naturlig sortering (`H2` före `H10`) så räkningen följer gången i lagret, och **Nästa hylla** hoppar till första oräknade på nästa hylla – `3 hyllor kvar` står i verktygsfältet
+- **Fast signeringsnyckel**: CI signerar APK:n med samma nyckel varje gång, så en ny version installeras rakt över den gamla i stället för att nekas
+- **Städning av gamla appens artiklar**: Mer → *Ta bort artiklar från gamla appen* tar bort rader som kom med från den tidigare versionens `users/{uid}/articles`, via papperskorgen. Tombstonen hindrar migreringen från att lägga tillbaka dem vid nästa inloggning
 - **Borde inventeras snart**: inventeringsfliken visar, innan inventeringen startar, artiklarna sorterade efter **när lagret tar slut** — `2 d` i rött när det är akut, `7 d` i gult, annars grått — med hyllplats och kvarvarande antal. Ett tryck startar inventeringen direkt på den artikeln
 - **Översiktsrad i artikellistan**: `42 artiklar · 3 under mål · 5 att beställa nu` — hela lagret på en rad, och delar som är noll utelämnas så raden är kort när allt är som det ska
 - **Räkna hylla för hylla**: inventeringslistan delas in i hyllblock med rubriken `HYLLA 4 · 2 av 5 räknade`, så lagret kan betas av i den ordning man går

@@ -195,4 +195,40 @@ void main() {
     // Aldrig räknade artiklar hamnar sist.
     expect(filtered.map((v) => v.article.id).toList(), ['2', '4', '1', '3']);
   });
+
+  test('filterArticleList visar bara artiklar som borde inventeras', () {
+    final list = [
+      _view(id: '1', name: 'Kartong A', sku: 'K100'),
+      _view(id: '2', name: 'Pall B', sku: 'P200'),
+    ];
+
+    final filtered = filterArticleList(
+      list,
+      supplierFilter: SupplierFilter.all,
+      searchQuery: '',
+      onlyToOrder: false,
+      onlyCountSoon: true,
+      countSoonIds: {'2'},
+    );
+
+    expect(filtered.map((v) => v.article.id).toList(), ['2']);
+  });
+
+  test('filterArticleList sorterar i hyllordning när den är på', () {
+    final list = [
+      _view(id: '1', name: 'B', sku: 'K1', notes: 'H10'),
+      _view(id: '2', name: 'A', sku: 'K2', notes: 'H2'),
+      _view(id: '3', name: 'C', sku: 'K3'),
+    ];
+
+    final filtered = filterArticleList(
+      list,
+      supplierFilter: SupplierFilter.all,
+      searchQuery: '',
+      onlyToOrder: false,
+      shelfOrder: true,
+    );
+
+    expect(filtered.map((v) => v.article.id).toList(), ['2', '1', '3']);
+  });
 }

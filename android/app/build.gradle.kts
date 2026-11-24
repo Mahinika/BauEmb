@@ -1,8 +1,22 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
     id("com.google.gms.google-services")
+}
+
+// Fast signeringsnyckel: Android vägrar installera en uppdatering över en app
+// som är signerad med en annan nyckel. CI lägger dit release-signing.properties
+// (och nyckeln) innan bygget; finns de inte – t.ex. vid `flutter run` lokalt –
+// faller vi tillbaka på debug-nyckeln så att inget går sönder.
+val signingPropertiesFile = project.file("release-signing.properties")
+val signingProperties = Properties()
+val hasReleaseKey = signingPropertiesFile.exists()
+if (hasReleaseKey) {
+    FileInputStream(signingPropertiesFile).use { signingProperties.load(it) }
 }
 
 android {
@@ -27,11 +41,26 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (hasReleaseKey) {
+            create("release") {
+                storeFile = project.file(signingProperties.getProperty("storeFile"))
+                storePassword = signingProperties.getProperty("storePassword")
+                keyAlias = signingProperties.getProperty("keyAlias")
+                keyPassword = signingProperties.getProperty("keyPassword")
+                storeType = "PKCS12"
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (hasReleaseKey) {
+                signingConfigs.getByName("release")
+            } else {
+                // Utan fast nyckel: debug-nyckeln, som förut.
+                signingConfigs.getByName("debug")
+            }
         }
     }
 }

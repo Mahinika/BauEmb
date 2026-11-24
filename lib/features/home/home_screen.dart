@@ -42,6 +42,9 @@ class HomeScreen extends ConsumerWidget {
     final searchQuery = ref.watch(homeSearchQueryProvider);
     final onlyToOrder = ref.watch(onlyToOrderFilterProvider);
     final onlyOrderNow = ref.watch(onlyOrderNowFilterProvider);
+    final onlyCountSoon = ref.watch(onlyCountSoonFilterProvider);
+    final countSoonCount =
+        (ref.watch(countSoonArticleIdsProvider) ?? const <String>{}).length;
     final orderNowCount = ref.watch(restockForecastsProvider).maybeWhen(
           data: (forecasts) =>
               forecasts.values.where((forecast) => forecast.orderNow).length,
@@ -71,6 +74,7 @@ class HomeScreen extends ConsumerWidget {
       filter != SupplierFilter.all,
       onlyToOrder,
       onlyOrderNow,
+      onlyCountSoon,
       ref.watch(lowestCountedFirstProvider),
     ].where((active) => active).length;
 
@@ -171,6 +175,19 @@ class HomeScreen extends ConsumerWidget {
                           .read(onlyOrderNowFilterProvider.notifier)
                           .state = selected,
                     ),
+                    if (countSoonCount > 0) ...[
+                      const SizedBox(width: BauhausSpacing.sm),
+                      FilterChip(
+                        label: Text(
+                          StringsSv.filterCountSoonWithCount(countSoonCount),
+                        ),
+                        selected: onlyCountSoon,
+                        showCheckmark: false,
+                        onSelected: (selected) => ref
+                            .read(onlyCountSoonFilterProvider.notifier)
+                            .state = selected,
+                      ),
+                    ],
                     const SizedBox(width: BauhausSpacing.sm),
                     FilterChip(
                       label: const Text(StringsSv.sortLowestFirst),

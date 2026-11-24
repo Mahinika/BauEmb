@@ -79,3 +79,62 @@ Future<void> removeExampleArticles(BuildContext context, WidgetRef ref) async {
     SnackBar(content: Text(StringsSv.removeExamplesDone(examples.length))),
   );
 }
+
+/// Tar bort de artiklar som ligger kvar i appens gamla `users/{uid}/articles`
+/// och som därför kopierades in i lagret vid uppgraderingen.
+///
+/// Raderingen går via papperskorgen, och tombstonen som skrivs ser till att
+/// migreringen inte lägger tillbaka dem vid nästa inloggning.
+Future<void> removeLegacyArticles(BuildContext context, WidgetRef ref) async {
+  final uid = ref.read(authUserProvider).asData?.value?.uid;
+  if (uid == null) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text(StringsSv.removeLegacyNeedsLogin)),
+    );
+    return;
+  }
+
+  Set<String> legacyIds;
+  try {
+    legacyIds = await ref.read(teamRepositoryProvider).legacyArticleIds(uid);
+  } catch (e) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(userMessage(e))),
+    );
+    return;
+  }
+
+  final views = ref.read(articlesProvider).asData?.value ??
+      const <ArticleView>[];
+  final legacy = views
+      .where((view) => legacyIds.contains(view.article.id))
+      .toList(growable: false);
+  if (legacy.isEmpty) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text(StringsSv.removeLegacyNone)),
+    );
+    return;
+  }
+
+  if (!context.mounted) return;
+  final confirmed = await showBauhausConfirmDialog(
+    context: context,
+    title: StringsSv.removeLegacy,
+    message: StringsSv.removeLegacyConfirm(legacy.length),
+    confirmLabel: StringsSv.removeLegacy,
+    destructive: true,
+  );
+  if (confirmed != true) return;
+
+  final repo = ref.read(articleRepositoryProvider);
+  for (final view in legacy) {
+    await repo.deleteById(view.article.id);
+  }
+  ref.invalidate(articlesProvider);
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text(StringsSv.removeLegacyDone(legacy.length))),
+  );
+}

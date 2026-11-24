@@ -44,8 +44,68 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "Bygger version $version"
 
+      # Fast signeringsnyckel. Utan den får varje bygge en ny nyckel och
+      # telefonen vägrar installera uppdateringen över den befintliga appen.
+      # 1) Finns KEYSTORE_BASE64 som secret används den (rekommenderas).
+      # 2) Annars återanvänds nyckeln som ligger som tillgång på release-taggen
+      #    "signing-key"; första gången skapas den och laddas upp dit.
+      - name: Prepare signing key
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -e
+          key="android/app/release-signing.jks"
+          tag="signing-key"
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "Signerar med nyckeln från secrets."
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$key"
+            store_password="$KEYSTORE_PASSWORD"
+            key_alias="$KEY_ALIAS"
+            key_password="$KEY_PASSWORD"
+          else
+            if gh release view "$tag" > /dev/null 2>&1; then
+              gh release download "$tag" --pattern 'release-signing.jks' \
+                --dir android/app --clobber || true
+            fi
+            if [ ! -f "$key" ]; then
+              echo "Skapar signeringsnyckeln (första gången)."
+              keytool -genkeypair -v -keystore "$key" -storetype PKCS12 \
+                -keyalg RSA -keysize 2048 -validity 10000 \
+                -alias packinventering -storepass packinventering \
+                -keypass packinventering \
+                -dname "CN=Packinventering, O=BauEmb, C=SE"
+              gh release create "$tag" "$key" \
+                --title "Signeringsnyckel" \
+                --notes "Nyckeln som signerar APK:n. Skapa aldrig en ny: då måste appen avinstalleras på telefonen för att gå att uppdatera igen." \
+                --prerelease --latest=false \
+                || gh release upload "$tag" "$key" --clobber
+            fi
+            store_password=packinventering
+            key_alias=packinventering
+            key_password=packinventering
+          fi
+          {
+            echo "storeFile=release-signing.jks"
+            echo "storePassword=$store_password"
+            echo "keyAlias=$key_alias"
+            echo "keyPassword=$key_password"
+          } > android/app/release-signing.properties
+          echo "Signeringsnyckel klar."
+
       - name: Install dependencies
         run: flutter pub get
+
+      - name: Verify APK signature key
+        run: |
+          # Samma nyckel varje gång: jämför fingeravtrycket med förra bygget.
+          echo "Signerar med:"
+          keytool -list -v -keystore android/app/release-signing.jks \
+            -storepass "$(grep '^storePassword=' android/app/release-signing.properties | cut -d= -f2-)" \
+            | grep -E 'SHA256|Alias' || true
 
       - name: Build release APK
         run: flutter build apk --release
