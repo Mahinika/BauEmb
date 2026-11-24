@@ -31,6 +31,22 @@ String formatShortStamp(DateTime value, {DateTime? now}) {
   return sameDay ? formatTime(local) : formatDate(local);
 }
 
+/// "i dag", "i går", "för 3 dagar sedan" – och datum när det ligger längre
+/// bort än en vecka. Dagar räknas på kalenderdygn, inte på 24-timmarsklocka,
+/// så en räkning klockan 23:50 i går blir "i går" hela dagen i dag.
+String formatRelativeDay(DateTime value, {DateTime? now}) {
+  final local = value.toLocal();
+  final reference = (now ?? DateTime.now()).toLocal();
+  // UTC-dygn för aritmetiken: då påverkar sommartidsskiftet inte antalet dagar.
+  final day = DateTime.utc(local.year, local.month, local.day);
+  final today = DateTime.utc(reference.year, reference.month, reference.day);
+  final days = today.difference(day).inDays;
+  if (days == 0) return 'i dag';
+  if (days == 1) return 'i går';
+  if (days > 1 && days < 7) return 'för $days dagar sedan';
+  return formatDate(local);
+}
+
 const _weekdaysSv = ['mån', 'tis', 'ons', 'tors', 'fre', 'lör', 'sön'];
 const _monthsSv = [
   'jan',

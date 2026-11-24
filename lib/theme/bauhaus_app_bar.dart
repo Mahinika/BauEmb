@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../features/home/sync_status_dot.dart';
 import 'bauhaus_chrome.dart';
 import 'bauhaus_theme.dart';
 
@@ -41,7 +42,9 @@ class BauhausAppBar extends StatelessWidget implements PreferredSizeWidget {
           leading: leading,
           automaticallyImplyLeading: automaticallyImplyLeading,
           title: title,
-          actions: actions,
+          // Synkstatus först i varje apprad: en färg räcker för att se om
+          // något ligger kvar på telefonen.
+          actions: [const SyncStatusDot(), ...?actions],
           bottom: bottom,
           shape: const Border(
             bottom: BorderSide(color: BauhausColors.divider, width: 1),

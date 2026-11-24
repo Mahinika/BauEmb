@@ -11,10 +11,10 @@ Utgångspunkt: appen används i handen, med handskar, i ett lager — varje extr
 ## A. Listan och korten (1–20)
 
 1. **Sökraden följer med vid scroll** — *S* — i dag scrollar sökfältet bort och man får dra upp till toppen för varje sökning.
-2. **Dra ner för att synka** — *S* — pull-to-refresh med "Synkad 12:04" i samma rad; slipper menybesök.
+2. ✅ **Dra ner för att synka** — *S* — pull-to-refresh med "Synkad 12:04" i samma rad; slipper menybesök.
 3. **Statusrad i en rad överst** — *S* — "42 artiklar · 3 under mål · synkad 12:04" ger läget utan att läsa korten.
 4. ✅ **Knapp för att ta bort exempelartiklarna** — *S* — `seed_catalog.json` har två "Exempel…"-rader som förvirrar vid första import.
-5. **Relativ tid på senaste räkning** — *S* — "för 3 dagar sedan" läses snabbare än ett datum.
+5. ✅ **Relativ tid på senaste räkning** — *S* — "för 3 dagar sedan" läses snabbare än ett datum.
 6. **Enheten alltid med i siffran** — *S* — "Mål 4 pall" ska stå som pall, inte som naken siffra.
 7. **Långtryck på artikelnumret kopierar** — *S* — med kvittens, i stället för att gå in i detaljvyn.
 8. **Snabbmeny på långtryck** — *M* — "Räkna · Ändra mål · Ändra hylla · Kopiera nr" i stället för att långtryck alltid startar räkning.
@@ -22,18 +22,18 @@ Utgångspunkt: appen används i handen, med handskar, i ett lager — varje extr
 10. **Skeletons i stället för tom yta** — *S* — laddning känns kortare och man ser att något händer.
 11. **Haptisk bekräftelse när ett antal sparats** — *S* — känns i handen att räkningen gick igenom.
 12. **Ångra direkt i kvittensen efter snabbregistrering** — *S* — samma mönster som i inventeringen, i stället för att öppna historiken.
-13. **Synkprick i appraden** — *S* — grön/gul/röd med text vid tryck; status utan meny.
+13. ✅ **Synkprick i appraden** — *S* — grön/gul/röd med text vid tryck; status utan meny.
 14. **Senaste sökningarna som chips** — *M* — "h4" och liknande återkommer; ett tryck i stället för att skriva.
 15. **Antal på filterchipsen** — *S* — "Att beställa (7)", "Under mål (3)" visar effekten innan man trycker.
 16. **Sorteringen kommer ihåg sig** — *S* — vyvalet sparas redan i `syncMeta`; gör samma för sortering.
-17. **"Rensa alla filter" när flera är aktiva** — *S* — i dag får man leta vilka chips som lyser.
+17. ✅ **"Rensa alla filter" när flera är aktiva** — *S* — i dag får man leta vilka chips som lyser.
 18. ✅ **Stabil korthöjd** — *S* — reserverad plats för hylla/mål/avvikelse så listan inte hoppar när data kommer.
 19. **Teckenstorlek 1,0 / 1,15 / 1,3** — *M* — läsbarhet på armlängd i lagerljus.
 20. **Ikon utöver färg för avvikelse** — *M* — pil upp/ner + färg, så status funkar för färgblinda.
 
 ## B. Räkna i lagret (21–40)
 
-21. **Räkna per hylla med rubriker** — *M* — "HYLLA 4 · 2 av 5 räknade" delar listan i avbetningsbara block.
+21. ✅ **Räkna per hylla med rubriker** — *M* — "HYLLA 4 · 2 av 5 räknade" delar listan i avbetningsbara block.
 22. **Hyllordning som sortering** — *S* — naturlig sortering (H2 före H10) så räkningen följer gången i lagret.
 23. **"Klar med hyllan" → nästa hylla** — *S* — ett tryck i stället för att scrolla vidare.
 24. **Förra räkningen som grå siffra i fältet** — *S* — man ser vad som ändras medan man skriver.
