@@ -309,11 +309,15 @@ final onlyToOrderFilterProvider = StateProvider<bool>((ref) => false);
 /// Aktiv flik i [AppShell]: 0 artiklar, 1 inventera, 2 beställ, 3 lådor.
 final shellTabProvider = StateProvider<int>((ref) => 0);
 
+/// Nollställer allt som kan dölja artiklar – sökning, leverantör, "att
+/// beställa", "beställ nu" och sorteringen – så listan blir komplett igen.
 void clearArticleListFilters(WidgetRef ref) {
   ref.read(homeSearchQueryProvider.notifier).state = '';
   ref.read(inventorySearchQueryProvider.notifier).state = '';
   ref.read(supplierFilterProvider.notifier).state = SupplierFilter.all;
   ref.read(onlyToOrderFilterProvider.notifier).state = false;
+  ref.read(onlyOrderNowFilterProvider.notifier).state = false;
+  ref.read(lowestCountedFirstProvider.notifier).state = false;
 }
 
 final onlyUncountedFilterProvider = StateProvider<bool>((ref) => false);

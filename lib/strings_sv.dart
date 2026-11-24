@@ -326,6 +326,13 @@ abstract final class StringsSv {
   static String pendingDeletes(int count) => count == 1
       ? '1 radering väntar på uppkoppling'
       : '$count raderingar väntar på uppkoppling';
+  static const syncStatusTooltip = 'Synkstatus';
+  static const syncNever = 'Inte synkad än';
+  static const clearAllFilters = 'Rensa alla filter';
+  static const shelfNoLocation = 'Utan hylla';
+  static String shelfCounted(int counted, int total) =>
+      '$counted av $total räknade';
+  static const pullToRefreshHint = 'Dra ner för att synka';
   static const onTheWay = 'På väg';
   static String orderSupplierCount(int count) =>
       count == 1 ? '1 artikel' : '$count artiklar';

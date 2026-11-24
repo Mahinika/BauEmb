@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/article_repository.dart';
+import '../../data/sync/cloud_sync.dart';
+import '../../data/user_message.dart';
 import '../../domain/inventory_math.dart';
 import '../../domain/inventory_status.dart';
 import '../../domain/inventory_unit.dart';
@@ -55,6 +57,14 @@ class HomeScreen extends ConsumerWidget {
           orElse: () => 0,
         );
     final useCards = prefersCards(ref, MediaQuery.sizeOf(context).width);
+    // Flera filter samtidigt är svårt att reda ut – då erbjuds en väg tillbaka.
+    final activeFilters = [
+      searchQuery.trim().isNotEmpty,
+      filter != SupplierFilter.all,
+      onlyToOrder,
+      onlyOrderNow,
+      ref.watch(lowestCountedFirstProvider),
+    ].where((active) => active).length;
 
     return Scaffold(
       appBar: BauhausAppBar(
@@ -107,6 +117,16 @@ class HomeScreen extends ConsumerWidget {
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
+                    if (activeFilters >= 2)
+                      Padding(
+                        padding:
+                            const EdgeInsets.only(right: BauhausSpacing.sm),
+                        child: ActionChip(
+                          avatar: const Icon(Icons.filter_alt_off, size: 18),
+                          label: const Text(StringsSv.clearAllFilters),
+                          onPressed: () => clearArticleListFilters(ref),
+                        ),
+                      ),
                     ...SupplierFilter.values.map((f) {
                       final selected = filter == f;
                       return Padding(
@@ -164,145 +184,180 @@ class HomeScreen extends ConsumerWidget {
             ],
           ),
           Expanded(
-            child: articlesAsync.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => BauhausErrorState(
-                error: e,
-                onRetry: () {
-                  ref.invalidate(bootstrapProvider);
-                  ref.invalidate(articlesProvider);
-                },
-              ),
-              data: (articles) {
-                if (articles.isEmpty) {
-                  final catalogEmpty = catalogAsync.maybeWhen(
-                    data: (list) => list.isEmpty,
-                    orElse: () => false,
-                  );
-                  final filtersActive = articleListFiltersActive(
-                    searchQuery: searchQuery,
-                    supplierFilter: filter,
-                    onlyToOrder: onlyToOrder,
-                  );
-                  if (catalogEmpty || !filtersActive) {
-                    return const CatalogEmptyState();
+            child: RefreshIndicator(
+              onRefresh: () => _pullToRefresh(context, ref),
+              child: articlesAsync.when(
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (e, _) => BauhausErrorState(
+                  error: e,
+                  onRetry: () {
+                    ref.invalidate(bootstrapProvider);
+                    ref.invalidate(articlesProvider);
+                  },
+                ),
+                data: (articles) {
+                  if (articles.isEmpty) {
+                    final catalogEmpty = catalogAsync.maybeWhen(
+                      data: (list) => list.isEmpty,
+                      orElse: () => false,
+                    );
+                    final filtersActive = articleListFiltersActive(
+                      searchQuery: searchQuery,
+                      supplierFilter: filter,
+                      onlyToOrder: onlyToOrder,
+                    );
+                    if (catalogEmpty || !filtersActive) {
+                      return const CatalogEmptyState();
+                    }
+                    return const FilteredEmptyState();
                   }
-                  return const FilteredEmptyState();
-                }
-                if (useCards) {
-                  return ArticleCards(
-                    articles: articles,
-                    onTap: (view) => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => ArticleDetailScreen(
-                          articleId: view.article.id,
+                  if (useCards) {
+                    return ArticleCards(
+                      articles: articles,
+                      onTap: (view) => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => ArticleDetailScreen(
+                            articleId: view.article.id,
+                          ),
                         ),
                       ),
-                    ),
-                    onQuickCount: session == null
-                        ? null
-                        : (view) => showQuickCountSheet(context, view),
-                    onEditLocation: (view) =>
-                        showLocationEditor(context, ref, view.article),
-                    onEditTarget: (view) =>
-                        showTargetEditor(context, ref, view),
-                  );
-                }
-                return LayoutBuilder(
-                  builder: (context, constraints) {
-                    final showSupplier = filter == SupplierFilter.all;
-                    final kinds = [
-                      _HomeCol.sku,
-                      _HomeCol.deviation,
-                      _HomeCol.target,
-                      _HomeCol.latest,
-                      _HomeCol.price,
-                      if (showSupplier) _HomeCol.supplier,
-                    ];
-                    final fixed = kinds.fold<double>(
-                      0,
-                      (sum, kind) => sum + _colWidth(kind),
+                      onQuickCount: session == null
+                          ? null
+                          : (view) => showQuickCountSheet(context, view),
+                      onEditLocation: (view) =>
+                          showLocationEditor(context, ref, view.article),
+                      onEditTarget: (view) =>
+                          showTargetEditor(context, ref, view),
                     );
-                    final nameWidth = math.max(
-                      120.0,
-                      constraints.maxWidth - fixed,
-                    );
-                    return SheetTable(
-                      rowCount: articles.length,
-                      frozenLabel: StringsSv.name,
-                      frozenWidth: nameWidth,
-                      rowStatus: (row) {
-                        final view = articles[row];
-                        final counted = view.lastCountedQuantity;
-                        final delta = inventoryDelta(
-                          targetQuantity: view.article.targetQuantity,
-                          countedQuantity: counted,
-                        );
-                        if (counted == null) return StockStatus.unknown;
-                        return StockStatus.fromDelta(delta);
-                      },
-                      onRowTap: (row) {
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => ArticleDetailScreen(
-                              articleId: articles[row].article.id,
-                            ),
-                          ),
-                        );
-                      },
-                      columns: [
-                        for (final kind in kinds)
-                          SheetColumn(
-                            label: _colLabel(kind),
-                            width: _colWidth(kind),
-                            align: _colAlign(kind),
-                          ),
-                      ],
-                      frozenCell: (context, row) {
-                        final view = articles[row];
-                        final a = view.article;
-                        final ppp = a.piecesPerPallet;
-                        final subtitle = ppp != null &&
-                                view.unit == InventoryUnit.pallet
-                            ? StringsSv.piecesPerPalletShort(ppp)
-                            : null;
-                        Widget nameCell;
-                        if (!a.manualOrder) {
-                          nameCell = SheetText(a.name);
-                        } else {
-                          nameCell = Row(
-                            children: [
-                              Icon(
-                                Icons.shopping_cart_outlined,
-                                size: 16,
-                                color: BauhausColors.statusUnder,
+                  }
+                  return LayoutBuilder(
+                    builder: (context, constraints) {
+                      final showSupplier = filter == SupplierFilter.all;
+                      final kinds = [
+                        _HomeCol.sku,
+                        _HomeCol.deviation,
+                        _HomeCol.target,
+                        _HomeCol.latest,
+                        _HomeCol.price,
+                        if (showSupplier) _HomeCol.supplier,
+                      ];
+                      final fixed = kinds.fold<double>(
+                        0,
+                        (sum, kind) => sum + _colWidth(kind),
+                      );
+                      final nameWidth = math.max(
+                        120.0,
+                        constraints.maxWidth - fixed,
+                      );
+                      return SheetTable(
+                        rowCount: articles.length,
+                        frozenLabel: StringsSv.name,
+                        frozenWidth: nameWidth,
+                        rowStatus: (row) {
+                          final view = articles[row];
+                          final counted = view.lastCountedQuantity;
+                          final delta = inventoryDelta(
+                            targetQuantity: view.article.targetQuantity,
+                            countedQuantity: counted,
+                          );
+                          if (counted == null) return StockStatus.unknown;
+                          return StockStatus.fromDelta(delta);
+                        },
+                        onRowTap: (row) {
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => ArticleDetailScreen(
+                                articleId: articles[row].article.id,
                               ),
-                              const SizedBox(width: BauhausSpacing.xs),
-                              Expanded(child: SheetText(a.name)),
+                            ),
+                          );
+                        },
+                        columns: [
+                          for (final kind in kinds)
+                            SheetColumn(
+                              label: _colLabel(kind),
+                              width: _colWidth(kind),
+                              align: _colAlign(kind),
+                            ),
+                        ],
+                        frozenCell: (context, row) {
+                          final view = articles[row];
+                          final a = view.article;
+                          final ppp = a.piecesPerPallet;
+                          final subtitle = ppp != null &&
+                                  view.unit == InventoryUnit.pallet
+                              ? StringsSv.piecesPerPalletShort(ppp)
+                              : null;
+                          Widget nameCell;
+                          if (!a.manualOrder) {
+                            nameCell = SheetText(a.name);
+                          } else {
+                            nameCell = Row(
+                              children: [
+                                Icon(
+                                  Icons.shopping_cart_outlined,
+                                  size: 16,
+                                  color: BauhausColors.statusUnder,
+                                ),
+                                const SizedBox(width: BauhausSpacing.xs),
+                                Expanded(child: SheetText(a.name)),
+                              ],
+                            );
+                          }
+                          if (subtitle == null) return nameCell;
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              nameCell,
+                              SheetText(subtitle, muted: true, maxLines: 1),
                             ],
                           );
-                        }
-                        if (subtitle == null) return nameCell;
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            nameCell,
-                            SheetText(subtitle, muted: true, maxLines: 1),
-                          ],
-                        );
-                      },
-                      cellBuilder: (context, row, column) {
-                        return _homeCell(articles[row], kinds[column]);
-                      },
-                    );
-                  },
-                );
-              },
+                        },
+                        cellBuilder: (context, row, column) {
+                          return _homeCell(articles[row], kinds[column]);
+                        },
+                      );
+                    },
+                  );
+                },
+              ),
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Drar ner för att synka – samma väg som bandets "Synka nu", men med tummen
+/// där man redan är. Utan konto läses bara den lokala databasen om.
+Future<void> _pullToRefresh(BuildContext context, WidgetRef ref) async {
+  final cloud = ref.read(cloudSyncProvider);
+  try {
+    if (cloud != null) {
+      await cloud.pullAndMerge(ref.read(databaseProvider));
+      ref.read(syncNoticeProvider).value = null;
+    }
+    ref.invalidate(bootstrapProvider);
+    ref.invalidate(articlesProvider);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          cloud == null ? StringsSv.syncOffline : StringsSv.syncSuccess,
+        ),
+      ),
+    );
+  } on CloudSyncException catch (e) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(e.message)),
+    );
+  } catch (e) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(userMessage(e))),
     );
   }
 }

@@ -517,7 +517,7 @@ class _UsageSection extends ConsumerWidget {
                 const SizedBox(height: BauhausSpacing.xs),
                 for (var i = 0; i < history.length && i < _historyRows; i++)
                   BauhausInfoRow(
-                    label: formatDate(history[i].countedAt),
+                    label: formatRelativeDay(history[i].countedAt),
                     value: formatQuantity(history[i].quantity, unit),
                     showDivider: i < history.length - 1 && i < _historyRows - 1,
                   ),
