@@ -81,3 +81,46 @@ List<ShelfRow> shelfRowsFor({
   }
   return rows;
 }
+
+/// En hylla och vilka artiklar (index i listan) som ligger på den.
+class ShelfGroup {
+  const ShelfGroup({required this.shelf, required this.articleIndexes});
+
+  final String shelf;
+  final List<int> articleIndexes;
+
+  int countedCount(bool Function(int index) isCounted) =>
+      articleIndexes.where(isCounted).length;
+
+  bool isDone(bool Function(int index) isCounted) =>
+      countedCount(isCounted) == articleIndexes.length;
+}
+
+/// Hyllorna i listans ordning, med sina artikelindex.
+///
+/// Tom lista när allt ligger på samma hylla (eller saknar hylla) – då finns
+/// inget att hoppa mellan.
+List<ShelfGroup> shelfGroupsFor({
+  required int articleCount,
+  required String? Function(int index) locationOf,
+  String unplacedLabel = 'Utan hylla',
+}) {
+  final order = <String>[];
+  final byLabel = <String, List<int>>{};
+  for (var i = 0; i < articleCount; i++) {
+    final raw = locationOf(i)?.trim();
+    final label = (raw == null || raw.isEmpty) ? unplacedLabel : raw;
+    byLabel.putIfAbsent(label, () {
+      order.add(label);
+      return <int>[];
+    }).add(i);
+  }
+  if (order.length < 2) return const [];
+  return [
+    for (final label in [
+      ...order.where((label) => label != unplacedLabel),
+      if (order.contains(unplacedLabel)) unplacedLabel,
+    ])
+      ShelfGroup(shelf: label, articleIndexes: byLabel[label]!),
+  ];
+}

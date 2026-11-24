@@ -349,6 +349,15 @@ class TeamRepository {
     return teamId;
   }
 
+  /// Id:n som ligger kvar i den gamla `users/{uid}/...`-strukturen.
+  ///
+  /// Används för att kunna erbjuda en städning av de rader som en tidigare
+  /// version kopierade in i lagret.
+  Future<Set<String>> legacyArticleIds(String uid) async {
+    final docs = await _legacyArticles(uid).get();
+    return docs.docs.map((doc) => doc.id).toSet();
+  }
+
   Future<void> _copyLegacyUserDataToTeam({
     required String uid,
     required String teamId,
@@ -419,10 +428,15 @@ class TeamRepository {
             .map((doc) => doc.id)
             .toSet()
         : <String>{};
+    // Rader som användaren raderat i lagret finns kvar som tombstone. Utan den
+    // här kontrollen kopierades de tillbaka vid nästa inloggning, så en
+    // städning aldrig bet.
+    final tombstoneIds = await _tombstonedIds(teamId, name);
     final legacy = await _userDoc(uid).collection(name).get();
     final rows = <MapEntry<String, Map<String, dynamic>>>[];
     for (final doc in legacy.docs) {
       if (onlyMissing && existingIds.contains(doc.id)) continue;
+      if (tombstoneIds.contains(doc.id)) continue;
       if (!_isSafeId(doc.id, maxIdLength)) continue;
       final transformed = transform(doc.id, doc.data());
       if (transformed == null) continue;
@@ -440,6 +454,19 @@ class TeamRepository {
       }
       await batch.commit();
     }
+  }
+
+  /// Id:n som raderats i lagret (tombstones) för en samling.
+  Future<Set<String>> _tombstonedIds(String teamId, String collection) async {
+    final tombstones = switch (collection) {
+      'articles' => 'tombstones',
+      'lines' => 'lineTombstones',
+      'sessions' => 'sessionTombstones',
+      _ => null,
+    };
+    if (tombstones == null) return const {};
+    final docs = await _teamDoc(teamId).collection(tombstones).get();
+    return docs.docs.map((doc) => doc.id).toSet();
   }
 
   Map<String, dynamic>? _legacyArticle(Map<String, dynamic> data) {

@@ -71,6 +71,8 @@ void main() {
     );
   });
 
+  shelfGroupsTests();
+
   test('tom lista ger inga rader', () {
     expect(
       shelfRowsFor(
@@ -80,5 +82,38 @@ void main() {
       ),
       isEmpty,
     );
+  });
+}
+
+void shelfGroupsTests() {
+  test('grupper följer listans ordning och Utan hylla hamnar sist', () {
+    final locations = <int, String?>{0: 'H9', 1: 'H2', 2: 'H9', 3: null};
+
+    final groups = shelfGroupsFor(
+      articleCount: 4,
+      locationOf: (i) => locations[i],
+    );
+
+    expect(groups.map((group) => group.shelf), ['H9', 'H2', 'Utan hylla']);
+    expect(groups.first.articleIndexes, [0, 2]);
+    expect(groups.last.articleIndexes, [3]);
+  });
+
+  test('en enda hylla ger inga grupper', () {
+    expect(
+      shelfGroupsFor(articleCount: 2, locationOf: (i) => 'Hylla 4'),
+      isEmpty,
+    );
+  });
+
+  test('räknade artiklar per grupp', () {
+    final groups = shelfGroupsFor(
+      articleCount: 3,
+      locationOf: (i) => i == 2 ? 'H2' : 'H1',
+    );
+
+    expect(groups.first.countedCount((i) => i == 0), 1);
+    expect(groups.first.isDone((i) => i == 0), isFalse);
+    expect(groups.first.isDone((i) => i <= 1), isTrue);
   });
 }

@@ -47,6 +47,15 @@ abstract final class StringsSv {
       'Ingen prognos än. Räkna två inventeringar så räknas förbrukningen ut '
       'och listan fylls.';
   static const countPriorityHint = 'Tryck på en rad för att räkna den först.';
+  static const filterCountSoon = 'Borde inventeras';
+  static String filterCountSoonWithCount(int count) =>
+      '$filterCountSoon · $count';
+  static const shelfOrderChip = 'Hyllordning';
+  static const nextShelf = 'Nästa hylla';
+  static String shelfJumpedTo(String shelf) => 'Hoppade till ${shelf.toUpperCase()}';
+  static const shelfAllDone = 'Alla hyllor är klara';
+  static String shelvesLeft(int shelves) =>
+      shelves == 1 ? '1 hylla kvar' : '$shelves hyllor kvar';
   static String daysLeftShort(int days) => days <= 0 ? 'slut' : '$days d';
   static String stockLeftLabel(String quantity) => '$quantity kvar';
   static const notCountedYet = 'Inte räknad än';
@@ -442,6 +451,18 @@ abstract final class StringsSv {
   // Exempelkatalogen
   static const removeExamples = 'Ta bort exempelartiklar';
   static const removeExamplesNone = 'Inga exempelartiklar kvar.';
+  static const removeLegacy = 'Ta bort artiklar från gamla appen';
+  static const removeLegacyNone =
+      'Inga artiklar från gamla appen hittades – listan är redan ren.';
+  static String removeLegacyConfirm(int count) =>
+      '$count artiklar kommer från appens tidigare version. De tas bort ur '
+      'listan och hamnar i papperskorgen, där de kan återställas i 30 dagar.';
+  static String removeLegacyDone(int count) =>
+      count == 1
+          ? '1 gammal artikel borttagen'
+          : '$count gamla artiklar borttagna';
+  static const removeLegacyNeedsLogin =
+      'Logga in för att kunna ta bort artiklar från gamla appen.';
   static String removeExamplesConfirm(int count) =>
       'Ta bort $count exempelartiklar? De hamnar i papperskorgen och går att '
       'återställa i 30 dagar.';

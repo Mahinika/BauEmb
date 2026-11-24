@@ -12,6 +12,7 @@ import '../../data/user_message.dart';
 import '../../domain/inventory_math.dart';
 import '../../domain/inventory_status.dart';
 import '../../domain/inventory_unit.dart';
+import '../../domain/shelf_groups.dart';
 import '../../providers/providers.dart';
 import '../../strings_sv.dart';
 import '../../theme/bauhaus_app_bar.dart';
@@ -53,6 +54,9 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
 
   /// Sant när sökfält och filter är ihopfällda medan listan scrollas.
   bool _toolbarCollapsed = false;
+
+  /// Senast rörda artikel, så "Nästa hylla" vet vilken hylla man står på.
+  String? _lastArticleId;
 
   /// Serializes local + remote writes so a slow "1" can never land after "12".
   Future<void> _writeQueue = Future<void>.value();
@@ -214,6 +218,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   void _onCount(Article article, double? value) {
     if (!mounted) return;
     final articleId = article.id;
+    _lastArticleId = articleId;
     final previous = _counts[articleId];
     setState(() {
       if (value == null) {
@@ -291,6 +296,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
 
   void _focusRow(int row, String articleId) {
     if (row < 0) return;
+    _lastArticleId = articleId;
     _scrollToRow.value = row;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -354,6 +360,56 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
       articleId: articleId,
       countedQuantity: value,
     );
+  }
+
+  /// Hoppar till första oräknade artikeln på nästa hylla, så att lagret kan
+  /// betas av hylla för hylla i stället för att scrolla genom allt.
+  void _focusNextShelf(List<ArticleView> articles) {
+    final groups = shelfGroupsFor(
+      articleCount: articles.length,
+      locationOf: (index) => articleLocation(articles[index].article.notes),
+      unplacedLabel: StringsSv.shelfNoLocation,
+    );
+    if (groups.isEmpty) {
+      // Allt ligger på samma hylla – då är "nästa oräknade" rätt hjälp.
+      _focusNextUncounted(articles);
+      return;
+    }
+
+    final currentShelf = _shelfOf(articles, _lastArticleId);
+    var startIndex = currentShelf == null
+        ? 0
+        : groups.indexWhere((group) => group.shelf == currentShelf) + 1;
+    if (startIndex < 0) startIndex = 0;
+
+    for (var i = startIndex; i < groups.length; i++) {
+      final group = groups[i];
+      for (final index in group.articleIndexes) {
+        final id = articles[index].article.id;
+        if (_counts.containsKey(id)) continue;
+        _focusRow(index, id);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(StringsSv.shelfJumpedTo(group.shelf))),
+        );
+        return;
+      }
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text(StringsSv.shelfAllDone)),
+    );
+  }
+
+  /// Hyllan som en artikel ligger på, eller null när den inte syns i listan.
+  String? _shelfOf(List<ArticleView> articles, String? articleId) {
+    if (articleId == null) return null;
+    for (final view in articles) {
+      if (view.article.id != articleId) continue;
+      final location = articleLocation(view.article.notes)?.trim();
+      return (location == null || location.isEmpty)
+          ? StringsSv.shelfNoLocation
+          : location;
+    }
+    return null;
   }
 
   void _focusNextCount(List<ArticleView> articles, int row) {
@@ -530,6 +586,17 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     );
     final countedInSession = _counts.length;
     final useCards = prefersCards(ref, MediaQuery.sizeOf(context).width);
+    final shelfGroups = shelfGroupsFor(
+      articleCount: filteredArticles.length,
+      locationOf: (index) =>
+          articleLocation(filteredArticles[index].article.notes),
+      unplacedLabel: StringsSv.shelfNoLocation,
+    );
+    bool isCounted(int index) =>
+        _counts.containsKey(filteredArticles[index].article.id);
+    final shelvesLeft = shelfGroups
+        .where((group) => !group.isDone(isCounted))
+        .length;
 
     return Scaffold(
       appBar: BauhausAppBar(
@@ -561,23 +628,56 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
               BauhausSpacing.sm,
               0,
             ),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: Text(
-                    StringsSv.countedProgress(countedInSession, totalArticles),
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                          color: BauhausColors.muted,
-                          fontWeight: FontWeight.w600,
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        StringsSv.countedProgress(
+                          countedInSession,
+                          totalArticles,
                         ),
-                  ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style:
+                            Theme.of(context).textTheme.labelMedium?.copyWith(
+                                  color: BauhausColors.muted,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                      ),
+                    ),
+                    if (shelvesLeft > 0)
+                      Text(
+                        StringsSv.shelvesLeft(shelvesLeft),
+                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                              color: BauhausColors.muted,
+                            ),
+                      ),
+                  ],
                 ),
-                TextButton.icon(
-                  onPressed: filteredArticles.isEmpty
-                      ? null
-                      : () => _focusNextUncounted(filteredArticles),
-                  icon: const Icon(Icons.keyboard_tab, size: 20),
-                  label: const Text(StringsSv.nextUncounted),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextButton.icon(
+                        onPressed: shelvesLeft == 0
+                            ? null
+                            : () => _focusNextShelf(filteredArticles),
+                        icon: const Icon(Icons.layers_outlined, size: 20),
+                        label: const Text(StringsSv.nextShelf),
+                      ),
+                    ),
+                    Expanded(
+                      child: TextButton.icon(
+                        onPressed: filteredArticles.isEmpty
+                            ? null
+                            : () => _focusNextUncounted(filteredArticles),
+                        icon: const Icon(Icons.keyboard_tab, size: 20),
+                        label: const Text(StringsSv.nextUncounted),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -631,8 +731,17 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                   .state = selected,
                             ),
                             FilterChip(
+                              label: const Text(StringsSv.shelfOrderChip),
+                              selected: ref.watch(shelfOrderProvider),
+                              showCheckmark: false,
+                              onSelected: (selected) => ref
+                                  .read(shelfOrderProvider.notifier)
+                                  .state = selected,
+                            ),
+                            FilterChip(
                               label: const Text(StringsSv.sortLowestFirst),
-                              selected: ref.watch(lowestCountedFirstProvider),
+                              selected: ref.watch(lowestCountedFirstProvider) &&
+                                  !ref.watch(shelfOrderProvider),
                               showCheckmark: false,
                               onSelected: (selected) => ref
                                   .read(lowestCountedFirstProvider.notifier)

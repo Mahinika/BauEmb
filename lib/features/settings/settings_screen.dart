@@ -54,6 +54,11 @@ class SettingsScreen extends ConsumerWidget {
             label: StringsSv.removeExamples,
             onTap: () => removeExampleArticles(context, ref),
           ),
+          _ActionTile(
+            icon: Icons.history_toggle_off,
+            label: StringsSv.removeLegacy,
+            onTap: () => removeLegacyArticles(context, ref),
+          ),
           const BauhausSectionHeader(label: StringsSv.settingsInventory),
           _ScreenTile(
             icon: Icons.groups_outlined,
