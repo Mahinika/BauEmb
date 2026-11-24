@@ -19,6 +19,7 @@ import '../data/ui_prefs_store.dart';
 import '../data/trash/line_trash_store.dart';
 import '../data/trash/trash_store.dart';
 import '../domain/article_search.dart';
+import '../domain/count_priority.dart';
 import '../domain/consumption.dart';
 import '../domain/order_suggestion.dart';
 import '../domain/restock_forecast.dart';
@@ -309,11 +310,15 @@ final onlyToOrderFilterProvider = StateProvider<bool>((ref) => false);
 /// Aktiv flik i [AppShell]: 0 artiklar, 1 inventera, 2 beställ, 3 lådor.
 final shellTabProvider = StateProvider<int>((ref) => 0);
 
+/// Nollställer allt som kan dölja artiklar – sökning, leverantör, "att
+/// beställa", "beställ nu" och sorteringen – så listan blir komplett igen.
 void clearArticleListFilters(WidgetRef ref) {
   ref.read(homeSearchQueryProvider.notifier).state = '';
   ref.read(inventorySearchQueryProvider.notifier).state = '';
   ref.read(supplierFilterProvider.notifier).state = SupplierFilter.all;
   ref.read(onlyToOrderFilterProvider.notifier).state = false;
+  ref.read(onlyOrderNowFilterProvider.notifier).state = false;
+  ref.read(lowestCountedFirstProvider.notifier).state = false;
 }
 
 final onlyUncountedFilterProvider = StateProvider<bool>((ref) => false);
@@ -504,6 +509,19 @@ final restockForecastsProvider =
     result[view.article.id] = forecast;
   }
   return result;
+});
+
+/// Artiklar sorterade efter när lagret tar slut – grunden för översikten
+/// "Borde inventeras snart" i inventeringsfliken.
+final countPriorityProvider = Provider<List<CountPriority<ArticleView>>>((ref) {
+  final views = ref.watch(articlesProvider).asData?.value;
+  final forecasts = ref.watch(restockForecastsProvider).asData?.value;
+  if (views == null || forecasts == null) return const [];
+  return rankByRunningOut<ArticleView>(
+    items: views,
+    idOf: (view) => view.article.id,
+    forecasts: forecasts,
+  );
 });
 
 /// Id:n för artiklar som behöver beställas nu. Null så länge prognosen räknas,

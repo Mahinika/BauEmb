@@ -22,6 +22,7 @@ import '../catalog/article_list_empty_states.dart';
 import '../catalog/article_search_field.dart';
 import '../sheet/sheet_table.dart';
 import 'count_cards.dart';
+import 'count_priority_list.dart';
 import 'inventory_summary_screen.dart';
 import 'quantity_field.dart';
 
@@ -410,6 +411,21 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     });
   }
 
+  /// Startar en inventering och hoppar direkt till en artikel, så att den
+  /// översta raden i "Borde inventeras snart" går att räkna med ett tryck.
+  Future<void> _startSessionAt(String articleId) async {
+    await _startSession();
+    if (!mounted || _sessionId == null) return;
+    final articles = ref.read(inventoryFilteredArticlesProvider).asData?.value ??
+        const <ArticleView>[];
+    final index = articles.indexWhere((view) => view.article.id == articleId);
+    if (index < 0) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _focusRow(index, articleId);
+    });
+  }
+
   Future<void> _cancelSession() async {
     final sessionId = _sessionId;
     if (sessionId == null) return;
@@ -458,20 +474,47 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
           title: Text(StringsSv.invent),
           automaticallyImplyLeading: false,
         ),
-        body: BauhausEmptyState(
-          icon: Icons.checklist,
-          title: StringsSv.invent,
-          message: StringsSv.startInventoryIntro,
-          action: FilledButton(
-            onPressed: _starting ? null : _startSession,
-            child: _starting
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text(StringsSv.startInventory),
-          ),
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                BauhausSpacing.md,
+                BauhausSpacing.md,
+                BauhausSpacing.md,
+                BauhausSpacing.sm,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    StringsSv.startInventoryIntro,
+                    style: const TextStyle(
+                      color: BauhausColors.muted,
+                      fontSize: 13,
+                    ),
+                  ),
+                  const SizedBox(height: BauhausSpacing.sm),
+                  FilledButton(
+                    onPressed: _starting ? null : _startSession,
+                    child: _starting
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Text(StringsSv.startInventory),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            const BauhausSectionHeader(
+              label: StringsSv.countPriorityTitle,
+              trailing: StringsSv.countPriorityOrder,
+            ),
+            Expanded(child: CountPriorityList(onPick: _startSessionAt)),
+          ],
         ),
       );
     }

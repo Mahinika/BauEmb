@@ -31,6 +31,25 @@ abstract final class StringsSv {
       '$counted av $total räknade';
   static String listSummary(int articles, int toOrder) =>
       '$articles artiklar · $toOrder att beställa';
+
+  /// En rad som ger hela lagret på en blick. Delar som är noll utelämnas, så
+  /// raden är kort när allt är som det ska.
+  static String overviewSummary(int articles, int belowTarget, int orderNow) {
+    final parts = <String>['$articles artiklar'];
+    if (belowTarget > 0) parts.add('$belowTarget under mål');
+    if (orderNow > 0) parts.add('$orderNow att beställa nu');
+    return parts.join(' · ');
+  }
+
+  static const countPriorityTitle = 'Borde inventeras snart';
+  static const countPriorityOrder = 'efter när lagret tar slut';
+  static const countPriorityEmpty =
+      'Ingen prognos än. Räkna två inventeringar så räknas förbrukningen ut '
+      'och listan fylls.';
+  static const countPriorityHint = 'Tryck på en rad för att räkna den först.';
+  static String daysLeftShort(int days) => days <= 0 ? 'slut' : '$days d';
+  static String stockLeftLabel(String quantity) => '$quantity kvar';
+  static const notCountedYet = 'Inte räknad än';
   static const importCatalog = 'Importera katalog';
   static const addArticle = 'Ny artikel';
   static const noArticles = 'Inga artiklar ännu';
@@ -326,6 +345,13 @@ abstract final class StringsSv {
   static String pendingDeletes(int count) => count == 1
       ? '1 radering väntar på uppkoppling'
       : '$count raderingar väntar på uppkoppling';
+  static const syncStatusTooltip = 'Synkstatus';
+  static const syncNever = 'Inte synkad än';
+  static const clearAllFilters = 'Rensa alla filter';
+  static const shelfNoLocation = 'Utan hylla';
+  static String shelfCounted(int counted, int total) =>
+      '$counted av $total räknade';
+  static const pullToRefreshHint = 'Dra ner för att synka';
   static const onTheWay = 'På väg';
   static String orderSupplierCount(int count) =>
       count == 1 ? '1 artikel' : '$count artiklar';
