@@ -44,14 +44,21 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "Bygger version $version"
 
-      # Fast signeringsnyckel. Utan den får varje bygge en ny nyckel och
-      # telefonen vägrar installera uppdateringen över den befintliga appen.
-      # 1) Finns KEYSTORE_BASE64 som secret används den (rekommenderas).
-      # 2) Annars återanvänds nyckeln som ligger som tillgång på release-taggen
-      #    "signing-key"; första gången skapas den och laddas upp dit.
+      # Fast signeringsnyckel – den viktigaste raden i hela bygget.
+      #
+      # Android vägrar installera en uppdatering som är signerad med en annan
+      # nyckel än den befintliga appen. Ligger nyckeln inte kvar mellan byggena
+      # blir varje ny version omöjlig att lägga rakt över den gamla. Därför
+      # checkas den in i det privata repot en gång och används sedan av varje
+      # bygge. Den får aldrig bytas eller raderas: då krävs avinstallation på
+      # telefonen igen.
+      #
+      # Vill man hellre hålla nyckeln utanför repot sätter man secret
+      # KEYSTORE_BASE64 (+ KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD); då
+      # används den i stället och inget checkas in.
       - name: Prepare signing key
+        id: signing
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
@@ -59,56 +66,90 @@ jobs:
         run: |
           set -e
           key="android/app/release-signing.jks"
-          tag="signing-key"
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "Signerar med nyckeln från secrets."
-            printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$key"
-            store_password="$KEYSTORE_PASSWORD"
-            key_alias="$KEY_ALIAS"
-            key_password="$KEY_PASSWORD"
-          else
-            if gh release view "$tag" > /dev/null 2>&1; then
-              gh release download "$tag" --pattern 'release-signing.jks' \
-                --dir android/app --clobber || true
-            fi
-            if [ ! -f "$key" ]; then
-              echo "Skapar signeringsnyckeln (första gången)."
+          props="android/app/release-signing.properties"
+
+          if [ ! -f "$key" ]; then
+            if [ -n "$KEYSTORE_BASE64" ]; then
+              echo "Använder nyckeln från secrets."
+              printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$key"
+              store_password="$KEYSTORE_PASSWORD"
+              key_alias="$KEY_ALIAS"
+              key_password="$KEY_PASSWORD"
+            else
+              echo "Skapar signeringsnyckeln och checkar in den i repot."
               keytool -genkeypair -v -keystore "$key" -storetype PKCS12 \
                 -keyalg RSA -keysize 2048 -validity 10000 \
                 -alias packinventering -storepass packinventering \
                 -keypass packinventering \
                 -dname "CN=Packinventering, O=BauEmb, C=SE"
-              gh release create "$tag" "$key" \
-                --title "Signeringsnyckel" \
-                --notes "Nyckeln som signerar APK:n. Skapa aldrig en ny: då måste appen avinstalleras på telefonen för att gå att uppdatera igen." \
-                --prerelease --latest=false \
-                || gh release upload "$tag" "$key" --clobber
+              store_password=packinventering
+              key_alias=packinventering
+              key_password=packinventering
             fi
-            store_password=packinventering
-            key_alias=packinventering
-            key_password=packinventering
+            {
+              echo "storeFile=release-signing.jks"
+              echo "storePassword=$store_password"
+              echo "keyAlias=$key_alias"
+              echo "keyPassword=$key_password"
+            } > "$props"
+            # Nyckeln får inte ligga enbart i bygget – då är den borta nästa gång.
+            git add -f "$key" "$props"
+            git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "Checka in den fasta signeringsnyckeln [skip ci]"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          elif [ ! -f "$props" ]; then
+            {
+              echo "storeFile=release-signing.jks"
+              echo "storePassword=packinventering"
+              echo "keyAlias=packinventering"
+              echo "keyPassword=packinventering"
+            } > "$props"
           fi
-          {
-            echo "storeFile=release-signing.jks"
-            echo "storePassword=$store_password"
-            echo "keyAlias=$key_alias"
-            echo "keyPassword=$key_password"
-          } > android/app/release-signing.properties
-          echo "Signeringsnyckel klar."
+
+          store_password=$(grep '^storePassword=' "$props" | cut -d= -f2-)
+          echo "Signerar med nyckeln i $key."
+          keytool -list -v -keystore "$key" -storepass "$store_password" \
+            | grep -E 'Alias|SHA256' | tee signing-key.txt
+          fingerprint=$(grep -m1 'SHA256:' signing-key.txt \
+            | sed 's/.*SHA256: *//' | tr -d ' ')
+          echo "sha256=$fingerprint" >> "$GITHUB_OUTPUT"
 
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Verify APK signature key
-        run: |
-          # Samma nyckel varje gång: jämför fingeravtrycket med förra bygget.
-          echo "Signerar med:"
-          keytool -list -v -keystore android/app/release-signing.jks \
-            -storepass "$(grep '^storePassword=' android/app/release-signing.properties | cut -d= -f2-)" \
-            | grep -E 'SHA256|Alias' || true
-
       - name: Build release APK
         run: flutter build apk --release
+
+      # Kontrollera att APK:n verkligen är signerad med den fasta nyckeln –
+      # annars faller bygget tillbaka på debugnyckeln och uppdateringen nekas
+      # på telefonen utan att någon förstår varför.
+      - name: Verify APK signature
+        env:
+          EXPECTED: ${{ steps.signing.outputs.sha256 }}
+        run: |
+          set -e
+          apk="build/app/outputs/flutter-apk/app-release.apk"
+          normalize() { tr -d ':' | tr -d ' ' | tr 'A-Z' 'a-z'; }
+          expected=$(printf '%s' "$EXPECTED" | normalize)
+          actual=""
+          sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          apksigner=$(find "$sdk" -maxdepth 3 -name apksigner -type f 2>/dev/null \
+            | sort -V | tail -1 || true)
+          if [ -n "$apksigner" ]; then
+            actual=$("$apksigner" verify --print-certs "$apk" \
+              | grep -m1 'SHA-256 digest' | sed 's/.*digest: //' | normalize)
+          fi
+          if [ -z "$actual" ]; then
+            actual=$(keytool -printcert -jarfile "$apk" \
+              | grep -m1 'SHA256:' | sed 's/.*SHA256: *//' | normalize)
+          fi
+          echo "Förväntat: $expected"
+          echo "I APK:n:  $actual"
+          if [ -z "$actual" ] || [ "$actual" != "$expected" ]; then
+            echo "::error::APK:n är inte signerad med den fasta nyckeln – uppdatering på telefonen skulle nekas."
+            exit 1
+          fi
 
       - name: Rename APK
         run: |
@@ -129,7 +170,7 @@ jobs:
           tag="v$VERSION"
           apk="packinventering-$VERSION.apk"
           sha=$(git rev-parse --short HEAD)
-          notes="Byggd automatiskt från master ($sha)."
+          notes="Byggd automatiskt från master ($sha)."$'\n''Signerad med SHA256 ${{ steps.signing.outputs.sha256 }}.'
           if gh release view "$tag" > /dev/null 2>&1; then
             gh release upload "$tag" "$apk" --clobber
             gh release edit "$tag" --notes "$notes" --latest
