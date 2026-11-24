@@ -56,6 +56,7 @@ abstract final class StringsSv {
   static const shelfAllDone = 'Alla hyllor är klara';
   static String shelvesLeft(int shelves) =>
       shelves == 1 ? '1 hylla kvar' : '$shelves hyllor kvar';
+  static String nextShelfWithCount(int shelves) => 'Nästa hylla · $shelves';
   static String daysLeftShort(int days) => days <= 0 ? 'slut' : '$days d';
   static String stockLeftLabel(String quantity) => '$quantity kvar';
   static const notCountedYet = 'Inte räknad än';

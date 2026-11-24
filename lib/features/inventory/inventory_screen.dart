@@ -605,6 +605,13 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
         automaticallyImplyLeading: false,
         actions: [
           IconButton(
+            tooltip: StringsSv.nextUncounted,
+            icon: const Icon(Icons.keyboard_tab),
+            onPressed: filteredArticles.isEmpty
+                ? null
+                : () => _focusNextUncounted(filteredArticles),
+          ),
+          IconButton(
             tooltip: useCards ? StringsSv.viewTable : StringsSv.viewCards,
             icon: Icon(
               useCards ? Icons.table_rows_outlined : Icons.view_agenda_outlined,
@@ -629,57 +636,33 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
               BauhausSpacing.sm,
               0,
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+            child: Row(
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        StringsSv.countedProgress(
-                          countedInSession,
-                          totalArticles,
+                Expanded(
+                  child: Text(
+                    StringsSv.countedProgress(
+                      countedInSession,
+                      totalArticles,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                          color: BauhausColors.muted,
+                          fontWeight: FontWeight.w600,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style:
-                            Theme.of(context).textTheme.labelMedium?.copyWith(
-                                  color: BauhausColors.muted,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                      ),
-                    ),
-                    if (shelvesLeft > 0)
-                      Text(
-                        StringsSv.shelvesLeft(shelvesLeft),
-                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                              color: BauhausColors.muted,
-                            ),
-                      ),
-                  ],
+                  ),
                 ),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextButton.icon(
-                        onPressed: shelvesLeft == 0
-                            ? null
-                            : () => _focusNextShelf(filteredArticles),
-                        icon: const Icon(Icons.layers_outlined, size: 20),
-                        label: const Text(StringsSv.nextShelf),
-                      ),
+                if (shelvesLeft > 0)
+                  TextButton.icon(
+                    onPressed: () => _focusNextShelf(filteredArticles),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      minimumSize: const Size(0, 40),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
-                    Expanded(
-                      child: TextButton.icon(
-                        onPressed: filteredArticles.isEmpty
-                            ? null
-                            : () => _focusNextUncounted(filteredArticles),
-                        icon: const Icon(Icons.keyboard_tab, size: 20),
-                        label: const Text(StringsSv.nextUncounted),
-                      ),
-                    ),
-                  ],
-                ),
+                    icon: const Icon(Icons.layers_outlined, size: 20),
+                    label: Text(StringsSv.nextShelfWithCount(shelvesLeft)),
+                  ),
               ],
             ),
           ),

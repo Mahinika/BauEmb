@@ -22,36 +22,45 @@ class BauhausEmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(BauhausSpacing.xl),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) ...[
-              Icon(icon, size: 48, color: BauhausColors.muted),
-              const SizedBox(height: BauhausSpacing.md),
-            ],
-            Text(
-              title,
-              style: Theme.of(context).textTheme.titleMedium,
-              textAlign: TextAlign.center,
-            ),
-            if (message != null) ...[
-              const SizedBox(height: BauhausSpacing.sm),
-              Text(
-                message!,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: BauhausColors.muted,
-                    ),
-              ),
-            ],
-            if (action != null) ...[
-              const SizedBox(height: BauhausSpacing.lg),
-              action!,
-            ],
+    // Rullningsbart: på en liten skärm (eller med stora textstorlekar) får
+    // tomtillståndet inte svämma över – det ska gå att scrolla i stället.
+    final content = Padding(
+      padding: const EdgeInsets.all(BauhausSpacing.xl),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 48, color: BauhausColors.muted),
+            const SizedBox(height: BauhausSpacing.md),
           ],
+          Text(
+            title,
+            style: Theme.of(context).textTheme.titleMedium,
+            textAlign: TextAlign.center,
+          ),
+          if (message != null) ...[
+            const SizedBox(height: BauhausSpacing.sm),
+            Text(
+              message!,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: BauhausColors.muted,
+                  ),
+            ),
+          ],
+          if (action != null) ...[
+            const SizedBox(height: BauhausSpacing.lg),
+            action!,
+          ],
+        ],
+      ),
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: constraints.maxHeight),
+          child: Center(child: content),
         ),
       ),
     );
