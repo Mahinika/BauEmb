@@ -9,6 +9,7 @@ import '../../data/article_repository.dart';
 import '../../data/database/database.dart';
 import '../../data/inventory_repository.dart';
 import '../../data/user_message.dart';
+import '../../domain/article_search.dart';
 import '../../domain/inventory_math.dart';
 import '../../domain/inventory_status.dart';
 import '../../domain/inventory_unit.dart';
