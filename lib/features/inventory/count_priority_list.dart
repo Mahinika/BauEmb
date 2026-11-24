@@ -94,13 +94,14 @@ class _PriorityRow extends StatelessWidget {
     final article = view.article;
     final location = articleLocation(article.notes);
     final lastCount = view.lastCountedQuantity;
-    final subtitle = [
-      if (location != null) location,
+    final parts = <String>[
       if (lastCount != null)
         StringsSv.stockLeftLabel(formatQuantity(lastCount, view.unit))
       else
         StringsSv.notCountedYet,
-    ].join(' · ');
+    ];
+    if (location != null) parts.insert(0, location);
+    final subtitle = parts.join(' · ');
 
     return InkWell(
       onTap: () => onTap(article.id),
