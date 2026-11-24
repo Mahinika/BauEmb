@@ -52,10 +52,18 @@ class HomeScreen extends ConsumerWidget {
       data: (list) => list.length,
       orElse: () => 0,
     );
-    final orderCount = ref.watch(orderLinesProvider).maybeWhen(
-          data: (lines) => lines.length,
-          orElse: () => 0,
-        );
+    // Under mål räknas på senaste inventeringen, så siffran betyder samma sak
+    // som de röda avvikelserna i listan.
+    final belowTargetCount = catalogAsync.maybeWhen(
+      data: (list) => list
+          .where(
+            (view) =>
+                view.lastCountedQuantity != null &&
+                view.lastCountedQuantity! < view.article.targetQuantity,
+          )
+          .length,
+      orElse: () => 0,
+    );
     final useCards = prefersCards(ref, MediaQuery.sizeOf(context).width);
     // Flera filter samtidigt är svårt att reda ut – då erbjuds en väg tillbaka.
     final activeFilters = [
@@ -178,7 +186,11 @@ class HomeScreen extends ConsumerWidget {
               if (catalogCount > 0) ...[
                 const SizedBox(height: BauhausSpacing.sm),
                 BauhausStatChip(
-                  label: StringsSv.listSummary(catalogCount, orderCount),
+                  label: StringsSv.overviewSummary(
+                    catalogCount,
+                    belowTargetCount,
+                    orderNowCount,
+                  ),
                 ),
               ],
             ],

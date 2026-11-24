@@ -19,6 +19,7 @@ import '../data/ui_prefs_store.dart';
 import '../data/trash/line_trash_store.dart';
 import '../data/trash/trash_store.dart';
 import '../domain/article_search.dart';
+import '../domain/count_priority.dart';
 import '../domain/consumption.dart';
 import '../domain/order_suggestion.dart';
 import '../domain/restock_forecast.dart';
@@ -508,6 +509,19 @@ final restockForecastsProvider =
     result[view.article.id] = forecast;
   }
   return result;
+});
+
+/// Artiklar sorterade efter när lagret tar slut – grunden för översikten
+/// "Borde inventeras snart" i inventeringsfliken.
+final countPriorityProvider = Provider<List<CountPriority<ArticleView>>>((ref) {
+  final views = ref.watch(articlesProvider).asData?.value;
+  final forecasts = ref.watch(restockForecastsProvider).asData?.value;
+  if (views == null || forecasts == null) return const [];
+  return rankByRunningOut<ArticleView>(
+    items: views,
+    idOf: (view) => view.article.id,
+    forecasts: forecasts,
+  );
 });
 
 /// Id:n för artiklar som behöver beställas nu. Null så länge prognosen räknas,
