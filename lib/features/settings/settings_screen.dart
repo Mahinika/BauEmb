@@ -49,16 +49,6 @@ class SettingsScreen extends ConsumerWidget {
             label: StringsSv.refreshPricesTitle,
             builder: (_) => const RefreshPricesScreen(),
           ),
-          _ActionTile(
-            icon: Icons.cleaning_services_outlined,
-            label: StringsSv.removeExamples,
-            onTap: () => removeExampleArticles(context, ref),
-          ),
-          _ActionTile(
-            icon: Icons.history_toggle_off,
-            label: StringsSv.removeLegacy,
-            onTap: () => removeLegacyArticles(context, ref),
-          ),
           const BauhausSectionHeader(label: StringsSv.settingsInventory),
           _ScreenTile(
             icon: Icons.groups_outlined,
@@ -105,6 +95,21 @@ class SettingsScreen extends ConsumerWidget {
               onTap: () => confirmSignOut(context, ref),
             ),
           ],
+          // Städning ligger för sig själv längst ner: det är sällanåtgärder
+          // som inte ska ligga bredvid import och prisuppdatering.
+          const BauhausSectionHeader(label: StringsSv.settingsMaintenance),
+          _ActionTile(
+            icon: Icons.cleaning_services_outlined,
+            label: StringsSv.removeExamples,
+            subtitle: StringsSv.removeExamplesHint,
+            onTap: () => removeExampleArticles(context, ref),
+          ),
+          _ActionTile(
+            icon: Icons.history_toggle_off,
+            label: StringsSv.removeLegacy,
+            subtitle: StringsSv.removeLegacyHint,
+            onTap: () => removeLegacyArticles(context, ref),
+          ),
         ],
       ),
     );

@@ -101,6 +101,7 @@ class OrderListScreen extends ConsumerWidget {
           if (useCards) {
             return ListView(
               children: [
+                if (lines.isNotEmpty) const _OrderExplainer(),
                 if (lines.isNotEmpty) ...[
                   totalHeader,
                   OrderCards(lines: lines),
@@ -121,6 +122,7 @@ class OrderListScreen extends ConsumerWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (lines.isNotEmpty) const _OrderExplainer(),
               if (lines.isNotEmpty) ...[
                 totalHeader,
                 Expanded(child: OrderLinesSheet(lines: lines)),
@@ -246,6 +248,27 @@ class _TotalHeader extends StatelessWidget {
                   ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// Förklarar var raderna kommer ifrån – fliken har kundvagnsikon och badge,
+/// men listan räknas fram och är inget man fyller på.
+class _OrderExplainer extends StatelessWidget {
+  const _OrderExplainer();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: BauhausColors.canvas,
+      padding: const EdgeInsets.symmetric(
+        horizontal: BauhausSpacing.md,
+        vertical: BauhausSpacing.xs,
+      ),
+      child: Text(
+        StringsSv.orderExplainer,
+        style: const TextStyle(fontSize: 12, color: BauhausColors.muted),
       ),
     );
   }

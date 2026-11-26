@@ -36,6 +36,12 @@ Varje push till `master` bygger en ny release-APK (`.github/workflows/apk.yml`).
 - **Felbandet säger vad som nekades**: synkfelet visar vilken samling reglerna stoppade (`teams/<id>/sessionTombstones`) och erbjuder *Ange kod* direkt i bandet, så en ny inbjudningskod kan anges utan att lämna listan
 - **Ta bort exempelartiklarna** under Mer → *Ta bort exempelartiklar*: rensar raderna från exempelkatalogen via papperskorgen, så bara lagrets egna artiklar syns
 - **Korten har fast höjd**: två rader namn och en rad avvikelse reserveras alltid, så listan inte hoppar när man scrollar förbi långa namn
+- **Verktygsraden fälls ihop** när listan scrollas nedåt, så att fler artiklar syns på en telefon; sökfält och filter kommer tillbaka när man drar upp
+- **Filtren i prioritetsordning**: "Borde inventeras · N" och "Beställ nu · N" ligger först i raddan, leverantörsvalet sist (Alla visas bara när ett annat val gjorts)
+- **Hylla som kolumn** i artikeltabellen, så det går att se var varan står utan att öppna den
+- **Rätt tomtillstånd**: ett filter som inte ger några träffar visar "Inga träffar" med väg tillbaka, aldrig "importera katalog"
+- **Lugnare räkning**: kvitteringen i nederkanten visas bara när ett värde rensas, inte vid varje sparad siffra
+- **Underhåll** egen sektion längst ner i inställningarna med förklarande underrubriker, och genomsökningen av gamla appen visar att den arbetar
 - **Filter för "Borde inventeras"** i artikellistan: visar bara artiklar vars lager tar slut inom två veckor, med antal i chipet
 - **Hyllordning som sortering** i inventeringen: naturlig sortering (`H2` före `H10`) så räkningen följer gången i lagret, och **Nästa hylla** hoppar till första oräknade på nästa hylla – `3 hyllor kvar` står i verktygsfältet
 - **Fast signeringsnyckel**: `android/app/release-signing.jks` checkas in i det privata repot och används av varje bygge, så en ny version installeras rakt över den gamla i stället för att nekas. Bygget kontrollerar APK:ns certifikat efteråt och faller om nyckeln inte stämmer. **Nyckeln får aldrig bytas eller raderas** – då krävs avinstallation på telefonen igen

@@ -231,4 +231,25 @@ void main() {
 
     expect(filtered.map((v) => v.article.id).toList(), ['2', '1', '3']);
   });
+
+  test('articleListFiltersActive räknar de nya filtren', () {
+    bool active({
+      bool onlyOrderNow = false,
+      bool onlyCountSoon = false,
+      bool lowestCountedFirst = false,
+    }) =>
+        articleListFiltersActive(
+          searchQuery: '',
+          supplierFilter: SupplierFilter.all,
+          onlyToOrder: false,
+          onlyOrderNow: onlyOrderNow,
+          onlyCountSoon: onlyCountSoon,
+          lowestCountedFirst: lowestCountedFirst,
+        );
+
+    expect(active(), isFalse);
+    expect(active(onlyOrderNow: true), isTrue);
+    expect(active(onlyCountSoon: true), isTrue);
+    expect(active(lowestCountedFirst: true), isTrue);
+  });
 }

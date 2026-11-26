@@ -94,16 +94,35 @@ Future<void> removeLegacyArticles(BuildContext context, WidgetRef ref) async {
     return;
   }
 
+  // Sökningen går mot Firestore och kan ta några sekunder på dåligt nät –
+  // utan kvittering ser knappen död ut.
+  final messenger = ScaffoldMessenger.of(context);
+  messenger.showSnackBar(
+    const SnackBar(
+      duration: Duration(minutes: 1),
+      content: Row(
+        children: [
+          SizedBox(
+            width: 16,
+            height: 16,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+          SizedBox(width: 12),
+          Expanded(child: Text(StringsSv.checkingLegacy)),
+        ],
+      ),
+    ),
+  );
   Set<String> legacyIds;
   try {
     legacyIds = await ref.read(teamRepositoryProvider).legacyArticleIds(uid);
   } catch (e) {
+    messenger.hideCurrentSnackBar();
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(userMessage(e))),
-    );
+    messenger.showSnackBar(SnackBar(content: Text(userMessage(e))));
     return;
   }
+  messenger.hideCurrentSnackBar();
 
   final views = ref.read(articlesProvider).asData?.value ??
       const <ArticleView>[];

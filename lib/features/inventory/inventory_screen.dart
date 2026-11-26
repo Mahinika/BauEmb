@@ -246,11 +246,16 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
           value: pending.value,
         ),
       );
-      _showUndoBar(
-        pending.article,
-        value: pending.value,
-        previous: pending.previous,
-      );
+      // Bara när ett värde rensas: annars låg det en kvittering i nederkanten
+      // över nästa rad under hela inventeringen. Siffran syns ändå direkt i
+      // raden, med färg och avvikelse.
+      if (pending.value == null) {
+        _showUndoBar(
+          pending.article,
+          value: pending.value,
+          previous: pending.previous,
+        );
+      }
     });
   }
 

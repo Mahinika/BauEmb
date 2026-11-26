@@ -317,6 +317,15 @@ abstract final class StringsSv {
   static const sortLowestFirst = 'Minst kvar först';
   static const locationTitle = 'Hyllplats';
   static const locationLabel = 'Hylla';
+  static const checkingLegacy = 'Söker igenom gamla appen…';
+  static const settingsMaintenance = 'Underhåll';
+  static const removeExamplesHint =
+      'Exempelrader som följde med när lagret var tomt.';
+  static const removeLegacyHint =
+      'Rader som kopierades in från appens tidigare version.';
+  static const orderExplainer =
+      'Listan räknas fram ur lager, mål och ledtid – den är ingen varukorg. '
+      'Vill du beställa något annat sätter du manuell beställning på artikeln.';
   static const locationHint = 't.ex. Hylla 4';
   static const editLocation = 'Redigera hylla';
   static const locationSaved = 'Hyllplats sparad';
