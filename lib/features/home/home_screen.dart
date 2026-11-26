@@ -26,16 +26,43 @@ import 'location_edit_dialog.dart';
 import 'quick_count_sheet.dart';
 import 'target_edit_dialog.dart';
 import '../../domain/article_price.dart';
+import '../../domain/article_search.dart';
 import '../sheet/sheet_table.dart';
 import 'sync_notice_banner.dart';
 
-enum _HomeCol { sku, deviation, target, latest, price, supplier }
+enum _HomeCol { sku, location, deviation, target, latest, price, supplier }
 
-class HomeScreen extends ConsumerWidget {
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  /// Fäller ihop sökfält och filter när listan scrollas nedåt, så att fler
+  /// artiklar syns, och fäller ut dem igen högst upp.
+  bool _toolbarCollapsed = false;
+
+  bool _handleScroll(ScrollNotification notification) {
+    if (notification.metrics.axis != Axis.vertical) return false;
+    final pixels = notification.metrics.pixels;
+    bool? next;
+    if (pixels <= 8) {
+      next = false;
+    } else if (notification is ScrollUpdateNotification) {
+      final delta = notification.scrollDelta ?? 0;
+      if (delta > 0 && pixels > 40) next = true;
+      if (delta < 0 && pixels < 40) next = false;
+    }
+    if (next != null && next != _toolbarCollapsed) {
+      setState(() => _toolbarCollapsed = next!);
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final articlesAsync = ref.watch(homeFilteredArticlesProvider);
     final catalogAsync = ref.watch(articlesProvider);
     final filter = ref.watch(supplierFilterProvider);
@@ -109,7 +136,9 @@ class HomeScreen extends ConsumerWidget {
         tooltip: StringsSv.addArticle,
         child: const Icon(Icons.add),
       ),
-      body: Column(
+      body: NotificationListener<ScrollNotification>(
+        onNotification: _handleScroll,
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SyncNoticeBanner(),
@@ -121,7 +150,12 @@ class HomeScreen extends ConsumerWidget {
                 text: StringsSv.activeSession,
               ),
             ),
-          BauhausListToolbar(
+          AnimatedSize(
+            duration: const Duration(milliseconds: 160),
+            alignment: Alignment.topCenter,
+            child: _toolbarCollapsed
+                ? const SizedBox(width: double.infinity)
+                : BauhausListToolbar(
             children: [
               ArticleSearchField(query: homeSearchQueryProvider),
               const SizedBox(height: BauhausSpacing.sm),
@@ -139,7 +173,75 @@ class HomeScreen extends ConsumerWidget {
                           onPressed: () => clearArticleListFilters(ref),
                         ),
                       ),
-                    ...SupplierFilter.values.map((f) {
+                    // De filter som säger vad som behöver göras ligger först –
+                    // annars hamnar de utanför skärmkanten på en telefon.
+                    if (countSoonCount > 0)
+                      Padding(
+                        padding:
+                            const EdgeInsets.only(right: BauhausSpacing.sm),
+                        child: FilterChip(
+                          label: Text(
+                            StringsSv.filterCountSoonWithCount(countSoonCount),
+                          ),
+                          selected: onlyCountSoon,
+                          showCheckmark: false,
+                          onSelected: (selected) => ref
+                              .read(onlyCountSoonFilterProvider.notifier)
+                              .state = selected,
+                        ),
+                      ),
+                    if (orderNowCount > 0 || onlyOrderNow)
+                      Padding(
+                        padding:
+                            const EdgeInsets.only(right: BauhausSpacing.sm),
+                        child: FilterChip(
+                          label: Text(
+                            orderNowCount > 0
+                                ? StringsSv.filterOrderNowWithCount(
+                                    orderNowCount,
+                                  )
+                                : StringsSv.filterOrderNow,
+                          ),
+                          selected: onlyOrderNow,
+                          showCheckmark: false,
+                          onSelected: (selected) => ref
+                              .read(onlyOrderNowFilterProvider.notifier)
+                              .state = selected,
+                        ),
+                      ),
+                    Padding(
+                      padding:
+                          const EdgeInsets.only(right: BauhausSpacing.sm),
+                      child: FilterChip(
+                        label: const Text(StringsSv.filterToOrder),
+                        selected: onlyToOrder,
+                        showCheckmark: false,
+                        onSelected: (selected) => ref
+                            .read(onlyToOrderFilterProvider.notifier)
+                            .state = selected,
+                      ),
+                    ),
+                    Padding(
+                      padding:
+                          const EdgeInsets.only(right: BauhausSpacing.sm),
+                      child: FilterChip(
+                        label: const Text(StringsSv.sortLowestFirst),
+                        selected: ref.watch(lowestCountedFirstProvider),
+                        showCheckmark: false,
+                        onSelected: (selected) => ref
+                            .read(lowestCountedFirstProvider.notifier)
+                            .state = selected,
+                      ),
+                    ),
+                    // Leverantörsvalet ligger sist: "Alla" är grundläget och
+                    // visas bara när ett annat val gjorts, som väg tillbaka.
+                    ...SupplierFilter.values
+                        .where(
+                          (f) =>
+                              f != SupplierFilter.all ||
+                              filter != SupplierFilter.all,
+                        )
+                        .map((f) {
                       final selected = filter == f;
                       return Padding(
                         padding:
@@ -154,49 +256,6 @@ class HomeScreen extends ConsumerWidget {
                         ),
                       );
                     }),
-                    FilterChip(
-                      label: const Text(StringsSv.filterToOrder),
-                      selected: onlyToOrder,
-                      showCheckmark: false,
-                      onSelected: (selected) => ref
-                          .read(onlyToOrderFilterProvider.notifier)
-                          .state = selected,
-                    ),
-                    const SizedBox(width: BauhausSpacing.sm),
-                    FilterChip(
-                      label: Text(
-                        orderNowCount > 0
-                            ? StringsSv.filterOrderNowWithCount(orderNowCount)
-                            : StringsSv.filterOrderNow,
-                      ),
-                      selected: onlyOrderNow,
-                      showCheckmark: false,
-                      onSelected: (selected) => ref
-                          .read(onlyOrderNowFilterProvider.notifier)
-                          .state = selected,
-                    ),
-                    if (countSoonCount > 0) ...[
-                      const SizedBox(width: BauhausSpacing.sm),
-                      FilterChip(
-                        label: Text(
-                          StringsSv.filterCountSoonWithCount(countSoonCount),
-                        ),
-                        selected: onlyCountSoon,
-                        showCheckmark: false,
-                        onSelected: (selected) => ref
-                            .read(onlyCountSoonFilterProvider.notifier)
-                            .state = selected,
-                      ),
-                    ],
-                    const SizedBox(width: BauhausSpacing.sm),
-                    FilterChip(
-                      label: const Text(StringsSv.sortLowestFirst),
-                      selected: ref.watch(lowestCountedFirstProvider),
-                      showCheckmark: false,
-                      onSelected: (selected) => ref
-                          .read(lowestCountedFirstProvider.notifier)
-                          .state = selected,
-                    ),
                   ],
                 ),
               ),
@@ -211,6 +270,7 @@ class HomeScreen extends ConsumerWidget {
                 ),
               ],
             ],
+            ),
           ),
           Expanded(
             child: RefreshIndicator(
@@ -234,6 +294,10 @@ class HomeScreen extends ConsumerWidget {
                       searchQuery: searchQuery,
                       supplierFilter: filter,
                       onlyToOrder: onlyToOrder,
+                      onlyOrderNow: onlyOrderNow,
+                      onlyCountSoon: onlyCountSoon,
+                      lowestCountedFirst:
+                          ref.watch(lowestCountedFirstProvider),
                     );
                     if (catalogEmpty || !filtersActive) {
                       return const CatalogEmptyState();
@@ -262,8 +326,12 @@ class HomeScreen extends ConsumerWidget {
                   return LayoutBuilder(
                     builder: (context, constraints) {
                       final showSupplier = filter == SupplierFilter.all;
+                      final showLocation = articles.any(
+                        (view) => articleLocation(view.article.notes) != null,
+                      );
                       final kinds = [
                         _HomeCol.sku,
+                        if (showLocation) _HomeCol.location,
                         _HomeCol.deviation,
                         _HomeCol.target,
                         _HomeCol.latest,
@@ -355,6 +423,7 @@ class HomeScreen extends ConsumerWidget {
           ),
         ],
       ),
+      ),
     );
   }
 }
@@ -393,6 +462,7 @@ Future<void> _pullToRefresh(BuildContext context, WidgetRef ref) async {
 
 double _colWidth(_HomeCol kind) => switch (kind) {
       _HomeCol.sku => 90,
+      _HomeCol.location => 72,
       _HomeCol.deviation => 108,
       _HomeCol.target => 76,
       _HomeCol.latest => 76,
@@ -402,6 +472,7 @@ double _colWidth(_HomeCol kind) => switch (kind) {
 
 String _colLabel(_HomeCol kind) => switch (kind) {
       _HomeCol.sku => StringsSv.sku,
+      _HomeCol.location => StringsSv.locationLabel,
       _HomeCol.deviation => StringsSv.deviation,
       _HomeCol.target => StringsSv.target,
       _HomeCol.latest => StringsSv.latest,
@@ -428,6 +499,10 @@ Widget _homeCell(ArticleView view, _HomeCol kind) {
   final status = StockStatus.fromDelta(counted != null ? delta : null);
   return switch (kind) {
     _HomeCol.sku => SheetText(a.sku, muted: true),
+    _HomeCol.location => SheetText(
+        articleLocation(a.notes) ?? '–',
+        muted: true,
+      ),
     _HomeCol.supplier => SheetText(view.supplier.labelSv),
     _HomeCol.target => SheetText(
         formatQuantity(a.targetQuantity, view.unit),

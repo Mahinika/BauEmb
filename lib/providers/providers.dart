@@ -482,10 +482,18 @@ bool articleListFiltersActive({
   required String searchQuery,
   required SupplierFilter supplierFilter,
   required bool onlyToOrder,
+  bool onlyOrderNow = false,
+  bool onlyCountSoon = false,
+  bool lowestCountedFirst = false,
+  bool shelfOrder = false,
 }) {
   return searchQuery.trim().isNotEmpty ||
       supplierFilter != SupplierFilter.all ||
-      onlyToOrder;
+      onlyToOrder ||
+      onlyOrderNow ||
+      onlyCountSoon ||
+      lowestCountedFirst ||
+      shelfOrder;
 }
 
 final articlesProvider = StreamProvider<List<ArticleView>>((ref) {
